@@ -4303,6 +4303,8 @@ def test_a_passage_opens_its_file_on_the_files_tab(page, served):
 def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_next(page, served):
     _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=syncs")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("The last sync of docs-s3 left 2 files out")
+    expect(page.locator(".aa-kby-sync")).to_have_count(5)
+    page.goto(f"{served}/#/bedrock_kb/@kb/support-docs?tab=syncs&since=90d")
     expect(page.locator(".aa-kby-sync")).to_have_count(6)
     expect(page.locator(".aa-kby-sync", has_text="nothing indexed")).to_contain_text("s3:GetObject")
     expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")

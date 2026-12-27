@@ -79,15 +79,15 @@ def days_covered(days: int, until: date | None = None, now: datetime | None = No
     return max(days - left / timedelta(days=1), 1 / 24)
 
 
-def _day_words(day: date) -> str:
+def _month_and_day(day: date) -> str:
     words = f"{day:%b} {day.day}"
     return words if day.year == _today().year else f"{words}, {day.year}"
 
 
-def _ended_words(days: int, until: date) -> str:
+def _past_days(days: int, until: date) -> str:
     if days == 1:
-        return f"the day of {_day_words(until)}"
-    return f"the {_plural(days, 'day')} to {_day_words(until)}"
+        return f"the day of {_month_and_day(until)}"
+    return f"the {_plural(days, 'day')} to {_month_and_day(until)}"
 
 
 def last_days(days: int, until: date | None = None) -> str:
@@ -95,7 +95,7 @@ def last_days(days: int, until: date | None = None) -> str:
     A window as a sentence says it: 'the last 7 days', or 'the 7 days to Nov 9' for one that's over.
     """
     if until is not None and is_past(until):
-        return _ended_words(days, until)
+        return _past_days(days, until)
     return "the last day" if days == 1 else f"the last {_plural(days, 'day')}"
 
 
@@ -104,7 +104,7 @@ def over_days(days: int, until: date | None = None) -> str:
     A window where a sentence says how long it is: '7 days', or 'the 7 days to Nov 9' for one that's over.
     """
     if until is not None and is_past(until):
-        return _ended_words(days, until)
+        return _past_days(days, until)
     return _plural(days, "day")
 
 
