@@ -28,6 +28,8 @@
   --nim-lapel: #7f9bd6;
   --nim-trousers: #2f4470;
   --nim-tie: #ff5b4d;
+  --nim-glove: #fff;
+  --nim-shoe: #1d2a4a;
   --nim-box: #7cc0f5;
   --nim-box-lid: #b8dfff;
   --nim-box-edge: #35679c;
@@ -59,13 +61,10 @@
 /* Where each layer turns and grows from, on the grid. */
 :root[data-theme="dark"] .aa-nim { --nim-suit: #4d6bab; --nim-suit-edge: #8ba6de; --nim-lapel: #b5c8f2; --nim-trousers: #3f5a94; --nim-ballcap: #2c3c50; --nim-ballcap-edge: #7f93ad; --nim-ballcap-seam: #5a7089; }
 
-/* In its suit Nim stands a little taller than its grid, and turns on its feet. */
+/* In its suit Nim stands a little taller than its grid, and turns on its feet. Its arms and legs are limbs.css's. */
 .aa-nim.aa-dressed { height: calc(var(--nim) * 1.15); }
 .aa-nim-self { transform-origin: 50% 80%; }
 .aa-dressed .aa-nim-self { transform-origin: 50% 112%; }
-.aa-nim-arm { transform-origin: 34% 84%; }
-.aa-nim-leg { transform-origin: 41% 96%; }
-.aa-nim-leg.aa-right { transform-origin: 59% 96%; }
 .aa-nim-eyes { transform-origin: 50% 51.7%; }
 .aa-nim-mouth { transform-origin: 50% 65%; }
 .aa-nim-lens { transform-origin: 64.2% 51.7%; }
@@ -95,7 +94,6 @@
 .aa-nim-box { transform-origin: 45% 116%; }
 .aa-nim-wings { transform-origin: 10% 22%; }
 .aa-nim-hat, .aa-nim-ballcap { transform-origin: 53% 33%; }
-.aa-nim-bubble { transform-origin: 86% 28%; }
 .aa-nim-wonder { transform-origin: 92% 12%; }
 .aa-nim-lock { transform-origin: 15% 77%; }
 .aa-nim-plug { transform-origin: 20% 90%; }
@@ -117,7 +115,9 @@
 @keyframes aa-nim-nod { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.6%; rotate: 1.2deg; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .aa-nim :is(svg, span, i) {
+  /* How every layer plays, weaker than any rule that says what it plays. Those say animation-name and -duration, never
+     the shorthand, which would put the rounds back to one. */
+  :where(.aa-nim) :where(svg, span, i) {
     animation-delay: var(--aa-wait, 0s);
     animation-iteration-count: var(--aa-rounds);
     animation-timing-function: ease-in-out;
@@ -130,103 +130,93 @@
 
   /* What Nim says appears word by word, and its mouth and body go along until the last one (ui/nim/Talk.tsx). */
   .aa-word { animation: aa-word .25s ease-out backwards; animation-delay: calc(var(--aa-i) * var(--aa-word)); }
-  .aa-talking .aa-nim .aa-nim-mouth { animation: aa-nim-talk .19s ease-in-out infinite; }
-  .aa-talking .aa-nim .aa-nim-self { animation: aa-nim-nod .57s ease-in-out infinite; }
+  .aa-talking .aa-nim .aa-nim-mouth { animation-name: aa-nim-talk; animation-duration: .19s; --aa-rounds: infinite; }
+  .aa-talking .aa-nim .aa-nim-self { animation-name: aa-nim-nod; animation-duration: .57s; --aa-rounds: infinite; }
 
-  .aa-nim-self { animation: aa-nim-float 2.6s; }
-  .aa-nim-eyes { animation: aa-nim-blink 3.9s; }
-  .aa-nim-lens { animation: aa-nim-peer 3.9s; }
+  .aa-nim-self { animation-name: aa-nim-float; animation-duration: 2.6s; }
+  .aa-nim-eyes { animation-name: aa-nim-blink; animation-duration: 3.9s; }
+  .aa-nim-lens { animation-name: aa-nim-peer; animation-duration: 3.9s; }
 
-  .aa-is-working .aa-nim-self { animation: aa-nim-hustle .7s; }
-  .aa-nim-hat { animation: aa-nim-hat .7s; }
-  .aa-nim-gear { animation: aa-nim-turn 2.4s linear; }
-  .aa-nim-gear.aa-back { animation: aa-nim-turn-back 1.75s linear; }
-  .aa-is-working .aa-nim-eyes { animation: aa-nim-scan 2.4s; }
-  .aa-is-working .aa-nim-lens { animation: aa-nim-search 2.4s; }
+  .aa-is-working .aa-nim-self { animation-name: aa-nim-hustle; animation-duration: .7s; }
+  .aa-nim-hat { animation-name: aa-nim-hat; animation-duration: .7s; }
+  .aa-nim-gear { animation-name: aa-nim-turn; animation-duration: 2.4s; animation-timing-function: linear; }
+  .aa-nim-gear.aa-back { animation-name: aa-nim-turn-back; animation-duration: 1.75s; animation-timing-function: linear; }
+  .aa-is-working .aa-nim-eyes { animation-name: aa-nim-scan; animation-duration: 2.4s; }
+  .aa-is-working .aa-nim-lens { animation-name: aa-nim-search; animation-duration: 2.4s; }
 
-  .aa-is-thinking .aa-nim-self { animation: aa-nim-ponder 3s; }
-  .aa-nim-thought { animation: aa-nim-thought 1.8s; }
+  .aa-is-thinking .aa-nim-self { animation-name: aa-nim-ponder; animation-duration: 3s; }
+  .aa-nim-thought { animation-name: aa-nim-thought; animation-duration: 1.8s; }
 
-  .aa-is-waiting .aa-nim-self { animation: aa-nim-breathe 3.2s; }
-  .aa-is-waiting .aa-nim-eyes { animation: aa-nim-nod-off 4.8s; }
-  .aa-is-waiting .aa-nim-lens { animation: none; }
-  .aa-nim-hourglass { animation: aa-nim-flip 4.8s; }
-  .aa-nim-sand { animation: aa-nim-run-out 4.8s linear; }
-  .aa-nim-sand.aa-below { animation: aa-nim-pile-up 4.8s linear; }
-  .aa-nim-dot { animation: aa-nim-dot 1.5s; }
+  .aa-is-waiting .aa-nim-self { animation-name: aa-nim-breathe; animation-duration: 3.2s; }
+  .aa-is-waiting .aa-nim-eyes { animation-name: aa-nim-nod-off; animation-duration: 4.8s; }
+  .aa-is-waiting .aa-nim-lens { animation-name: none; }
+  .aa-nim-hourglass { animation-name: aa-nim-flip; animation-duration: 4.8s; }
+  .aa-nim-sand { animation-name: aa-nim-run-out; animation-duration: 4.8s; animation-timing-function: linear; }
+  .aa-nim-sand.aa-below { animation-name: aa-nim-pile-up; animation-duration: 4.8s; animation-timing-function: linear; }
+  .aa-nim-dot { animation-name: aa-nim-dot; animation-duration: 1.5s; }
 
-  .aa-is-asking .aa-nim-self { animation: aa-nim-ask 2.6s; }
-  .aa-nim-bubble { animation: aa-nim-bubble 2.6s; }
+  .aa-is-asking .aa-nim-self { animation-name: aa-nim-ask; animation-duration: 2.6s; }
 
-  .aa-is-napping .aa-nim-self { animation: aa-nim-breathe 3.4s; }
-  .aa-is-napping :is(.aa-nim-eyes, .aa-nim-lens) { animation: none; }
-  .aa-nim-cap { animation: aa-nim-nod 3.4s; }
-  .aa-nim-snot { animation: aa-nim-snot 3.4s; }
-  .aa-is-napping .aa-nim-mouth { animation: aa-nim-snore 3.4s; }
-  .aa-nim-moon { animation: aa-nim-swing 5.1s; }
-  .aa-nim-star { animation: aa-nim-twinkle 1.7s; }
-  .aa-nim-doze { animation: aa-nim-doze 3.4s; }
+  .aa-is-napping .aa-nim-self { animation-name: aa-nim-breathe; animation-duration: 3.4s; }
+  .aa-is-napping :is(.aa-nim-eyes, .aa-nim-lens) { animation-name: none; }
+  .aa-nim-cap { animation-name: aa-nim-nod; animation-duration: 3.4s; }
+  .aa-nim-snot { animation-name: aa-nim-snot; animation-duration: 3.4s; }
+  .aa-is-napping .aa-nim-mouth { animation-name: aa-nim-snore; animation-duration: 3.4s; }
+  .aa-nim-moon { animation-name: aa-nim-swing; animation-duration: 5.1s; }
+  .aa-nim-star { animation-name: aa-nim-twinkle; animation-duration: 1.7s; }
+  .aa-nim-doze { animation-name: aa-nim-doze; animation-duration: 3.4s; }
 
-  .aa-is-cheering .aa-nim-self { animation: aa-nim-jump .8s; --aa-rounds: 4; }
+  .aa-is-cheering .aa-nim-self { animation-name: aa-nim-jump; animation-duration: .8s; --aa-rounds: 4; }
   .aa-is-cheering:hover .aa-nim-self { --aa-rounds: infinite; }
-  .aa-is-cheering .aa-nim-ballcap { animation: aa-nim-hat .8s; }
-  .aa-is-cheering .aa-nim-eyes { animation: none; }
-  .aa-is-cheering .aa-nim-lens { animation: aa-nim-wave .8s; }
-  .aa-nim .aa-nim-sun { animation: aa-nim-rise .7s cubic-bezier(.2, 1.5, .4, 1); animation-iteration-count: 1; }
-  .aa-nim-rays { animation: aa-nim-turn 7s linear; }
-  .aa-nim-confetti { animation: aa-nim-confetti 1.6s; }
+  .aa-is-cheering .aa-nim-ballcap { animation-name: aa-nim-hat; animation-duration: .8s; }
+  .aa-is-cheering .aa-nim-eyes { animation-name: none; }
+  .aa-is-cheering .aa-nim-lens { animation-name: aa-nim-wave; animation-duration: .8s; }
+  .aa-nim .aa-nim-sun { animation-name: aa-nim-rise; animation-duration: .7s; animation-timing-function: cubic-bezier(.2, 1.5, .4, 1); animation-iteration-count: 1; }
+  .aa-nim-rays { animation-name: aa-nim-turn; animation-duration: 7s; animation-timing-function: linear; }
+  .aa-nim-confetti { animation-name: aa-nim-confetti; animation-duration: 1.6s; }
   .aa-nim-confetti:nth-of-type(even) { animation-delay: .22s; }
 
-  .aa-is-worried .aa-nim-self { animation: aa-nim-fret 2.6s; }
-  .aa-is-worried .aa-nim-eyes { animation: aa-nim-glance 2.6s; }
-  .aa-is-worried .aa-nim-mouth { animation: aa-nim-tremble .26s; --aa-rounds: 28; }
-  .aa-nim-sweat { animation: aa-nim-sweat 1.3s; --aa-rounds: 6; }
-  .aa-nim-drop { animation: aa-nim-drop 1.2s; }
-  .aa-nim-drop.aa-heavy { animation: aa-nim-drop .68s linear; --aa-rounds: 9; }
+  .aa-is-worried .aa-nim-eyes { animation-name: aa-nim-glance; animation-duration: 3.6s; }
+  .aa-nim-drop { animation-name: aa-nim-drop; animation-duration: 1.2s; }
+  .aa-nim-drop.aa-heavy { animation-name: aa-nim-drop; animation-duration: .68s; animation-timing-function: linear; --aa-rounds: 9; }
   .aa-nim:hover .aa-nim-drop.aa-heavy { --aa-rounds: infinite; }
 
-  .aa-is-flopped .aa-nim-self { animation: aa-nim-storm 2.4s; }
-  .aa-is-flopped .aa-nim-eyes { animation: none; }
-  .aa-is-flopped .aa-nim-mouth { animation: aa-nim-sob .6s; --aa-rounds: 12; }
-  .aa-nim-tear { animation: aa-nim-tear .9s; --aa-tear: -16%; --aa-rounds: 8; }
+  .aa-is-flopped .aa-nim-self { animation-name: aa-nim-storm; animation-duration: 2.4s; }
+  .aa-is-flopped .aa-nim-eyes { animation-name: none; }
+  .aa-is-flopped .aa-nim-mouth { animation-name: aa-nim-sob; animation-duration: .6s; --aa-rounds: 12; }
+  .aa-nim-tear { animation-name: aa-nim-tear; animation-duration: .9s; --aa-tear: -16%; --aa-rounds: 8; }
   .aa-nim-tear.aa-right { --aa-tear: 16%; }
-  .aa-nim-bolt { animation: aa-nim-bolt 2.4s linear; }
+  .aa-nim-bolt { animation-name: aa-nim-bolt; animation-duration: 2.4s; animation-timing-function: linear; }
 
-  .aa-is-puzzled .aa-nim-self { animation: aa-nim-tilt 3s; }
-  .aa-is-puzzled .aa-nim-lens { animation: aa-nim-search 3s; }
-  .aa-nim-fog { animation: aa-nim-fog 4s; }
+  .aa-is-puzzled .aa-nim-self { animation-name: aa-nim-tilt; animation-duration: 3s; }
+  .aa-is-puzzled .aa-nim-lens { animation-name: aa-nim-search; animation-duration: 3s; }
+  .aa-nim-fog { animation-name: aa-nim-fog; animation-duration: 4s; }
   .aa-nim-fog.aa-back { animation-name: aa-nim-fog-back; }
-  .aa-nim-wonder { animation: aa-nim-wonder 1.5s; }
+  .aa-nim-wonder { animation-name: aa-nim-wonder; animation-duration: 1.5s; }
 
 
-  .aa-is-empty .aa-nim-self { animation: aa-nim-look-in 4.8s; }
-  .aa-is-empty .aa-nim-eyes { animation: aa-nim-watch 4.8s; }
-  .aa-is-empty .aa-nim-lens { animation: aa-nim-peep 4.8s; }
-  .aa-nim-box { animation: aa-nim-shake 4.8s; }
-  .aa-nim-moth { animation: aa-nim-flutter 4.8s; }
-  .aa-nim-wings { animation: aa-nim-flap .24s; --aa-rounds: 60; }
+  .aa-is-empty .aa-nim-self { animation-name: aa-nim-look-in; animation-duration: 4.8s; }
+  .aa-is-empty .aa-nim-eyes { animation-name: aa-nim-watch; animation-duration: 4.8s; }
+  .aa-is-empty .aa-nim-lens { animation-name: aa-nim-peep; animation-duration: 4.8s; }
+  .aa-nim-box { animation-name: aa-nim-shake; animation-duration: 4.8s; }
+  .aa-nim-moth { animation-name: aa-nim-flutter; animation-duration: 4.8s; }
+  .aa-nim-wings { animation-name: aa-nim-flap; animation-duration: .24s; --aa-rounds: 60; }
   .aa-nim:hover .aa-nim-wings { --aa-rounds: infinite; }
 
-  .aa-is-locked .aa-nim-self { animation: aa-nim-tug 2.8s; }
-  .aa-nim-lock { animation: aa-nim-rattle 2.8s; }
+  .aa-is-locked .aa-nim-self { animation-name: aa-nim-tug; animation-duration: 2.8s; }
+  .aa-nim-lock { animation-name: aa-nim-rattle; animation-duration: 2.8s; }
 
-  .aa-is-offline .aa-nim-self { animation: aa-nim-sink 3.2s; }
-  .aa-nim-plug { animation: aa-nim-dangle 3.2s; }
-  .aa-nim-spit { animation: aa-nim-spit 1.6s linear; }
+  .aa-is-offline .aa-nim-self { animation-name: aa-nim-sink; animation-duration: 3.2s; }
+  .aa-nim-plug { animation-name: aa-nim-dangle; animation-duration: 3.2s; }
+  .aa-nim-spit { animation-name: aa-nim-spit; animation-duration: 1.6s; animation-timing-function: linear; }
 
-  .aa-is-cheering .aa-nim-arm { animation: aa-nim-hooray .4s; --aa-rounds: 8; }
-  .aa-is-asking .aa-nim-arm { animation: aa-nim-hooray 1.3s; --aa-rounds: 6; }
-  .aa-is-working .aa-nim-arm { animation: aa-nim-pump .7s; }
-  .aa-is-working .aa-nim-leg { animation: aa-nim-step .7s; }
-  .aa-is-working .aa-nim-leg.aa-right { animation: aa-nim-step .7s; animation-delay: -.35s; }
-  .aa-is-waiting .aa-nim-leg.aa-right { animation: aa-nim-tap 1.2s; }
 
-  .aa-petted.aa-nim .aa-nim-self { animation: aa-nim-giggle .5s; --aa-rounds: 3; }
-  .aa-petted.aa-nim :is(.aa-nim-eyes, .aa-nim-mouth) { animation: none; }
-  .aa-nim-heart { animation: aa-nim-heart 1.3s both; animation-iteration-count: 1; }
+  .aa-petted.aa-nim .aa-nim-self { animation-name: aa-nim-giggle; animation-duration: .5s; --aa-rounds: 3; }
+  .aa-petted.aa-nim :is(.aa-nim-eyes, .aa-nim-mouth) { animation-name: none; }
+  .aa-nim-heart { animation-name: aa-nim-heart; animation-duration: 1.3s; animation-fill-mode: both; animation-iteration-count: 1; }
 
   .aa-small .aa-nim-self { animation-duration: 1.1s; }
-  .aa-small:not(.aa-endless, .aa-is-cheering, .aa-is-flopped) .aa-nim-self { animation: none; }
+  .aa-small:not(.aa-endless, .aa-is-cheering, .aa-is-flopped) .aa-nim-self { animation-name: none; }
 }
 
 @keyframes aa-nim-float { 0%, 100% { translate: 0 0; scale: 1 1; } 50% { translate: 0 -5%; scale: .985 1.02; } }
@@ -247,16 +237,11 @@
 @keyframes aa-nim-hustle { 0%, 100% { translate: 0 0; scale: 1.04 .95; } 50% { translate: 0 -6%; scale: .97 1.04; } }
 @keyframes aa-nim-hat { 0%, 100% { translate: 0 1%; } 60% { translate: 0 -4%; rotate: 3deg; } }
 @keyframes aa-nim-nod-off { 0%, 100% { translate: 0 0; scale: 1 1; } 15%, 48% { translate: 3% -1%; scale: 1 1; } 60%, 74% { translate: 0 2%; scale: 1 .3; } 80% { translate: 0 0; scale: 1 1.1; } }
-@keyframes aa-nim-hooray { 0%, 100% { rotate: -8deg; } 50% { rotate: 14deg; } }
-@keyframes aa-nim-pump { 0%, 100% { rotate: 12deg; } 50% { rotate: -16deg; } }
-@keyframes aa-nim-step { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4%; } }
-@keyframes aa-nim-tap { 0%, 30%, 60%, 100% { rotate: 0deg; } 15%, 45% { rotate: -9deg; } }
 @keyframes aa-nim-flip { 0%, 84% { rotate: 0deg; } 96%, 100% { rotate: 180deg; } }
 @keyframes aa-nim-run-out { 0% { scale: 1; } 80%, 100% { scale: 0; } }
 @keyframes aa-nim-pile-up { 0% { scale: 1 0; } 80%, 100% { scale: 1 1; } }
 @keyframes aa-nim-dot { 0%, 100% { translate: 0 0; opacity: .35; } 35% { translate: 0 -6%; opacity: 1; } }
 @keyframes aa-nim-ask { 0%, 30%, 100% { translate: 0 0; } 10% { translate: 0 -7%; scale: .96 1.05; } 18% { scale: 1.05 .94; } 24% { scale: 1; } }
-@keyframes aa-nim-bubble { 0% { scale: 0; rotate: -20deg; } 14% { scale: 1.14; rotate: 5deg; } 20%, 92% { scale: 1; rotate: 0deg; } 56% { rotate: 5deg; } 100% { scale: 1; } }
 @keyframes aa-nim-snore { 0%, 100% { scale: 1 1; } 50% { scale: 1.7 1.8; } }
 @keyframes aa-nim-swing { 0%, 100% { rotate: -5deg; } 50% { rotate: 7deg; } }
 @keyframes aa-nim-twinkle { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: .4; opacity: .35; } }
@@ -290,11 +275,8 @@
 @keyframes aa-nim-nod { 0%, 100% { rotate: 0deg; } 50% { rotate: 4deg; translate: 0 3%; } }
 @keyframes aa-nim-snot { 0% { scale: .25; } 62% { scale: 1.5; } 80% { scale: 1.35; } 86% { scale: 1.7; opacity: 1; } 88%, 94% { scale: .2; opacity: 0; } 100% { scale: 1; opacity: 1; } }
 @keyframes aa-nim-glance { 0%, 20% { translate: -3.5% 0; } 28%, 60% { translate: 3.5% 0; } 66% { translate: 0 0; scale: 1 1; } 70% { scale: 1 .1; } 74%, 100% { translate: 0 0; scale: 1 1; } }
-@keyframes aa-nim-tremble { 0%, 100% { translate: -.7% 0; } 50% { translate: .7% .5%; } }
-@keyframes aa-nim-sweat { 0% { translate: 0 -8%; scale: .4; opacity: 0; } 30% { scale: 1; opacity: 1; } 80% { translate: -2% 12%; opacity: 1; } 100% { translate: -3% 20%; opacity: 0; } }
 @keyframes aa-nim-sob { 0%, 100% { scale: 1 1; } 50% { scale: 1.08 .82; } }
 @keyframes aa-nim-tear { 0% { translate: 0 0; scale: .4; opacity: 0; } 20% { opacity: 1; scale: 1; } 45% { translate: calc(var(--aa-tear) * .7) -7%; } 100% { translate: var(--aa-tear) 24%; opacity: 0; } }
-@keyframes aa-nim-fret { 0%, 100% { translate: -2.5% 0; rotate: -3deg; } 50% { translate: 2.5% -1%; rotate: 3deg; } }
 @keyframes aa-nim-drop { 0% { translate: 0 -9%; opacity: 0; scale: .8; } 25% { opacity: 1; } 75% { opacity: 1; } 100% { translate: 0 13%; opacity: 0; } }
 @keyframes aa-nim-storm {
   0%, 18%, 100% { translate: 0 0; rotate: 0deg; scale: 1; }

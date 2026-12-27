@@ -6,6 +6,9 @@
  *
  * It wears a navy AWS cap, but for the hard hat it works in and the nightcap it sleeps in.
  *
+ * It has arms and legs that bend at the elbow and knee (Limbs.tsx), so a mood is acted with all of it: it jumps with
+ * its hands up, sits down and kicks, scratches its head. Small, it's a portrait of its head and shoulders.
+ *
  * Each layer is an <svg> box of its own on the same 120-unit grid, because a browser moves boxes on its compositor and
  * not the shapes in one. How they move is in styles/nim.css, by their names; a layer's own place is where it rests, so
  * a still Nim is a whole picture. It says nothing the words beside it don't, so screen readers skip it.
@@ -15,7 +18,10 @@
 
 import type { ComponentChildren } from "preact";
 import type { Mood } from "../../lib/nim";
+import { stanceOf } from "../../lib/nimLimbs";
 import { mascotShown } from "../../state";
+import { Layer } from "./Layer";
+import { FreeArm, type Held, Leg, LensArm } from "./Limbs";
 import { MoodIcon } from "./MoodIcon";
 
 const INK = "var(--nim-ink)";
@@ -43,16 +49,10 @@ const CONFETTI = [
   [56, -8, "var(--nim-gold)"],
   [-58, -4, "var(--nim-rain)"],
 ] as const;
+/** The moods in which Nim has its mind on something, and no blush. */
+const SERIOUS: ReadonlySet<Mood> = new Set<Mood>(["thinking"]);
 /** The moods whose weather goes on for as long as they're shown: something is still happening. */
 const ONGOING: ReadonlySet<Mood> = new Set<Mood>(["working", "thinking", "waiting"]);
-
-function Layer({ name, at = 0, children }: { name: string; at?: number; children: ComponentChildren }) {
-  return (
-    <svg class={`aa-nim-${name}`} style={{ "--aa-wait": `${at}s` }} viewBox="0 0 120 120" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
 
 function Drops({ xs, heavy = false }: { xs: number[]; heavy?: boolean }) {
   return xs.map((x, index) => (
@@ -179,23 +179,6 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       </span>
     </>
   ),
-  asking: (
-    <Layer name="bubble">
-      <path
-        d="M100 -6 h28 a7 7 0 0 1 7 7 v18 a7 7 0 0 1 -7 7 h-14 l-9 9 v-9 h-5 a7 7 0 0 1 -7 -7 v-18 a7 7 0 0 1 7 -7z"
-        fill={GLASS}
-        stroke={EDGE}
-        stroke-width="3"
-        stroke-linejoin="round"
-      />
-      <path
-        d="M108.5 6 q0 -6 5.8 -6 q5.7 0 5.7 5 q0 3.5 -5.5 6 v2 M114.5 18.5 v.2"
-        stroke={INK}
-        stroke-width="3.4"
-        {...LINE}
-      />
-    </Layer>
-  ),
   napping: (
     <>
       {[
@@ -207,10 +190,6 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
           <Words text="z" x={x} y={y} size={size} />
         </Layer>
       ))}
-      <Layer name="snot">
-        <circle cx="66" cy="86" r="9" fill={TEAR} opacity=".8" stroke={EDGE} stroke-width="2" />
-        <path d="M61 84 q1 -4 4 -4.5" stroke="#fff" stroke-width="2.4" {...LINE} />
-      </Layer>
     </>
   ),
   cheering: (
@@ -220,22 +199,9 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       ))}
     </>
   ),
-  worried: (
-    <>
-      <Drops xs={[6, 20, 108]} />
-      <Layer name="sweat">
-        <path d="M17 30 q-9 14 0 17 q9 -3 0 -17z" fill={TEAR} stroke={EDGE} stroke-width="2.2" />
-      </Layer>
-    </>
-  ),
   flopped: (
     <>
       <Drops xs={[2, 14, 26, 94]} heavy />
-      {["M27 66 q-13 7 -8 12 q7 3 8 -12z", "M99 66 q13 7 8 12 q-7 3 -8 -12z"].map((path, index) => (
-        <Layer key={path} name={index ? "tear aa-right" : "tear"} at={index * 0.3}>
-          <path d={path} fill={TEAR} stroke={EDGE} stroke-width="2" />
-        </Layer>
-      ))}
       <Layer name="bolt">
         <path
           d="M115 97 L102 114 H112 L107 128 L126 108 H116 L123 97Z"
@@ -320,8 +286,54 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
 };
 
+/** The weather on its face, which goes where the face goes. */
+const FACE_WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
+  working: (
+    <>
+      <Layer name="bead">
+        <path d="M31 47 q-6 10 0 12 q6 -2 0 -12z" fill={TEAR} stroke={EDGE} stroke-width="2" />
+      </Layer>
+      <Layer name="bead" at={0.7}>
+        <path d="M99 45 q-6 10 0 12 q6 -2 0 -12z" fill={TEAR} stroke={EDGE} stroke-width="2" />
+      </Layer>
+      {["M104 34 q9 -3 11 3 q-3 5 -11 -3z", "M106 22 q8 -7 12 -2 q0 6 -12 2z", "M102 12 q4 -9 9 -6 q2 6 -9 6z"].map(
+        (path, index) => (
+          <Layer key={path} name="spray" at={index * 0.08}>
+            <path d={path} fill={TEAR} stroke={EDGE} stroke-width="2" />
+          </Layer>
+        ),
+      )}
+    </>
+  ),
+  napping: (
+    <Layer name="snot">
+      <circle cx="66" cy="86" r="9" fill={TEAR} opacity=".8" stroke={EDGE} stroke-width="2" />
+      <path d="M61 84 q1 -4 4 -4.5" stroke="#fff" stroke-width="2.4" {...LINE} />
+    </Layer>
+  ),
+  flopped: ["M27 66 q-13 7 -8 12 q7 3 8 -12z", "M99 66 q13 7 8 12 q-7 3 -8 -12z"].map((path, index) => (
+    <Layer key={path} name={index ? "tear aa-right" : "tear"} at={index * 0.3}>
+      <path d={path} fill={TEAR} stroke={EDGE} stroke-width="2" />
+    </Layer>
+  )),
+};
+
 type Look =
-  "open" | "shut" | "glad" | "starry" | "squeezed" | "uneven" | "tired" | "teary" | "cross" | "up" | "surprised";
+  | "open"
+  | "shut"
+  | "glad"
+  | "starry"
+  | "squeezed"
+  | "uneven"
+  | "tired"
+  | "concerned"
+  | "cross"
+  | "straining"
+  | "expectant"
+  | "up"
+  | "surprised";
+
+const HELD: Partial<Record<Mood, Held>> = { working: "spanner", asking: "question", worried: "warning" };
 
 const LOOKS: Partial<Record<Mood, Look>> = {
   napping: "shut",
@@ -330,9 +342,11 @@ const LOOKS: Partial<Record<Mood, Look>> = {
   puzzled: "uneven",
   waiting: "tired",
   offline: "tired",
-  worried: "teary",
+  worried: "concerned",
   locked: "cross",
   thinking: "up",
+  asking: "expectant",
+  working: "straining",
   empty: "surprised",
 };
 
@@ -342,16 +356,6 @@ function Eye({ x, y = EYES_AT, r = 7.5 }: { x: number; y?: number; r?: number })
       <circle cx={x} cy={y} r={r} fill={INK} />
       <circle cx={x + r * 0.32} cy={y - r * 0.36} r={r * 0.36} fill="#fff" />
       <circle cx={x - r * 0.36} cy={y + r * 0.42} r={r * 0.18} fill="#fff" />
-    </>
-  );
-}
-
-/** An eye about to cry: big, and brimming at the bottom. */
-function TearyEye({ x }: { x: number }) {
-  return (
-    <>
-      <Eye x={x} y={EYES_AT + 1} r={9} />
-      <path d={`M${x - 7} 67 q7 6.5 14 0 q-7 -3.5 -14 0z`} fill={TEAR} />
     </>
   );
 }
@@ -395,12 +399,30 @@ function Eyes({ look }: { look: Look }) {
   if (look === "squeezed") {
     return <EyeLines draw={(x, side) => `M${x - 6 * side} 55 L${x + 5 * side} 62 L${x - 6 * side} 69`} />;
   }
-  if (look === "teary") {
+  if (look === "straining") {
     return (
       <>
-        <TearyEye x={LEFT_EYE} />
-        <TearyEye x={RIGHT_EYE} />
-        <Brows path="M33 50 q8 -1 12 -7 M72 34 q4 5 12 6" />
+        <Eye x={LEFT_EYE} y={EYES_AT + 1} r={8} />
+        <Eye x={RIGHT_EYE} y={EYES_AT + 1} r={8} />
+        <Brows path="M37 48 L50 51.5 M71 50 L84 47" />
+      </>
+    );
+  }
+  if (look === "expectant") {
+    return (
+      <>
+        <Eye x={LEFT_EYE} />
+        <Eye x={RIGHT_EYE} r={8.5} />
+        <Brows path="M36 48 q7 -5 15 -2 M69 38 Q77 32 86 37" />
+      </>
+    );
+  }
+  if (look === "concerned") {
+    return (
+      <>
+        <Eye x={LEFT_EYE} r={8} />
+        <Eye x={RIGHT_EYE} r={8} />
+        <Brows path="M35 50 q8 -1 13 -5 M71 40 q6 4 13 5" />
       </>
     );
   }
@@ -435,6 +457,7 @@ function Eyes({ look }: { look: Look }) {
     <>
       <Eye x={LEFT_EYE} y={y} />
       <Eye x={RIGHT_EYE} y={y} />
+      {look === "up" ? <Brows path="M35 47 L52 50 M69 42 Q77 36 86 41" /> : null}
       {look === "cross" ? <Brows path="M34 47 L50 53 M70 40 L86 34" /> : null}
     </>
   );
@@ -442,11 +465,14 @@ function Eyes({ look }: { look: Look }) {
 
 const SMILE = "M50 78 Q57 87 64 79";
 const MOUTHS: Partial<Record<Mood, string>> = {
-  worried: "M46 85 q3.5 -6 7 0 t7 0 t5 -2",
+  worried: "M52 83 q5 -3.5 10 -.5",
   locked: "M49 86 Q56 77 63 85",
   offline: "M48 82 q3 -4 6 0 t6 0",
   puzzled: "M50 84 q4 -5 7 -1 t7 -3",
   waiting: "M51 82 q5 4 10 0",
+  thinking: "M50 82 L63 79.5",
+  working: "M50 83 q3.5 -4 7 0 t6 -1",
+  asking: "M51 81 q6 4 11 0",
 };
 
 /** An open mouth and its tongue: laughing, or wailing. */
@@ -464,105 +490,33 @@ const WAIL = { shape: "M46 91 q0 -14 10.5 -14 t10.5 14 q-10.5 3 -21 0z", tongue:
 
 function Mouth({ mood, isGlad }: { mood: Mood; isGlad: boolean }) {
   if (isGlad || mood === "cheering") return <OpenMouth {...LAUGH} />;
-  if (mood === "working") {
-    return (
-      <>
-        <path d="M59 82 q8 -3 7 4 q-1 6 -5 4 q-3 -2 -2 -8z" fill={CHEEK} stroke={INK} stroke-width="2" />
-        <path d="M49 81 Q57 86 67 80" stroke={INK} stroke-width="3.8" {...LINE} />
-      </>
-    );
-  }
   if (mood === "flopped") return <OpenMouth {...WAIL} />;
   if (mood === "empty") return <ellipse cx="56" cy="82" rx="4" ry="5" fill={INK} />;
-  if (mood === "napping" || mood === "thinking") return <ellipse cx="57" cy="82" rx="3.2" ry="2.8" fill={INK} />;
+  if (mood === "napping") return <ellipse cx="57" cy="82" rx="3.2" ry="2.8" fill={INK} />;
   return <path d={MOUTHS[mood] ?? SMILE} stroke={INK} stroke-width="3.8" {...LINE} />;
 }
 
-type Pose = "down" | "up" | "chin" | "held";
-
-const POSES: Partial<Record<Mood, Pose>> = {
-  cheering: "up",
-  asking: "up",
-  thinking: "chin",
-  empty: "chin",
-  worried: "chin",
-  offline: "held",
-  locked: "held",
-};
-
-/** Where the free arm goes from the shoulder, and its hand, for each pose. */
-const ARMS: Record<Pose, { sleeve: string; hand: [number, number] }> = {
-  down: { sleeve: "M40 101 Q31 105 30 112", hand: [29.5, 117] },
-  up: { sleeve: "M40 102 Q22 108 11 98", hand: [7, 93] },
-  chin: { sleeve: "M39 103 Q24 108 32 98", hand: [36, 93] },
-  held: { sleeve: "M40 102 Q32 106 29 104", hand: [25, 103] },
-};
-
-function Sleeve({ path }: { path: string }) {
+/** Nim's jacket, over a shirt and tie. */
+function Jacket() {
   return (
-    <>
-      <path d={path} stroke={SUIT_EDGE} stroke-width="13.5" {...LINE} />
-      <path d={path} stroke={SUIT} stroke-width="8.5" {...LINE} />
-    </>
-  );
-}
-
-function Hand({ x, y }: { x: number; y: number }) {
-  return <circle cx={x} cy={y} r="5.8" fill="var(--nim-body)" stroke={EDGE} stroke-width="2.6" />;
-}
-
-/** The arm that isn't holding the glass, posed for the mood. */
-function FreeArm({ mood }: { mood: Mood }) {
-  const { sleeve, hand } = ARMS[POSES[mood] ?? "down"];
-  return (
-    <Layer name="arm">
-      <Sleeve path={sleeve} />
-      <Hand x={hand[0]} y={hand[1]} />
-    </Layer>
-  );
-}
-
-/** One trouser leg and its shoe, `x` the middle of the leg. */
-function Leg({ x, side }: { x: number; side: 1 | -1 }) {
-  return (
-    <Layer name={side < 0 ? "leg" : "leg aa-right"}>
-      <path d={`M${x - 8.5} 114 h17 l-1 17 h-15z`} fill="var(--nim-trousers)" stroke={SUIT_EDGE} stroke-width="2.6" />
+    <Layer name="jacket">
       <path
-        d={`M${x - 7.5 * side} 130 h${15 * side} q${6 * side} 1 ${6 * side} 7.5 h${-21 * side}z`}
-        fill={SUIT_EDGE}
+        d="M42 90 H78 Q88 92 87 103 L84 121 H36 L33 103 Q32 92 42 90Z"
+        fill={SUIT}
         stroke={SUIT_EDGE}
-        stroke-width="2"
+        stroke-width="2.8"
         stroke-linejoin="round"
       />
+      <path d="M49 90 H71 L60 113Z" fill="#fff" />
+      <path d="M56.5 95 h7 l-1.5 4 2.5 9 -4.5 5 -4.5 -5 2.5 -9z" fill="var(--nim-tie)" />
+      <path
+        d="M49 91 L43 102 L49 103 L60 114 M71 91 L77 102 L71 103 L60 114 V121"
+        stroke="var(--nim-lapel)"
+        stroke-width="2.6"
+        {...LINE}
+      />
+      <circle cx="56" cy="117.5" r="1.4" fill="var(--nim-sun)" />
     </Layer>
-  );
-}
-
-/** What Nim wears to work: a jacket over a shirt and tie, trousers and shoes. */
-function Suit({ hasLegs }: { hasLegs: boolean }) {
-  return (
-    <>
-      {hasLegs ? <Leg x={49} side={-1} /> : null}
-      {hasLegs ? <Leg x={71} side={1} /> : null}
-      <Layer name="jacket">
-        <path
-          d="M42 90 H78 Q88 92 87 103 L84 121 H36 L33 103 Q32 92 42 90Z"
-          fill={SUIT}
-          stroke={SUIT_EDGE}
-          stroke-width="2.8"
-          stroke-linejoin="round"
-        />
-        <path d="M49 90 H71 L60 113Z" fill="#fff" />
-        <path d="M56.5 95 h7 l-1.5 4 2.5 9 -4.5 5 -4.5 -5 2.5 -9z" fill="var(--nim-tie)" />
-        <path
-          d="M49 91 L43 102 L49 103 L60 114 M71 91 L77 102 L71 103 L60 114 V121"
-          stroke="var(--nim-lapel)"
-          stroke-width="2.6"
-          {...LINE}
-        />
-        <circle cx="56" cy="117.5" r="1.4" fill="var(--nim-sun)" />
-      </Layer>
-    </>
   );
 }
 
@@ -685,7 +639,7 @@ function Hearts() {
   ));
 }
 
-function Cloud() {
+function Cloud({ hasBlush }: { hasBlush: boolean }) {
   return (
     <Layer name="body">
       <path
@@ -699,23 +653,88 @@ function Cloud() {
         fill="var(--nim-shade)"
       />
       <path d="M34 45 Q38 35 49 34" stroke="var(--nim-shine)" stroke-width="4.5" {...LINE} />
-      <ellipse cx="31" cy="76" rx="7" ry="4.5" fill={CHEEK} opacity=".75" />
-      <ellipse cx="104" cy="74" rx="5" ry="4" fill={CHEEK} opacity=".75" />
+      {hasBlush ? (
+        <>
+          <ellipse cx="31" cy="76" rx="7" ry="4.5" fill={CHEEK} opacity=".75" />
+          <ellipse cx="104" cy="74" rx="5" ry="4" fill={CHEEK} opacity=".75" />
+        </>
+      ) : null}
     </Layer>
   );
 }
 
-/** The magnifying glass, in Nim's hand when it has one. */
-function Lens({ isHeld }: { isHeld: boolean }) {
+function Glass() {
   return (
-    <Layer name="lens">
-      {isHeld ? <Sleeve path="M80 103 Q93 109 100 100" /> : null}
+    <>
       <path d="M88 77 L103 95" stroke={RIM} stroke-width="11" {...LINE} />
       <path d="M88 77 L103 95" stroke={GOLD} stroke-width="6" {...LINE} />
-      {isHeld ? <Hand x={102} y={95} /> : null}
       <circle cx="77" cy="62" r="17" fill={GLASS} stroke={RIM} stroke-width="8" />
       <circle cx="77" cy="62" r="17" fill="none" stroke={GOLD} stroke-width="4.5" />
-    </Layer>
+    </>
+  );
+}
+
+function Face({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
+  return (
+    <>
+      <span class="aa-nim-gaze">
+        <Layer name="eyes">
+          <Eyes look={isPetted ? "glad" : (LOOKS[mood] ?? "open")} />
+        </Layer>
+      </span>
+      <Layer name="mouth">
+        <Mouth mood={mood} isGlad={isPetted} />
+      </Layer>
+    </>
+  );
+}
+
+/** A portrait: the cloud, its face and its shoulders. */
+function Portrait({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
+  return (
+    <span class="aa-nim-self">
+      <Bust />
+      <Cloud hasBlush={isPetted || !SERIOUS.has(mood)} />
+      <Layer name="lens">
+        <Glass />
+      </Layer>
+      <Face mood={mood} isPetted={isPetted} />
+      <Headwear mood={mood} isSmall />
+    </span>
+  );
+}
+
+/**
+ * All of Nim, on its feet or sitting. The head is two boxes that move as one, because the arm with the glass goes
+ * between them: before the cloud, behind the eyes that look through it.
+ */
+function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
+  const { arm, grip, lensArm, legs } = stanceOf(mood, isPetted);
+  return (
+    <span class="aa-nim-stance">
+      <Layer name="shadow">
+        <ellipse cx="60" cy="138" rx="34" ry="4.5" fill="#000" />
+      </Layer>
+      <span class="aa-nim-self">
+        <Leg side={1} bend={legs[0]} />
+        <Leg side={-1} bend={legs[1]} />
+        <span class="aa-nim-torso">
+          <Jacket />
+          <span class="aa-nim-head">
+            <Cloud hasBlush={isPetted || !SERIOUS.has(mood)} />
+          </span>
+          <LensArm bend={lensArm}>
+            <Glass />
+          </LensArm>
+          <span class="aa-nim-head">
+            <Face mood={mood} isPetted={isPetted} />
+            <Headwear mood={mood} isSmall={false} />
+            {FACE_WEATHERS[mood]}
+          </span>
+          <FreeArm bend={arm} grip={grip} held={isPetted ? "" : (HELD[mood] ?? "")} />
+        </span>
+      </span>
+    </span>
   );
 }
 
@@ -744,21 +763,7 @@ export function Cloudy({ mood = "", size = 96, isSmall = false, isPetted = false
   return (
     <span class={looks.filter(Boolean).join(" ")} style={{ "--nim": `${size}px` }} aria-hidden="true">
       {isSmall ? null : SKIES[mood]}
-      <span class="aa-nim-self">
-        {isSmall ? <Bust /> : <Suit hasLegs={mood !== "empty"} />}
-        <Cloud />
-        {isSmall ? null : <FreeArm mood={mood} />}
-        <Lens isHeld={!isSmall} />
-        <span class="aa-nim-gaze">
-          <Layer name="eyes">
-            <Eyes look={isPetted ? "glad" : (LOOKS[mood] ?? "open")} />
-          </Layer>
-        </span>
-        <Layer name="mouth">
-          <Mouth mood={mood} isGlad={isPetted} />
-        </Layer>
-        <Headwear mood={mood} isSmall={isSmall} />
-      </span>
+      {isSmall ? <Portrait mood={mood} isPetted={isPetted} /> : <Figure mood={mood} isPetted={isPetted} />}
       {isSmall ? null : WEATHERS[mood]}
       {isPetted ? <Hearts /> : null}
     </span>

@@ -11,7 +11,7 @@
 .aa-home-actor, .aa-home-actor > div, .aa-home-actor > div > div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .aa-home-actor .aa-nim { position: absolute; left: calc(var(--nim) / -2); top: calc(var(--nim) * -1.15); }
 .aa-home-case { position: absolute; left: -52px; top: -24px; }
-.aa-home-waving :is(.aa-nim-bubble, .aa-nim-heart) { display: none; }
+.aa-home-waving :is(.aa-nim-sign, .aa-nim-heart), .aa-home-actor .aa-nim-shadow { display: none; }
 
 .aa-home-rays { position: absolute; width: 420px; height: 420px; margin: -210px 0 0 -210px; opacity: 0; }
 .aa-home-puff { position: absolute; width: 34px; height: 34px; margin: -17px; border: 3px solid #a85a26; border-radius: 50%; background: #fff6e8; opacity: 0; }
@@ -19,11 +19,14 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .aa-home-smoke { animation: aa-home-smoke 1.6s ease-out infinite; }
-  .aa-home-walking .aa-nim .aa-nim-self { animation: aa-home-step .28s ease-in-out infinite; }
-  .aa-home-walking .aa-nim .aa-nim-leg { animation: aa-nim-step .28s infinite; }
-  .aa-home-walking .aa-nim .aa-nim-leg.aa-right { animation-delay: -.14s; }
-  .aa-home-waving .aa-nim .aa-nim-self { animation: none; }
-  .aa-home-waving .aa-nim .aa-nim-arm { animation: aa-nim-hooray .34s ease-in-out infinite; }
+  .aa-home-walking .aa-nim .aa-nim-self { animation-name: aa-home-step; animation-duration: .28s; --aa-rounds: infinite; }
+  .aa-home-walking .aa-nim :is(.aa-nim-leg, .aa-nim-shin, .aa-nim-arm) { animation-name: aa-nim-bend; animation-duration: .28s; --aa-rounds: infinite; }
+  .aa-home-walking .aa-nim .aa-nim-leg { --aa-by: 34deg; }
+  .aa-home-walking .aa-nim .aa-nim-shin { --aa-by: -58deg; }
+  .aa-home-walking .aa-nim .aa-nim-arm { --aa-by: -26deg; }
+  .aa-home-walking .aa-nim :is(.aa-nim-leg.aa-right, .aa-nim-leg.aa-right .aa-nim-shin) { animation-delay: -.14s; }
+  .aa-home-waving .aa-nim .aa-nim-self { animation-name: none; }
+  .aa-home-waving .aa-nim .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: .34s; --aa-rounds: infinite; --aa-by: 50deg; }
 }
 
 @keyframes aa-home-step { 0%, 100% { rotate: -4deg; } 50% { rotate: 4deg; translate: 0 -4%; } }

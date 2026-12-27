@@ -1,0 +1,190 @@
+/* How Nim's body moves (ui/nim/Limbs.tsx, lib/nimLimbs.ts). Each joint is a box that turns: it rests at --aa-at, and
+   aa-nim-bend takes it --aa-by further out and back, --aa-side mirroring the right. So a mood's dance is a list of who
+   bends, how far and how fast. A leg's joints share one beat, or its foot leaves the floor. */
+
+.aa-nim :is(.aa-nim-stance, .aa-nim-torso, .aa-nim-head, .aa-nim-joint) { position: absolute; inset: 0; width: 100%; height: var(--nim); }
+.aa-nim-joint { --aa-by: 0deg; rotate: calc(var(--aa-side) * var(--aa-at)); }
+.aa-nim-torso { transform-origin: 50% 97%; }
+.aa-nim-head { transform-origin: 50% 80%; }
+.aa-nim-bead, .aa-nim-spray { transform-origin: 85% 25%; }
+.aa-nim-shadow { transform-origin: 50% 115%; opacity: .13; }
+:root[data-theme="dark"] .aa-nim-shadow { opacity: .38; }
+.aa-sc-lead .aa-nim-shadow, .aa-is-empty .aa-nim-shadow { display: none; }
+.aa-dressed .aa-nim-lens { transform-origin: 66.7% 118.3%; }
+
+/* On the floor, legs out; the box hides them. */
+.aa-is-napping .aa-nim-stance, .aa-is-flopped .aa-nim-stance { translate: 0 13%; }
+.aa-is-empty .aa-nim-leg { display: none; }
+:is(.aa-is-napping, .aa-is-flopped) .aa-nim-shadow { translate: 0 -11%; scale: 1.4 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .aa-dressed .aa-nim-self { animation-name: none; }
+  .aa-dressed .aa-nim-lens { animation-name: aa-nim-wrist; animation-duration: 3.9s; }
+
+  /* Calm: it shifts its weight from hip to hip, and taps a foot. */
+  .aa-nim-torso { animation-name: aa-nim-sway; animation-duration: 2.6s; }
+  .aa-nim-head { animation-name: aa-nim-loll; animation-duration: 2.6s; }
+  .aa-is-calm .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: 2.6s; --aa-by: 12deg; }
+  .aa-is-calm .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 1.3s; }
+
+  /* Working: feet planted, it strains at the gear with a spanner, one hard pull after another, and sweats. */
+  .aa-is-working .aa-nim-torso { animation-name: aa-nim-strain; animation-duration: 1.4s; }
+  .aa-is-working .aa-nim-head { animation-name: aa-nim-shake-hard; animation-duration: 1.4s; }
+  .aa-is-working :is(.aa-nim-leg, .aa-nim-shin) { animation-name: aa-nim-pull; animation-duration: 1.4s; }
+  .aa-is-working .aa-nim-leg { --aa-by: 9deg; }
+  .aa-is-working .aa-nim-shin { --aa-by: -14deg; }
+  .aa-is-working :is(.aa-nim-arm, .aa-nim-forearm):not(.aa-right) { animation-name: aa-nim-pull; animation-duration: 1.4s; }
+  .aa-is-working .aa-nim-arm:not(.aa-right) { --aa-by: -26deg; }
+  .aa-is-working .aa-nim-forearm:not(.aa-right) { --aa-by: -30deg; }
+  .aa-is-working.aa-dressed .aa-nim-lens { animation-name: none; }
+  .aa-is-working .aa-nim-hat { animation-name: none; }
+  .aa-is-working.aa-dressed .aa-nim-gear { animation-name: aa-nim-crank; animation-duration: 1.4s; animation-timing-function: ease-in-out; }
+  .aa-is-working.aa-dressed .aa-nim-gear.aa-back { --aa-crank: -1; }
+  .aa-nim-bead { animation-name: aa-nim-bead; animation-duration: 1.4s; }
+  .aa-nim-spray { animation-name: aa-nim-spray; animation-duration: 1.4s; }
+
+  /* Thinking: chin on its fist, still but for a slow tilt and a foot. */
+  .aa-is-thinking .aa-nim-torso { animation-name: none; }
+  .aa-is-thinking .aa-nim-head { animation-name: aa-nim-mull; animation-duration: 4s; }
+  .aa-is-thinking .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 2s; }
+  .aa-is-thinking.aa-dressed .aa-nim-lens { animation-name: none; }
+
+  /* Waiting: foot going, and a look at its watch now and then. */
+  .aa-is-waiting .aa-nim-torso { animation-name: aa-nim-breathe; animation-duration: 3.2s; }
+  .aa-is-waiting .aa-nim-leg.aa-right { animation-name: aa-nim-bend; animation-duration: .42s; --aa-by: 13deg; }
+  .aa-is-waiting .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-watch-arm; animation-duration: 4.8s; }
+  .aa-is-waiting .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-watch-wrist; animation-duration: 4.8s; }
+
+  /* Asking: it holds up its sign, leans in and waits, a foot tapping. */
+  .aa-is-asking .aa-nim-self { animation-name: none; }
+  .aa-is-asking .aa-nim-torso { animation-name: aa-nim-lean-in; animation-duration: 3.6s; }
+  .aa-is-asking .aa-nim-head { animation-name: aa-nim-cock; animation-duration: 3.6s; }
+  .aa-is-asking .aa-nim-sign { animation-name: aa-nim-show; animation-duration: 3.6s; }
+  .aa-is-asking .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 1.2s; }
+
+  /* Napping: sat down, one foot dreaming of running. */
+  .aa-is-napping .aa-nim-torso { animation-name: aa-nim-breathe; animation-duration: 3.4s; }
+  .aa-is-napping .aa-nim-head { animation-name: aa-nim-doze-off; animation-duration: 3.4s; }
+  .aa-is-napping .aa-nim-arm { animation-name: aa-nim-bend; animation-duration: 3.4s; --aa-by: 7deg; }
+  .aa-is-napping .aa-nim-shin.aa-right { animation-name: aa-nim-twitch; animation-duration: 3.4s; }
+  .aa-is-napping .aa-nim-lens { animation-name: none; }
+
+  /* Cheering: star jumps. */
+  .aa-is-cheering .aa-nim-self { animation-name: aa-nim-jump; animation-duration: .8s; }
+  .aa-is-cheering .aa-nim-torso { animation-name: none; }
+  .aa-is-cheering .aa-nim-shadow { animation-name: aa-nim-shadow; animation-duration: .8s; --aa-rounds: 4; }
+  .aa-is-cheering .aa-nim-joint { animation-name: aa-nim-star-jump; animation-duration: .8s; --aa-rounds: 4; }
+  .aa-is-cheering:hover :is(.aa-nim-shadow, .aa-nim-joint) { --aa-rounds: infinite; }
+  .aa-is-cheering .aa-nim-arm { --aa-by: -78deg; }
+  .aa-is-cheering .aa-nim-forearm { --aa-by: 24deg; }
+  .aa-is-cheering .aa-nim-leg { --aa-by: 14deg; --aa-up: 30deg; }
+  .aa-is-cheering .aa-nim-shin { --aa-by: -22deg; --aa-up: 12deg; }
+  .aa-is-cheering .aa-nim-lens { animation-name: none; }
+
+  /* Worried: something to look at, not to panic over. It holds up a warning, and glances at it. */
+  .aa-is-worried .aa-nim-torso { animation-name: aa-nim-lean-in; animation-duration: 3.6s; }
+  .aa-is-worried .aa-nim-head { animation-name: aa-nim-loll; animation-duration: 3.6s; }
+  .aa-is-worried .aa-nim-sign { animation-name: aa-nim-show; animation-duration: 3.6s; }
+
+  /* Flopped: a tantrum on the floor, fists and feet. */
+  .aa-is-flopped .aa-nim-torso { animation-name: aa-nim-storm; animation-duration: 2.4s; }
+  .aa-is-flopped .aa-nim-joint { animation-name: aa-nim-bend; animation-duration: .44s; --aa-rounds: 16; }
+  .aa-is-flopped .aa-nim-arm { --aa-by: -62deg; }
+  .aa-is-flopped .aa-nim-forearm { --aa-by: -24deg; }
+  .aa-is-flopped .aa-nim-leg { --aa-by: 24deg; }
+  .aa-is-flopped .aa-nim-shin { --aa-by: -34deg; }
+  .aa-is-flopped :is(.aa-nim-arm:not(.aa-right), .aa-nim-arm:not(.aa-right) .aa-nim-joint, .aa-nim-leg.aa-right, .aa-nim-leg.aa-right .aa-nim-joint) { animation-delay: -.22s; }
+  .aa-is-flopped .aa-nim-lens { animation-name: none; }
+
+  /* Puzzled: scratching its head, one foot turning in the dust. */
+  .aa-is-puzzled .aa-nim-torso { animation-name: aa-nim-tilt; animation-duration: 3s; }
+  .aa-is-puzzled .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: .3s; --aa-by: 20deg; --aa-rounds: 30; }
+  .aa-is-puzzled .aa-nim-shin.aa-right { animation-name: aa-nim-bend; animation-duration: 1.5s; --aa-by: 18deg; }
+
+  /* Empty: it lifts both hands: nothing here. */
+  .aa-is-empty .aa-nim-self { animation-name: aa-nim-look-in; animation-duration: 4.8s; }
+  .aa-is-empty :is(.aa-nim-arm, .aa-nim-forearm) { animation-name: aa-nim-shrug; animation-duration: 4.8s; }
+  .aa-is-empty .aa-nim-arm { --aa-by: -52deg; }
+  .aa-is-empty .aa-nim-forearm { --aa-by: 40deg; }
+  .aa-is-empty .aa-nim-lens { animation-name: none; }
+
+  /* Locked: feet braced, pulling at the padlock. */
+  .aa-is-locked .aa-nim-torso { animation-name: aa-nim-heave; animation-duration: 2.8s; }
+  .aa-is-locked .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: 20deg; }
+  .aa-is-locked .aa-nim-leg { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: 12deg; }
+  .aa-is-locked .aa-nim-shin { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: -20deg; }
+
+  /* Offline: it pushes the plug at the socket, and kicks a stone. */
+  .aa-is-offline .aa-nim-torso { animation-name: aa-nim-sink; animation-duration: 3.2s; }
+  .aa-is-offline .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-poke; animation-duration: 3.2s; --aa-by: 9deg; }
+  .aa-is-offline .aa-nim-leg.aa-right { animation-name: aa-nim-kick; animation-duration: 3.2s; --aa-by: 32deg; }
+
+  /* Talking goes with its hands; petted, it wriggles. */
+  .aa-talking .aa-nim .aa-nim-self { animation-name: none; }
+  .aa-talking .aa-nim .aa-nim-head { animation-name: aa-nim-nod-along; animation-duration: .57s; --aa-rounds: infinite; }
+  .aa-talking .aa-nim :is(.aa-nim-arm, .aa-nim-forearm):not(.aa-right) { animation-name: aa-nim-gesture; animation-duration: 1.7s; --aa-rounds: infinite; }
+  .aa-talking .aa-nim .aa-nim-arm:not(.aa-right) { --aa-to: 50deg; --aa-by: 38deg; }
+  .aa-talking .aa-nim .aa-nim-forearm:not(.aa-right) { --aa-to: 40deg; --aa-by: 62deg; }
+  .aa-petted.aa-nim .aa-nim-joint { animation-name: aa-nim-bend; animation-duration: .25s; --aa-rounds: 6; }
+  .aa-petted.aa-nim :is(.aa-nim-leg, .aa-nim-forearm) { --aa-by: 24deg; }
+  .aa-petted.aa-nim .aa-nim-shin { --aa-by: -30deg; }
+  .aa-petted.aa-nim .aa-nim-arm { --aa-by: -10deg; }
+  .aa-petted.aa-nim :is(.aa-nim-leg.aa-right, .aa-nim-leg.aa-right .aa-nim-shin) { animation-delay: -.125s; }
+
+  /* In a service's scene it goes from place to place, so it walks. */
+  .aa-sc-lead .aa-nim-joint { animation-name: aa-nim-lift; animation-duration: .5s; }
+  .aa-sc-lead .aa-nim-leg { --aa-by: 38deg; }
+  .aa-sc-lead .aa-nim-shin { --aa-by: -62deg; }
+  .aa-sc-lead .aa-nim .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: .5s; --aa-by: -30deg; }
+  .aa-sc-lead .aa-nim-arm.aa-right, .aa-sc-lead .aa-nim .aa-nim-forearm { animation-name: none; }
+  .aa-sc-lead :is(.aa-nim-leg.aa-right, .aa-nim-leg.aa-right .aa-nim-shin) { animation-delay: -.25s; }
+}
+
+/* A joint's moves, all from where it rests. */
+@keyframes aa-nim-bend { 50% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); } }
+@keyframes aa-nim-lift { 25% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); } 50% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
+@keyframes aa-nim-tap { 15%, 45% { rotate: calc(var(--aa-side) * (var(--aa-at) + 11deg)); } 0%, 30%, 60% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
+@keyframes aa-nim-star-jump {
+  0%, 100% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
+  45% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-up, 0deg))); }
+}
+@keyframes aa-nim-twitch { 0%, 60%, 70%, 80% { rotate: calc(var(--aa-side) * var(--aa-at)); } 65%, 75% { rotate: calc(var(--aa-side) * (var(--aa-at) - 16deg)); } }
+@keyframes aa-nim-shrug { 0%, 34% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); } 46%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
+@keyframes aa-nim-yank {
+  0%, 16%, 32%, 46% { rotate: calc(var(--aa-side) * var(--aa-at)); }
+  8%, 24%, 40% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
+}
+@keyframes aa-nim-poke { 0%, 45% { rotate: calc(var(--aa-side) * var(--aa-at)); } 30% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); } }
+@keyframes aa-nim-kick {
+  0%, 55%, 82% { rotate: calc(var(--aa-side) * var(--aa-at)); }
+  63% { rotate: calc(var(--aa-side) * (var(--aa-at) - 12deg)); }
+  70% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
+}
+@keyframes aa-nim-gesture { 0%, 100% { rotate: calc(var(--aa-side) * var(--aa-to)); } 35%, 70% { rotate: calc(var(--aa-side) * (var(--aa-to) + var(--aa-by))); } 50% { rotate: calc(var(--aa-side) * var(--aa-to)); } }
+@keyframes aa-nim-watch-arm { 0%, 50%, 86% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 76% { rotate: calc(var(--aa-side) * 46deg); } }
+@keyframes aa-nim-watch-wrist { 0%, 50%, 86% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 76% { rotate: calc(var(--aa-side) * -138deg); } }
+
+/* A pull: slowly up to it, hard down, and a shaking hold at the end. */
+@keyframes aa-nim-pull {
+  0%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); }
+  45%, 72% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
+  58% { rotate: calc(var(--aa-side) * (var(--aa-at) + .85 * var(--aa-by))); }
+}
+
+/* The rest of the body's. */
+@keyframes aa-nim-strain { 0%, 100% { rotate: 3deg; translate: 0 0; } 45%, 72% { rotate: -7deg; translate: 0 2%; } 58% { rotate: -5.5deg; translate: 0 1.5%; } }
+@keyframes aa-nim-shake-hard { 0%, 40%, 76%, 100% { translate: 0 0; } 46%, 56%, 66% { translate: -.9% 0; } 51%, 61%, 71% { translate: .9% 0; } }
+@keyframes aa-nim-crank { 0%, 14% { rotate: 0deg; } 45%, 72% { rotate: calc(var(--aa-crank, 1) * -45deg); } 100% { rotate: calc(var(--aa-crank, 1) * -45deg); } }
+@keyframes aa-nim-bead { 0%, 20% { translate: 0 -3%; scale: .5; opacity: 0; } 40% { translate: 0 0; scale: 1; opacity: 1; } 80% { translate: 0 20%; opacity: 1; } 100% { translate: 0 26%; opacity: 0; } }
+@keyframes aa-nim-spray { 0%, 38% { translate: -9% 5%; scale: .4; opacity: 0; } 48% { translate: 0 0; scale: 1; opacity: 1; } 75%, 100% { translate: 12% -5%; scale: .8; opacity: 0; } }
+@keyframes aa-nim-lean-in { 0%, 100% { rotate: 0deg; } 25%, 70% { rotate: -5deg; translate: 0 1%; scale: 1.03; } }
+@keyframes aa-nim-cock { 0%, 12%, 100% { rotate: 0deg; } 30%, 75% { rotate: 7deg; } }
+@keyframes aa-nim-show { 0%, 100% { translate: 0 0; } 12%, 24% { translate: 0 -5%; } 18%, 32% { translate: 0 0; } }
+@keyframes aa-nim-mull { 0%, 100% { rotate: -4deg; } 50% { rotate: 1deg; } }
+@keyframes aa-nim-wrist { 0%, 100% { rotate: 0deg; } 50%, 62% { rotate: 7deg; } 25% { rotate: -5deg; } }
+@keyframes aa-nim-sway { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 2.5deg; translate: 0 -1.5%; } }
+@keyframes aa-nim-loll { 0%, 100% { rotate: 3deg; } 50% { rotate: -3deg; } }
+@keyframes aa-nim-doze-off { 0%, 100% { rotate: 0deg; } 60% { rotate: 9deg; translate: 1% 2%; } 70% { rotate: -2deg; translate: 0 0; } }
+@keyframes aa-nim-heave { 0%, 16%, 32%, 46%, 100% { rotate: 0deg; } 8%, 24% { rotate: 9deg; translate: 2% 0; } 40% { rotate: 13deg; translate: 3% 0; } }
+@keyframes aa-nim-nod-along { 0%, 100% { rotate: 0deg; } 50% { rotate: 4deg; translate: 0 -1.6%; } }
+@keyframes aa-nim-shadow { 0%, 100% { scale: 1.1 1; } 45% { scale: .62 1; opacity: .07; } }

@@ -94,8 +94,8 @@ describe("pickGesture", () => {
 });
 
 describe("idleWait", () => {
-  it("rests for 6 to 13 seconds", () => {
-    expect([idleWait(0), idleWait(1)]).toEqual([6_000, 13_000]);
+  it("rests for 4 to 9 seconds", () => {
+    expect([idleWait(0), idleWait(1)]).toEqual([4_000, 9_000]);
   });
 });
 

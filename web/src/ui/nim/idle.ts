@@ -1,80 +1,248 @@
 /**
- * What Nim does now and then once its mood has played out: one small gesture, then stillness again. A timer picks it,
- * rather than a CSS loop, so nothing runs between gestures, a page in the background gets none, and two never come at
- * an even beat. The Web Animations API plays it over the layer's own CSS and leaves nothing behind.
+ * What Nim does now and then once its mood has played out: one gesture with its whole body (a wave, a stretch, a few
+ * dance steps), then stillness again. A timer picks it, rather than a CSS loop, so nothing runs between gestures, a
+ * page in the background gets none, and two never come at an even beat. The Web Animations API plays it over the layer's own CSS and leaves nothing behind.
  */
 
 import { useEffect } from "preact/hooks";
 import { type Gesture, idleWait, type Mood, pickGesture } from "../../lib/nim";
 import { prefersStillness } from "../stillness";
 
-interface Move {
-  /** The layer that moves, by its class in Nim.tsx. */
+/** What one layer does in a gesture. A frame says only what's on the way: it sets off from rest and comes back to it. */
+interface Part {
+  /** The layer that moves, by its class in Nim.tsx or Limbs.tsx. */
   layer: string;
   frames: Keyframe[];
-  ms: number;
 }
 
-const REST: Keyframe = { translate: "0 0", rotate: "0deg", scale: "1 1" };
+interface Move {
+  ms: number;
+  parts: Part[];
+}
+
+const FREE_ARM = "arm:not(.aa-right)";
+const FREE_FOREARM = "forearm:not(.aa-right)";
+const LENS_ARM = "arm.aa-right";
+const LENS_FOREARM = "forearm.aa-right";
+const LEFT_LEG = "leg:not(.aa-right)";
+const LEFT_SHIN = "shin:not(.aa-right)";
+const RIGHT_LEG = "leg.aa-right";
+const RIGHT_SHIN = "shin.aa-right";
+
+/** A joint at `degrees` from hanging straight, positive away from the body. */
+const at = (degrees: number, offset: number): Keyframe => ({
+  rotate: `calc(var(--aa-side) * ${degrees}deg)`,
+  offset,
+});
+
+/** A joint `degrees` further out than where its mood rests it. */
+const by = (degrees: number, offset: number): Keyframe => ({
+  rotate: `calc(var(--aa-side) * (var(--aa-at) + ${degrees}deg))`,
+  offset,
+});
+
+/** A knee lifted at each of `beats`, and down between them. */
+function steps(leg: string, shin: string, beats: number[]): Part[] {
+  const lifted = (degrees: number) =>
+    beats.flatMap((beat) => [by(0, beat - 0.1), by(degrees, beat), by(0, beat + 0.1)]);
+  return [
+    { layer: leg, frames: lifted(42) },
+    { layer: shin, frames: lifted(-66) },
+  ];
+}
 
 const MOVES: Record<Gesture, Move> = {
   blink: {
-    layer: "eyes",
     ms: 420,
-    frames: [
-      REST,
-      { scale: "1 .1", offset: 0.25 },
-      { scale: "1 1", offset: 0.5 },
-      { scale: "1 .1", offset: 0.75 },
-      REST,
+    parts: [
+      {
+        layer: "eyes",
+        frames: [
+          { scale: "1 .1", offset: 0.25 },
+          { scale: "1 1", offset: 0.5 },
+          { scale: "1 .1", offset: 0.75 },
+        ],
+      },
     ],
   },
   glance: {
-    layer: "eyes",
     ms: 1900,
-    frames: [
-      REST,
-      { translate: "-3% 0", offset: 0.15 },
-      { translate: "-3% 0", offset: 0.42 },
-      { translate: "3% 0", offset: 0.58 },
-      { translate: "3% 0", offset: 0.85 },
-      REST,
+    parts: [
+      {
+        layer: "eyes",
+        frames: [
+          { translate: "-3% 0", offset: 0.15 },
+          { translate: "-3% 0", offset: 0.42 },
+          { translate: "3% 0", offset: 0.58 },
+          { translate: "3% 0", offset: 0.85 },
+        ],
+      },
+      {
+        layer: "head",
+        frames: [
+          { rotate: "-5deg", offset: 0.15 },
+          { rotate: "-5deg", offset: 0.42 },
+          { rotate: "5deg", offset: 0.58 },
+          { rotate: "5deg", offset: 0.85 },
+        ],
+      },
     ],
   },
   peer: {
-    layer: "lens",
-    ms: 1700,
-    frames: [
-      REST,
-      { rotate: "-12deg", scale: "1.08", offset: 0.35 },
-      { rotate: "-12deg", scale: "1.08", offset: 0.7 },
-      REST,
+    ms: 2200,
+    parts: [
+      {
+        layer: "torso",
+        frames: [
+          { rotate: "7deg", offset: 0.3 },
+          { rotate: "7deg", offset: 0.7 },
+        ],
+      },
+      { layer: LENS_ARM, frames: [by(34, 0.3), by(28, 0.5), by(34, 0.7)] },
+      { layer: LENS_FOREARM, frames: [by(-30, 0.3), by(-22, 0.5), by(-30, 0.7)] },
+      { layer: LEFT_LEG, frames: [by(16, 0.3), by(16, 0.7)] },
     ],
   },
   hop: {
-    layer: "self",
     ms: 720,
-    frames: [
-      REST,
-      { scale: "1.06 .92", translate: "0 0", offset: 0.2 },
-      { scale: ".96 1.05", translate: "0 -8%", offset: 0.5 },
-      { scale: "1.05 .94", translate: "0 0", offset: 0.8 },
-      REST,
+    parts: [
+      {
+        layer: "self",
+        frames: [
+          { scale: "1.06 .92", translate: "0 0", offset: 0.2 },
+          { scale: ".96 1.05", translate: "0 -12%", offset: 0.5 },
+          { scale: "1.05 .94", translate: "0 0", offset: 0.8 },
+        ],
+      },
+      ...[LEFT_LEG, RIGHT_LEG].map((layer) => ({ layer, frames: [by(0, 0.2), by(26, 0.5), by(0, 0.8)] })),
+      { layer: FREE_ARM, frames: [by(36, 0.5)] },
     ],
   },
   tilt: {
-    layer: "self",
     ms: 1500,
-    frames: [REST, { rotate: "-5deg", offset: 0.3 }, { rotate: "4deg", offset: 0.7 }, REST],
+    parts: [
+      {
+        layer: "torso",
+        frames: [
+          { rotate: "-6deg", offset: 0.3 },
+          { rotate: "5deg", offset: 0.7 },
+        ],
+      },
+    ],
   },
   sigh: {
-    layer: "self",
     ms: 2200,
-    frames: [REST, { scale: "1.03 1.05", offset: 0.4 }, { scale: "1.02 .95", offset: 0.75 }, REST],
+    parts: [
+      {
+        layer: "torso",
+        frames: [
+          { scale: "1.03 1.05", offset: 0.4 },
+          { scale: "1.02 .95", offset: 0.75 },
+        ],
+      },
+      { layer: FREE_ARM, frames: [by(12, 0.4), by(-6, 0.75)] },
+    ],
+  },
+  wave: {
+    ms: 2300,
+    parts: [
+      { layer: FREE_ARM, frames: [at(112, 0.18), at(112, 0.82)] },
+      { layer: FREE_FOREARM, frames: [at(80, 0.18), at(20, 0.34), at(80, 0.5), at(20, 0.66), at(80, 0.82)] },
+      {
+        layer: "torso",
+        frames: [
+          { rotate: "4deg", offset: 0.18 },
+          { rotate: "4deg", offset: 0.82 },
+        ],
+      },
+    ],
+  },
+  stretch: {
+    ms: 2600,
+    parts: [
+      { layer: FREE_ARM, frames: [at(150, 0.35), at(156, 0.65)] },
+      { layer: FREE_FOREARM, frames: [at(12, 0.35), at(0, 0.65)] },
+      { layer: LENS_ARM, frames: [at(132, 0.35), at(140, 0.65)] },
+      { layer: LENS_FOREARM, frames: [at(16, 0.35), at(4, 0.65)] },
+      {
+        layer: "torso",
+        frames: [
+          { scale: ".98 1.05", offset: 0.35 },
+          { scale: ".97 1.07", offset: 0.65 },
+        ],
+      },
+    ],
+  },
+  dance: {
+    ms: 2600,
+    parts: [
+      ...steps(LEFT_LEG, LEFT_SHIN, [0.2, 0.6]),
+      ...steps(RIGHT_LEG, RIGHT_SHIN, [0.4, 0.8]),
+      {
+        layer: "torso",
+        frames: [0.2, 0.4, 0.6, 0.8].map((offset, beat) => ({
+          rotate: beat % 2 ? "-8deg" : "8deg",
+          translate: "0 -3%",
+          offset,
+        })),
+      },
+      { layer: FREE_ARM, frames: [at(105, 0.2), at(50, 0.4), at(105, 0.6), at(50, 0.8)] },
+      { layer: FREE_FOREARM, frames: [at(60, 0.2), at(-60, 0.4), at(60, 0.6), at(-60, 0.8)] },
+      { layer: LENS_ARM, frames: [by(10, 0.2), by(40, 0.4), by(10, 0.6), by(40, 0.8)] },
+    ],
+  },
+  kick: {
+    ms: 1300,
+    parts: [
+      { layer: RIGHT_LEG, frames: [by(-14, 0.3), by(40, 0.5), by(36, 0.65)] },
+      { layer: RIGHT_SHIN, frames: [by(-20, 0.3), by(10, 0.5)] },
+      {
+        layer: "torso",
+        frames: [
+          { rotate: "4deg", offset: 0.3 },
+          { rotate: "-7deg", offset: 0.5 },
+        ],
+      },
+      { layer: FREE_ARM, frames: [by(-8, 0.3), by(26, 0.5)] },
+    ],
+  },
+  shrug: {
+    ms: 2000,
+    parts: [
+      { layer: FREE_ARM, frames: [at(48, 0.3), at(48, 0.7)] },
+      { layer: FREE_FOREARM, frames: [at(62, 0.3), at(62, 0.7)] },
+      { layer: LENS_ARM, frames: [at(48, 0.3), at(48, 0.7)] },
+      { layer: LENS_FOREARM, frames: [at(62, 0.3), at(62, 0.7)] },
+      {
+        layer: "torso",
+        frames: [
+          { translate: "0 -2.5%", offset: 0.3 },
+          { translate: "0 -2.5%", offset: 0.7 },
+        ],
+      },
+      {
+        layer: "head",
+        frames: [
+          { rotate: "-7deg", offset: 0.3 },
+          { rotate: "-7deg", offset: 0.7 },
+        ],
+      },
+    ],
   },
 };
 
 export const IDLE_ID = "aa-nim-idle";
+
+/** Plays one gesture on the Nim in `box`, over whatever its mood has it doing. */
+export function playGesture(box: HTMLElement, gesture: Gesture) {
+  const { ms, parts } = MOVES[gesture];
+  for (const { layer, frames } of parts) {
+    const eased = frames.map((frame) => ({ easing: "ease-in-out", ...frame }));
+    for (const element of box.querySelectorAll(`.aa-nim-${layer}`)) {
+      element.animate(eased, { id: IDLE_ID, duration: ms });
+    }
+  }
+}
 
 /** Has the Nim in `box` make a small gesture now and then, for as long as it's on the page. */
 export function useIdle(box: { current: HTMLElement | null }, mood: Mood) {
@@ -83,12 +251,7 @@ export function useIdle(box: { current: HTMLElement | null }, mood: Mood) {
     let timer = 0;
     const gesture = () => {
       const picked = pickGesture(mood, Math.random());
-      if (picked && !document.hidden) {
-        const { layer, frames, ms } = MOVES[picked];
-        box.current
-          ?.querySelector(`.aa-nim-${layer}`)
-          ?.animate(frames, { id: IDLE_ID, duration: ms, easing: "ease-in-out" });
-      }
+      if (picked && box.current && !document.hidden) playGesture(box.current, picked);
       timer = window.setTimeout(gesture, idleWait(Math.random()));
     };
     timer = window.setTimeout(gesture, idleWait(1));
