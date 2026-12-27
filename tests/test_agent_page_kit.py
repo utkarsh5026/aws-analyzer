@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from test_agent import aws, calls, make, says, scripted, seeded  # noqa: F401
+from test_agent import aws, calls, make, says, scripted, seeded, system_text  # noqa: F401
 
 from aws_analyzer.agent.page_kit import MOST_PIECES, PIECES, PIECES_GUIDE, PieceError, pieces_html, pieces_words
 from aws_analyzer.agent.pages import framed_html, pieces_page
@@ -164,5 +164,6 @@ def test_artifact_asks_for_a_page_of_what_was_found():
     model = scripted(calls(("show_page", {"title": "Why", "pieces": json.dumps(EVERY_PIECE)})), says("It's there."))
     answer = make(model, findings=False).ask("/artifact walkthrough")
     sent = model.prompts[0][-1].content
+    assert "function_errors' over_time is what columns takes" in system_text(model)
     assert answer.command == "artifact" and "What was asked for: walkthrough" in sent and "show_page" in sent
     assert len(answer.pages) == 1

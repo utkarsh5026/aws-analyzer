@@ -37,8 +37,6 @@ PIECES_GUIDE = """\
   hero {headline, text, chart?}: the finding itself as the headline ("orders-etl failed 35 times in the last hour");
     chart takes the fields of columns. Start with one.
   columns {start, step_minutes, values, what, of?, of_what?, lanes?} or {labels, values, what}: an amount over time.
-    function_errors' over_time has start, step_minutes, failed (values) and calls (of); each cause's own over_time is a
-    lane {name, values}: copy them.
   bars {items: [{name, value, shown?, note?, tone?}]}: things ranked; shown is the value as written ("$12.40").
   whole {parts: [{name, count, note?, tone?}]}: what a total is made of, a square per item.
   numbers {items: [{value, label, note?, tone?}]}: at most 4.

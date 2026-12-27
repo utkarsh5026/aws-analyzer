@@ -25,6 +25,9 @@ from ..results import without_secrets
 from .base import Toolkit
 
 MOST_UNSAID = 12
+LAMBDA_ROWS = """
+- function_errors' over_time is what columns takes: start, step_minutes, failed (values) and calls (of); each cause's
+  own over_time is a lane {name, values}. Copy them."""
 PAGE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -113,7 +116,7 @@ Pages
 - It's there to help the user decide what to do: tell one story, understood at a glance by someone who isn't an AWS
   expert. Lead with the finding, then the picture that proves it, the causes or how it works, and what to do. Four to
   seven pieces is usually right. Don't say the same thing twice.
-{PIECES_GUIDE}
+{PIECES_GUIDE}{self._lambda_rows()}
 - Every number, name and line in it comes from what your tools returned, never invented. The result lists what it
   couldn't find there: correct it or take it out, and show the page again with the same title.
 - To change a page you've shown, call change_page(page, what, changes): it makes a new version with the pieces you send
@@ -124,6 +127,12 @@ Pages
 {PAGE_DESIGN}
 - Your answer's text still answers the question in a few sentences and names the page by its title; don't repeat
   the page's content in it, and don't paste HTML into the text."""
+
+    def _lambda_rows(self) -> str:
+        """
+        Where a columns piece's numbers are in the Lambda tools' results, for an agent that has them.
+        """
+        return LAMBDA_ROWS if self.peer("lambda") is not None else ""
 
     def tools(self) -> list[Callable[..., dict[str, Any]]]:
         return [self.show_page, self.change_page]
