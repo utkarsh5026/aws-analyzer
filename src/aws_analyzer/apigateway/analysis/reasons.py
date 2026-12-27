@@ -225,7 +225,7 @@ def _firewall_reason(facts: WhyFacts) -> Reason:
 def _wrong_stage_reason(facts: WhyFacts) -> Reason:
     title = "The stage in the address doesn't exist, or the API's own address is turned off"
     if not facts.said.host:
-        return Reason(UNKNOWN, ADDRESS, title, "I don't know which address was called.that was called.")
+        return Reason(UNKNOWN, ADDRESS, title, "I don't know which address was called.")
     if facts.said.api_id and facts.api.default_endpoint_disabled:
         return Reason(IT, ADDRESS, title, f"{facts.api.name}'s execute-api address is turned off: callers have to use its "
                       "custom domain.", "", "stages", "The API's own address is turned off: use the custom domain")
@@ -240,7 +240,7 @@ def _wrong_stage_reason(facts: WhyFacts) -> Reason:
 def _domain_reason(facts: WhyFacts) -> Reason:
     title = "The custom domain doesn't lead here, or wants a client certificate"
     if not facts.said.host:
-        return Reason(UNKNOWN, ADDRESS, title, "I don't know which address was called.that was called.")
+        return Reason(UNKNOWN, ADDRESS, title, "I don't know which address was called.")
     if not facts.said.is_custom_domain:
         return Reason(NO, ADDRESS, title, "The call used the API's own address.")
     if any(mapping.domain.lower() == facts.said.host for mapping in facts.setup.domains):

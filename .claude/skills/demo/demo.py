@@ -92,6 +92,7 @@ import random
 import re
 import sys
 import tarfile
+import time
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -2655,10 +2656,33 @@ def _question_of(message: str) -> str:
     return "\n".join(line for line in message.splitlines() if not line.startswith("[")).strip()
 
 
-def _demo_model(only_answers: str = ""):
+ITS_HELPERS_QUESTION = re.compile(r"\beach\b|\bside by side\b", re.IGNORECASE)
+INVESTIGATOR = "You are an investigator"
+
+
+def _helper_step(messages: list, results: list[dict]) -> tuple[list, str]:
+    """
+    What the scripted model does as a helper agent on one function: the calls it makes next, or its conclusion, each
+    fact with the ref of the call it comes from. Its task names the function and region in quotes.
+    """
+    name, region = re.findall(r"'([^']+)'", str(messages[-1 - 2 * len(results)].content))[:2]
+    where = {"region": region} if region != REGION else {}
+    if not results:
+        return [("function_errors", {"function": name, "since": "24h", **where})], ""
+    if len(results) == 1:
+        return [("function_performance", {"function": name, "since": "24h", **where})], ""
+    errors, _performance = results
+    cause = (errors.get("causes") or [{}])[0]
+    if not cause.get("kind"):
+        return [], f"No error line says why {name} failed [{errors.get('ref')}]."
+    return [], f"{name} fails most often with {cause['kind']}, {cause['count']} times [{errors.get('ref')}]."
+
+
+def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     """
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
-    can type one); without it, it answers every question with its one plan. Given the query writer's tools, it writes
+    can type one), and `thinks_for` how long it takes over each message, in seconds, so its work can be watched; without
+    the first, it answers every question with its one plan. Given the query writer's tools, it writes
     queries instead (tests/fake_query_writer.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -2714,10 +2738,23 @@ def _demo_model(only_answers: str = ""):
             questions.append(f"Do {first} and {failed[1]} fail for the same reason?")
         return questions
 
+    def helpers_answer(health: dict, reports: list[dict]) -> str:
+        lines = [f"- {report.get('conclusion') or report.get('error')}" for report in reports]
+        count = len(health.get("failed") or [])
+        return (f"{count} functions had failed calls in the last 24 hours [{health.get('ref')}], and each fails for a "
+                "reason of its own.\n\n## Why each one fails\n\n" + "\n".join(lines))
+
+    def helpers_findings(health: dict, reports: list[dict]) -> list[dict]:
+        found = findings(health, [])
+        for finding, report in zip(found, reports):
+            finding["evidence"] = [health.get("ref"), *[read["ref"] for read in report.get("read") or []][:1]]
+        return found
+
     class DemoModel(BaseChatModel):
         model_name: str = "demo-model (scripted)"
         replies: bool = False
         writes: bool = False
+        hands_over: bool = False
 
         @property
         def _llm_type(self) -> str:
@@ -2725,9 +2762,11 @@ def _demo_model(only_answers: str = ""):
 
         def bind_tools(self, tools, **kwargs):
             offered = {getattr(t, "name", None) or (t.get("name") if isinstance(t, dict) else None) for t in tools}
-            return self.model_copy(update={"replies": "final_answer" in offered, "writes": "show_query" in offered})
+            return self.model_copy(update={"replies": "final_answer" in offered, "writes": "show_query" in offered,
+                                           "hands_over": "investigate" in offered})
 
-        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):  # noqa: C901, PLR0912
+            time.sleep(thinks_for)
             start = max(i for i, m in enumerate(messages) if m.type == "human")
             read = [json.loads(m.content) for m in messages[start + 1:] if m.type == "tool"]
             results = [result for result in read if "runbook" not in result]
@@ -2735,8 +2774,11 @@ def _demo_model(only_answers: str = ""):
             usage = {"input_tokens": 2400 + 1500 * len(results), "output_tokens": 90, "total_tokens": 0}
             usage["total_tokens"] = usage["input_tokens"] + usage["output_tokens"]
 
-            def calls(*steps):
-                return AIMessage(content="", usage_metadata=usage, tool_calls=[
+            question = _question_of(str(messages[start].content))
+            hands_over = self.hands_over and ITS_HELPERS_QUESTION.search(question)
+
+            def calls(*steps, saying=""):
+                return AIMessage(content=saying, usage_metadata=usage, tool_calls=[
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
@@ -2744,17 +2786,35 @@ def _demo_model(only_answers: str = ""):
                 step = next_step(messages)
                 reply = calls(*step.calls) if step.calls else AIMessage(content="", usage_metadata=usage)
                 reply.content = step.text
-            elif only_answers and not ITS_QUESTION.search(_question_of(str(messages[start].content))):
+            elif str(messages[0].content).startswith(INVESTIGATOR):
+                steps, conclusion = _helper_step(messages, results)
+                reply = calls(*steps) if steps else AIMessage(content=conclusion, usage_metadata=usage)
+            elif only_answers and not (ITS_QUESTION.search(question) or hands_over):
                 reply = (calls(("final_answer", {"answer": only_answers, "findings": [], "follow_ups": []}))
                          if self.replies else AIMessage(content=only_answers, usage_metadata=usage))
             elif not read and has_runbook:
-                reply = calls(("read_runbook", {"name": "lambda-failing"}))
+                reply = calls(("read_runbook", {"name": "lambda-failing"}),
+                              saying="I'll follow the guide for failing Lambda functions, starting with which ones failed.")
             elif not results:
                 reply = calls(("function_health", {"since": "24h"}))
+            elif len(results) == 1 and results[0].get("failed") and hands_over:
+                failed = results[0]["failed"][:2]
+                reply = calls(*[("investigate", {
+                    "service": "lambda", "task": f"Find out why '{row['name']}' in '{row['region']}' failed in the last "
+                                                 "24 hours: its causes, how often each, and whether it is slow."})
+                                for row in failed],
+                              saying=f"{len(failed)} functions failed, so I'll give each one to a helper and have "
+                                     "them work side by side.")
             elif len(results) == 1 and results[0].get("failed"):
                 reply = calls(*[("function_errors", {"function": row["name"], "since": "24h",
                                                      **({"region": row["region"]} if row["region"] != REGION else {})})
-                                for row in results[0]["failed"][:2]])
+                                for row in results[0]["failed"][:2]],
+                              saying=f"{' and '.join(row['name'] for row in results[0]['failed'][:2])} failed the most, "
+                                     "so I'll read their errors next.")
+            elif self.replies and hands_over:
+                reply = calls(("final_answer", {"answer": helpers_answer(results[0], results[1:]),
+                                                "findings": helpers_findings(results[0], results[1:]),
+                                                "follow_ups": follow_ups(results[0])}))
             elif self.replies:
                 reply = calls(("final_answer", {"answer": answer(results[0], results[1:]),
                                                 "findings": findings(results[0], results[1:]),

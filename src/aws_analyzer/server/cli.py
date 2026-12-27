@@ -55,6 +55,9 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--allow-uploads", action="store_true",
                        help="let the page upload files to S3 and copy files inside it (off by default: the page only "
                             "reads). It never deletes or moves one, and asks before replacing one")
+    serve.add_argument("--no-helpers", action="store_true",
+                       help="keep the agent from handing parts of a question to helper agents, which are quicker on a "
+                            "big question and use more of the model")
     serve.add_argument("--quiet", action="store_true",
                        help="don't write a line for each request the browser sends and each AWS call it makes")
     demo = commands.add_parser("demo", help="try the web page on a made-up account: no AWS account needed",
@@ -187,7 +190,7 @@ def serve(args: argparse.Namespace) -> int:
     `aws-analyzer serve`. The link is printed once everything is loaded, so it works for whoever clicks it at once.
     """
     settings = Settings(region=args.region, profile=args.profile, max_rows=args.max_rows,
-                        allow_uploads=args.allow_uploads)
+                        allow_uploads=args.allow_uploads, agent_helpers=not args.no_helpers)
     port = free_port(args.host, args.port)
     token = secrets.token_urlsafe(24)
     runner = ReportRunner(settings)

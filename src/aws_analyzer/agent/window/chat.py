@@ -169,6 +169,8 @@ def _and_list(names: list[str]) -> str:
 
 _SUGGESTIONS = (
     _Suggestion(frozenset({"lambda"}), "Which Lambda failed last night?", ("lambda", "cloudwatch", "logs")),
+    _Suggestion(frozenset({"lambda", "investigators"}), "Look into each Lambda that failed, side by side",
+                ("lambda", "cloudwatch", "logs")),
     _Suggestion(frozenset({"lambda"}), "Which functions are slow or close to their timeout?",
                 ("lambda", "cloudwatch", "logs")),
     _Suggestion(frozenset({"s3"}), "Which buckets do I have, and how big are they?", ("s3", "cloudwatch")),

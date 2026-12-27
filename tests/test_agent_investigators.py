@@ -274,9 +274,9 @@ def test_the_chat_window_sets_an_investigators_calls_under_its_task(seeded):
     x = window(model, subagents=True, plan=False, findings=False)
     enter(x, "Which Lambda failed?")
     shown = page(x)
-    assert "# an investigator looked into lambda" in shown and "<strong>etl-nightly</strong> failed 40 times" in shown
+    assert "# a helper looked into lambda" in shown and "<strong>etl-nightly</strong> failed 40 times" in shown
     assert shown.count("ag-within") == 1 and "2 tool calls ·" in shown
-    assert shown.index("# an investigator looked into lambda") < shown.index("ag-within")
+    assert shown.index("# a helper looked into lambda") < shown.index("ag-within")
     assert shown.index("ag-within") < shown.index("# checked every function&#x27;s health")
     assert "conclusion" in shown and "data the model read" in shown
 

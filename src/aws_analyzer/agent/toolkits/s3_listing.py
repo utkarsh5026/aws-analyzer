@@ -35,7 +35,7 @@ def listing_read(tool: str, uri: str, budget: Budget, *, held: int | None, price
     requests = max(1, math.ceil((most - listed) / _KEYS_PER_REQUEST))
     cost = requests * price / _REQUESTS_PER_PRICE
     holds = f"; the bucket holds about {held:,} files" if held else ""
-    return BigRead(tool, what=f"{tool} has listed {listed:,} keys under {uri} and there are more{holds}.",
+    return BigRead(tool, what=f"It has listed {listed:,} keys under {uri} and there are more{holds}.",
                    go=f"list the rest, up to {limit:,} keys (about {_plural(requests, 'more request')}, "
                       f"{human_money(cost)})",
                    smaller=f"stop at the {listed:,} keys listed so far: the counts cover those only", cost=cost)
@@ -54,7 +54,7 @@ def save_read(uri: str, *, files: int, size: int, smaller_files: int, smaller_si
     else:
         smaller = f"copy none: each is bigger than {human_size(limit)}"
     return BigRead("save_s3_files",
-                   what=f"save_s3_files would copy {_plural(files, 'file')} ({human_size(size)}) from {uri} into "
+                   what=f"It would copy {_plural(files, 'file')} ({human_size(size)}) from {uri} into "
                         f"the workspace, more than {human_size(limit)}.",
                    go=f"copy all {_plural(files, 'file')} ({human_size(size)}, {human_money(cost)} in requests)",
                    smaller=smaller, cost=cost)
@@ -77,7 +77,7 @@ def count_read(uri: str, *, asked: int, files: int, size: int, most: int, found:
         go = (f"copy the {_plural(files, 'file')} that fit in the workspace ({human_size(size)}, "
               f"{human_money(cost)} in requests)")
     return BigRead("save_s3_files",
-                   what=f"save_s3_files found {_plural(found, 'file')} under {uri} to copy; it was asked for "
+                   what=f"It found {_plural(found, 'file')} under {uri} to copy; it was asked for "
                         f"{asked:,}.",
                    go=go, smaller=f"copy the first {asked:,} in key order", cost=cost)
 

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: the agent starts helpers, and shows what's running**
+  - A big question is split between helper agents working side by side, each a card with its task, its steps and what it reported.
+  - *Running now*, over the question box, lists every helper, step and other session at work; stop a session from there.
+  - They use more of the model: `aws-analyzer serve --no-helpers` turns them off.
 - 🤖 **Browser: several agents at work at once** ([#555](https://github.com/utkarsh5026/aws-analyzer/pull/555))
   - Start a new session while others work: they're listed beside the conversation, what needs you first, each saying what it's doing now.
   - *Ask the agent* beside a page keeps a session for each function, bucket or knowledge base, and the bar shows who is working or needs you on any page.
@@ -26,6 +30,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The picker of Lambda's logs is now on VPC, API Gateway, Step Functions, messaging, ECS, Redshift, RDS, SageMaker, DynamoDB, Glue, log groups and knowledge base syncs.
   - The lists have it too, and a line opens its page on the same days.
   - Pick any days, such as Nov 3 to Nov 9, not only the last 7 or 30, and the numbers, charts and findings are about them.
+- 🤖 **Browser: the agent's work in plain words**
+  - It says what it's about to check, then each step reads as a sentence with what it found, not as a tool call.
+  - Tools, AWS operations and raw data are under *Behind the scenes* in an opened step.
 - 🤖 **Browser: the agent's model is picked in the question box** ([#554](https://github.com/utkarsh5026/aws-analyzer/pull/554))
   - Click the model's name beside Send, then a model: new sessions answer with it, and the ones you have keep theirs.
   - One searchable list with prices, suggested models first; one switch says how far requests may travel.
@@ -36,6 +43,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📨 **Browser: a name opens the right queue, topic or rule** ([#564](https://github.com/utkarsh5026/aws-analyzer/pull/564))
+  - Opening something by its name alone from another thing's page no longer brings you back to that page.
+  - On every service, a slow answer for a page you left no longer takes the place of the one you're on.
+- 🌐 **Browser: no error in the terminal when you close a tab** ([#564](https://github.com/utkarsh5026/aws-analyzer/pull/564))
+  - Closing or reloading the page while it loads printed a long traceback, though nothing was wrong.
+- 🚪 **Browser: a garbled sentence in *Why it failed*** ([#564](https://github.com/utkarsh5026/aws-analyzer/pull/564))
+  - With no address in the pasted error, it now reads "I don't know which address was called."
 - 🤖 **Agent: three slips about API Gateway** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
   - It no longer says an API's access log lacks Lambda's request IDs when the log records them.
   - A WebSocket API's routes behind `$connect` aren't called open to anyone.
@@ -45,6 +59,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - One read of all your tables now says which are unused, expire items, or lack recovery or deletion protection.
 - 🤖 **Agent: compares what idle knowledge bases cost** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
   - The list of knowledge bases has each one's cost while nobody asks anything, so it needn't open them one by one.
+- 🤖 **Agent: no longer installs orjson** ([#557](https://github.com/utkarsh5026/aws-analyzer/pull/557))
+  - Its newest release has a critical vulnerability and no fix; saved chats and memory now use meteorjson, a patched fork.
+  - `pip uninstall orjson` removes the old copy, if nothing else you use needs it.
 
 ## [0.90.0] - 2026-12-26
 

@@ -2325,7 +2325,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`Start.tsx`: the model and what it reads with each service's badge, the box, questions as rows, the shared checks),
   then the conversation in one column, drawn as the notebook's chat window draws it: each question in a bubble on the
   right (`Answer.tsx`'s `Asked`), and beside the agent's mark its work (`Work.tsx`'s `Trail`: the plan, its thoughts,
-  kept per answer by `useConversation`'s `watched`, and each tool call as code, `lib/agent.ts`'s `callParts`, with the
+  kept per answer by `useConversation`'s `watched`, each helper agent as a card with its own steps, `lib/agent.ts`'s `workBlocks`, `RunningNow.tsx` over the box listing what runs now, `serve --no-helpers` turning helpers off, and each tool call as a sentence, the tool's name only under Behind the scenes, with the
   badges of the services it reads, `parts.tsx`'s `ServiceBadge`: an architecture icon, else a Lucide drawing on its AWS
   category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
@@ -2459,7 +2459,9 @@ on a free port, over demo.py's S3 and Lambda data in moto, and each test clicks 
 failing on a script error or a Content-Security-Policy refusal. They skip without Playwright's Chromium (`python -m
 playwright install chromium`; `AWS_ANALYZER_TEST_CHROMIUM` names another executable, as the cloud session's
 `/opt/pw-browsers/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`), and fail instead
-with `AWS_ANALYZER_PAGE_TESTS=required`, which CI's Page tests job sets after installing it. The pages in `docs/app/` are its
+with `AWS_ANALYZER_PAGE_TESTS=required`, which CI's Page tests job sets after installing it. `tests/test_demo_journeys.py`
+starts `aws-analyzer demo` as a command and drives the page it serves the same way: every service from Home, and the
+journeys that need acme's whole scene (SNS topics, EventBridge rules, a VPC's tabs). The pages in `docs/app/` are its
 guide; their screenshots have no `/// caption` (a plain `{ .muted }` line instead), since a clip types a call in a
 notebook cell and this page isn't opened from one.
 

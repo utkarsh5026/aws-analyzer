@@ -3,10 +3,10 @@
  * any (SessionList.tsx), so several questions are worked on at once and all of them are in view. A new session is a plain
  * start: what it reads, the question box, questions it answers well and the checks every service shares. Then the
  * conversation in one column: each question in a bubble on the right, and beside the agent's mark its work as it
- * happened (its thoughts, and each tool call as code with the badges of the services it reads and what it found),
+ * happened (what it says, its steps and helper agents in plain words, and what each found: Work.tsx),
  * folded once it has answered, then the answer, whose [n] citations open the call they cite in that work. The question
  * box, which names the session's model and picks another for new ones (ModelMenu.tsx), stays under the conversation;
- * while the agent works it's Stop. A question is a job on the server (server/agent_sessions.py): its steps come as
+ * while the agent works it's Stop, and over it a line opens to everything running now (RunningNow.tsx). A question is a job on the server (server/agent_sessions.py): its steps come as
  * 'step' events, the answer as a 'turn'. A session opened while its question runs follows it from its start. An address with a command (#/agent?command=slow&service=...&target=..., what a
  * service's side opens) starts a session with it on that thing, or puts it in the box when it needs a thing it wasn't
  * given, then goes back to #/agent so a reload doesn't run it again; the scope stays for the commands typed after.
@@ -27,6 +27,7 @@ import { Composer } from "./Composer";
 import { ModelMenu } from "./ModelMenu";
 import { NoAnswer } from "./NoAnswer";
 import { AgentMark, NOTE } from "./parts";
+import { RunningNow } from "./RunningNow";
 import { SessionList } from "./SessionList";
 import { SessionTitle } from "./SessionTitle";
 import { Start } from "./Start";
@@ -239,7 +240,10 @@ function OpenSession({ session }: { session: string }) {
           {noteLines}
           <div ref={end} />
         </div>
-        <div class={DOCK}>{composer(false)}</div>
+        <div class={DOCK}>
+          <RunningNow session={session} items={asking?.work.items ?? []} />
+          {composer(false)}
+        </div>
       </div>
     </div>
   );
