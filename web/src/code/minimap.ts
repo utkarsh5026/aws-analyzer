@@ -1,7 +1,8 @@
 /**
  * The whole file in small down the editor's right edge: a bar per line as long as the line, the picked lines and the
  * ones that failed in colour, and the part in view shaded. A click or a drag scrolls there. It's one SVG path per
- * colour, so a file of thousands of lines costs four elements and the page's theme colours it.
+ * colour, so a file of thousands of lines costs four elements and the page's theme colours it. An editor under NARROW pixels
+ * wide (a second file beside the first) keeps the room for its code.
  */
 
 import type { EditorState, Extension } from "@codemirror/state";
@@ -10,6 +11,7 @@ import { failingIn, pickedIn } from "./assist";
 
 const SVG = "http://www.w3.org/2000/svg";
 const WIDTH = 84;
+const NARROW = 640;
 const LINE_HEIGHT = 5;
 const BAR_HEIGHT = 3;
 const CHARACTERS_ACROSS = 96;
@@ -98,9 +100,12 @@ class Minimap {
         const height = this.height(view);
         const from = Math.min(1, scrollTop / whole);
         const share = Math.min(1 - from, clientHeight / whole);
-        return { height, offsetTop, from: from * height, tall: share * height };
+        const width = view.dom.clientWidth < NARROW ? 0 : WIDTH;
+        return { width, height, offsetTop, from: from * height, tall: share * height };
       },
-      write: ({ height, offsetTop, from, tall }) => {
+      write: ({ width, height, offsetTop, from, tall }) => {
+        this.view.dom.style.setProperty("--aa-cm-map", `${width}px`);
+        this.dom.hidden = width === 0;
         this.dom.style.top = `${offsetTop}px`;
         this.svg.style.height = `${height}px`;
         this.seen.style.top = `${TOP + from}px`;
@@ -133,7 +138,7 @@ class Minimap {
 }
 
 const MINIMAP_THEME = EditorView.theme({
-  "& .cm-scroller": { marginRight: `${WIDTH}px` },
+  "& .cm-scroller": { marginRight: "var(--aa-cm-map, 0px)" },
   ".aa-cm-map": {
     position: "absolute",
     right: "0",
@@ -146,6 +151,7 @@ const MINIMAP_THEME = EditorView.theme({
     cursor: "pointer",
     overflow: "hidden",
   },
+  ".aa-cm-map[hidden]": { display: "none" },
   ".aa-cm-map-file": { position: "relative", display: "block", width: "100%" },
   ".aa-cm-map-seen": {
     position: "absolute",

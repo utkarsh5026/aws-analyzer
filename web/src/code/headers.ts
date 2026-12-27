@@ -125,7 +125,7 @@ const HEADERS_THEME = EditorView.theme({
   ".aa-cm-kept": {
     position: "absolute",
     left: "0",
-    right: "84px",
+    right: "var(--aa-cm-map, 0px)",
     zIndex: "205",
     boxShadow: "0 1px 0 var(--line), 0 6px 12px -10px rgb(0 0 0 / .4)",
   },

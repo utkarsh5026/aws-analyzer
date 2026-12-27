@@ -1,0 +1,1 @@
+import{Ci as e,Mf as t,Q_ as n,ev as r}from"./main-DcfiQ6H1.js";r();function i({role:r}){return r?e(`a`,{href:t(r.split(`/`).at(-1)??r),children:e(`code`,{children:r})}):e(n,{children:`none`})}export{i as t};
