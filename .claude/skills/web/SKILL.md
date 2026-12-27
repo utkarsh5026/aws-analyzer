@@ -560,7 +560,8 @@ How the first components are built (the pull request before Lambda's pages):
   checked by `agent_chat.py`'s `page_focus`; `/api/agent/focus` gives the questions worth asking), links about the
   page's thing opening its tab in place (`ui/agent/opening.ts`'s `OpenLink`). Next: Step Functions' and API
   Gateway's pages once they exist, and the focus naming what's picked inside a tab (a cause, a chunk).
-- The 🔌 MCP, 🧠 memory, 🗂 chats and ⚙ model panels as pages.
+- The 🔌 MCP, 🧠 memory and 🗂 chats panels as pages. The model is done: a menu in the question box
+  (`ui/agent/ModelMenu.tsx`), where a click switches.
 - `bedrock_chat` as a page: the conversation streaming, the settings form from `request_schema()`, the Test tab's
   runs filling a grid live, and sweeps as a heatmap.
 

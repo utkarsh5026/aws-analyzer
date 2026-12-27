@@ -1,13 +1,13 @@
 /**
  * The Agent page: a new session (#/agent) or one of them (#/agent/<id>), with the others listed beside it once there are
  * any (SessionList.tsx), so several questions are worked on at once and all of them are in view. A new session is a plain
- * start: the model and what it reads, the question box, questions it answers well and the checks every service shares.
- * Then the conversation in one column: each question in a bubble on the right, and beside the agent's mark its work as
- * it happened (its thoughts, and each tool call as code with the badges of the services it reads and what it found),
+ * start: what it reads, the question box, questions it answers well and the checks every service shares. Then the
+ * conversation in one column: each question in a bubble on the right, and beside the agent's mark its work as it
+ * happened (its thoughts, and each tool call as code with the badges of the services it reads and what it found),
  * folded once it has answered, then the answer, whose [n] citations open the call they cite in that work. The question
- * box stays under the conversation; while the agent works it's Stop. A question is a job on the server
- * (server/agent_sessions.py): its steps come as 'step' events, the answer as a 'turn'. A session opened while its question
- * runs follows it from its start. An address with a command (#/agent?command=slow&service=...&target=..., what a
+ * box, which names the session's model and picks another for new ones (ModelMenu.tsx), stays under the conversation;
+ * while the agent works it's Stop. A question is a job on the server (server/agent_sessions.py): its steps come as
+ * 'step' events, the answer as a 'turn'. A session opened while its question runs follows it from its start. An address with a command (#/agent?command=slow&service=...&target=..., what a
  * service's side opens) starts a session with it on that thing, or puts it in the box when it needs a thing it wasn't
  * given, then goes back to #/agent so a reload doesn't run it again; the scope stays for the commands typed after.
  */
@@ -24,7 +24,7 @@ import { LOADING } from "../look";
 import { Answered } from "./Answer";
 import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
-import { ModelPanel, ModelPill } from "./ModelPanel";
+import { ModelMenu } from "./ModelMenu";
 import { NoAnswer } from "./NoAnswer";
 import { AgentMark, NOTE } from "./parts";
 import { SessionList } from "./SessionList";
@@ -41,8 +41,7 @@ const BESIDE = [
 const COLUMN = "aa-ag-column tw:flex tw:flex-col tw:flex-1 tw:min-w-0 tw:w-full tw:max-w-[880px] tw:mx-auto";
 const TOP = [
   "aa-ag-top tw:sticky tw:top-0 tw:z-4 tw:flex tw:items-center tw:gap-2.5 tw:py-3 tw:mb-8 tw:border-b tw:border-line",
-  "tw:bg-page tw:whitespace-nowrap tw:[&_.aa-ag-model>span]:truncate tw:[&_.aa-ag-model>span]:max-w-[280px]",
-  "tw:[&_.aa-ag-model]:min-w-0",
+  "tw:bg-page tw:whitespace-nowrap",
 ].join(" ");
 const READ_ONLY = [
   "aa-ag-readonly tw:inline-flex tw:items-center tw:gap-1 tw:py-px tw:px-2 tw:rounded-full tw:text-ok",
@@ -62,10 +61,10 @@ function ReadOnly() {
   );
 }
 
-/** What the empty box says: what to ask (or to set a model up first), and that / lists the commands. */
+/** What the empty box says: what to ask (or to pick a model first), and that / lists the commands. */
 function placeholderFor(isReady: boolean, large: boolean): string {
-  if (!isReady) return "Set up a model first";
-  if (large) return "Which Lambda failed last night, and why? Or type / for a command";
+  if (!isReady) return "Pick a model first";
+  if (large) return "Which Lambda failed last night, and why?";
   return "Ask a follow-up, or / for a command…";
 }
 
@@ -99,7 +98,6 @@ function OpenSession({ session }: { session: string }) {
   });
   const { setup, problem, turns, fresh, asking, watched, notes, unanswered } = conversation;
   const [picked, setPicked] = useState(0);
-  const [modelOpen, setModelOpen] = useState(false);
   const [seed, setSeed] = useState<{ text: string; times: number }>();
   const [scope, setScope] = useState<CommandScope>();
   const end = useRef<HTMLDivElement>(null);
@@ -107,16 +105,11 @@ function OpenSession({ session }: { session: string }) {
   const cite = useCallback((ref: number) => setPicked((now) => (now === ref ? 0 : ref)), []);
 
   useEffect(() => {
-    if (setup) setModelOpen(!setup.model.ready);
-  }, [Boolean(setup)]);
-
-  useEffect(() => {
     if (asking) setPicked(0);
   }, [asking?.job]);
 
   useEffect(() => {
     setPicked(0);
-    if (session) setModelOpen(false);
   }, [session]);
 
   useEffect(() => {
@@ -126,10 +119,7 @@ function OpenSession({ session }: { session: string }) {
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
 
-  const ask = (question: string, on: CommandScope | undefined = scope) => {
-    setModelOpen(false);
-    return conversation.ask(question, on);
-  };
+  const ask = (question: string, on: CommandScope | undefined = scope) => conversation.ask(question, on);
 
   const pick = (suggestion: Suggestion) => {
     if (setup?.model.ready) ask(suggestion.question);
@@ -162,18 +152,16 @@ function OpenSession({ session }: { session: string }) {
   const model = conversation.model ?? setup.model;
   const line = sessions.value?.find((each) => each.id === session);
   const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
-  const panel = (
-    <ModelPanel
-      model={setup.model}
-      onClose={() => setModelOpen(false)}
+  const modelMenu = (
+    <ModelMenu
+      model={model}
+      inSession={Boolean(session)}
       onChanged={(changed) => {
         conversation.changed(changed);
-        setModelOpen(!changed.model.ready);
         if (session) location.hash = sessionAddress("");
       }}
     />
   );
-  const pill = <ModelPill model={model} onOpen={() => setModelOpen(true)} />;
   const composer = (large: boolean) => (
     <Composer
       key={session}
@@ -190,6 +178,7 @@ function OpenSession({ session }: { session: string }) {
       followUps={large ? [] : next.questions}
       active={next.active}
       onActive={next.setActive}
+      model={modelMenu}
     />
   );
   const noteLines = notes.map((note) => (
@@ -201,14 +190,7 @@ function OpenSession({ session }: { session: string }) {
   if (!turns.length && !asking && !unanswered) {
     return (
       <div class={PAGE}>
-        <Start
-          setup={setup}
-          composer={composer(true)}
-          model={modelOpen ? null : pill}
-          panel={modelOpen ? panel : null}
-          onPick={pick}
-          onCommand={runCommand}
-        />
+        <Start setup={setup} composer={composer(true)} onPick={pick} onCommand={runCommand} />
         <div class="tw:w-full tw:max-w-[760px] tw:mx-auto">{noteLines}</div>
       </div>
     );
@@ -221,9 +203,7 @@ function OpenSession({ session }: { session: string }) {
           <AgentMark size={26} />
           <SessionTitle id={session} title={line?.title ?? "Agent"} />
           <ReadOnly />
-          <span class="tw:ml-auto tw:flex tw:items-center tw:gap-4 tw:min-w-0">{modelOpen ? null : pill}</span>
         </div>
-        {modelOpen ? <div class="tw:mb-6">{panel}</div> : null}
         <div class="tw:flex tw:flex-col tw:gap-12">
           {shownTurns.map((turn) => (
             <Answered

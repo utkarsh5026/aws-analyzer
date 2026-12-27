@@ -1,5 +1,5 @@
 /**
- * The Agent page before the first question, plain and to the point: a line saying which model answers, what it reads
+ * The Agent page before the first question, plain and to the point: what it reads
  * (each service's badge, as its tool calls show them) and where, a question, the box, then the questions it answers
  * well (a row each, the badges of the services it reads on the right)
  * and the commands every service shares (a click runs one across everything it reads), and one sentence on what it
@@ -92,21 +92,16 @@ function Commands({ commands, onCommand }: { commands: AgentCommandInfo[]; onCom
 }
 
 /**
- * The empty conversation: what answers and reads (`model`, the model's line, or `panel` to change it), the box
- * (`composer`), the questions and the checks.
+ * The empty conversation: what it reads, the box (`composer`), the questions and the checks.
  */
 export function Start({
   setup,
   composer,
-  model,
-  panel,
   onPick,
   onCommand,
 }: {
   setup: AgentSetup;
   composer: ComponentChildren;
-  model: ComponentChildren;
-  panel: ComponentChildren;
   onPick: (suggestion: Suggestion) => void;
   onCommand: (command: AgentCommandInfo) => void;
 }) {
@@ -114,7 +109,6 @@ export function Start({
   return (
     <section class={START}>
       <div class={META}>
-        {model}
         <span class="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-x-1.5">
           <ServiceBadges codes={setup.toolkits.flatMap((toolkit) => toolkit.services)} size={16} />
           <span class="tw:ml-1">
@@ -123,7 +117,6 @@ export function Start({
           </span>
         </span>
       </div>
-      {panel ? <div class="tw:mt-5">{panel}</div> : null}
       <div class="tw:mt-9">
         <Scene service="agent" />
       </div>
