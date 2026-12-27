@@ -8,6 +8,7 @@
 
 import type { ListedMachine, MachineList, MachineListStep } from "../api/machines";
 import { changedAgo } from "./ago";
+import { type DayWindow, dayQuery, inDays, shortDays } from "./dayWindow";
 import { type GlanceFact, monthlyMoney, runTime, type StepState, shortCount, tookWords } from "./functionList";
 import { MACHINES_PAGE, STEPFUNCTIONS, shareWords } from "./machinePage";
 import { matchesTyped } from "./pasted";
@@ -213,20 +214,21 @@ export function loggingWords(machine: ListedMachine): string {
  * The six facts a picked state machine shows before anything more is read, all from the list: its type, how many
  * states, its logging, when it was made, and over the list's days its executions, average run and cost a month.
  */
-export function glanceFacts(machine: ListedMachine, days: number, now = Date.now()): GlanceFact[] {
+export function glanceFacts(machine: ListedMachine, days: DayWindow, now = Date.now()): GlanceFact[] {
   return [
     { label: "Type", value: typeWord(machine) },
     { label: "States", value: machine.states ? String(machine.states) : "—" },
     { label: "Logging", value: loggingWords(machine) },
     { label: "Created", value: changedAgo(machine.created, now) || "—" },
-    { label: `Runs, ${days}d`, value: shortCount(machine.started) },
+    { label: `Runs, ${shortDays(days)}`, value: shortCount(machine.started) },
     { label: "Cost / month", value: monthlyMoney(machine.monthly_cost) },
   ];
 }
 
 /** GET of a state machine's page, what Analyze reads: its verdict, numbers and findings. */
-export function analyzeAddress(name: string): string {
-  return `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}`;
+export function analyzeAddress(name: string, days: DayWindow): string {
+  const query = new URLSearchParams(dayQuery(days));
+  return `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}?${query.toString()}`;
 }
 
 /** The step to read after the ones done, or null once every step is. */
@@ -241,9 +243,10 @@ export const READING_WORDS: Record<MachineListStep, string> = {
 };
 
 /** GET /api/stepfunctions/machines for a step. */
-export function listAddress(step: MachineListStep, refresh = false): string {
+export function listAddress(step: MachineListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${STEPFUNCTIONS}/machines?${query.toString()}`;
 }
 
@@ -326,10 +329,10 @@ export function listTotals(machines: ListedMachine[]): ListTotals | null {
 }
 
 /** The totals in a line's pieces: '1,204 executions in 7 days', '4.0% didn't succeed', 'about $0.31 a month'. */
-export function totalWords(totals: ListTotals, days: number): string[] {
+export function totalWords(totals: ListTotals, days: DayWindow): string[] {
   const executions = `${totals.started.toLocaleString("en-US")} ${totals.started === 1 ? "execution" : "executions"}`;
   return [
-    `${executions} in ${days} days`,
+    `${executions} ${inDays(days)}`,
     totals.unsuccessfulShare ? `${shareWords(totals.unsuccessfulShare)} didn't succeed` : "every one succeeded",
     totals.monthlyCost === null ? "" : `about ${monthlyMoney(totals.monthlyCost)} a month`,
   ].filter(Boolean);

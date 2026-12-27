@@ -117,7 +117,7 @@ Press **Sync now** to start one. While it runs you see how many files it has loo
 - **One click starts one sync.** Bedrock runs one at a time per data source, so a second is refused, in words.
 - **Or run it yourself** folds out the AWS CLI command that does the same.
 
-Below is a dot per sync of the last 30 days, as big as what it changed, then what to fix and every sync with what it did.
+Below is a dot per sync of the last 30 days, or of the [days you pick](around.md#time), as big as what it changed, then what to fix and every sync with what it did.
 
 ### Try its search { #kb-search }
 

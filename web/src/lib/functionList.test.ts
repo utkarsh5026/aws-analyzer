@@ -109,17 +109,17 @@ describe("the function list", () => {
 
   it("shows six facts at a glance from the list alone", () => {
     const now = Date.parse("2026-12-02T09:00:00Z");
-    const facts = glanceFacts(fn("api", { last_modified: "2026-11-28T09:00:00Z" }), 30, now);
+    const facts = glanceFacts(fn("api", { last_modified: "2026-11-28T09:00:00Z" }), { days: 30 }, now);
     expect(facts.map((each) => `${each.label}: ${each.value}`)).toEqual([
       "Memory: 128 MB",
       "Timeout: 3 s",
       "Last deploy: 4 d ago",
-      "Calls, 30d: 100",
+      "Calls, 30 days: 100",
       "Avg run: 120 ms",
       "Cost / month: $1.50",
     ]);
-    expect(glanceFacts(unread, 30, now)[3]?.value).toBe("—");
-    expect(analyzeAddress("a b")).toBe("api/lambda_functions/functions/a%20b");
+    expect(glanceFacts(unread, { days: 30 }, now)[3]?.value).toBe("—");
+    expect(analyzeAddress("a b", { days: 30 })).toBe("api/lambda_functions/functions/a%20b?days=30");
   });
 
   it("searches every word in the name, runtime and triggers", () => {
@@ -158,9 +158,9 @@ describe("the function list", () => {
     expect(monthlyMoney(0.001)).toBe("<$0.01");
     expect(monthlyMoney(12.4)).toBe("$12.40");
     const now = Date.parse("2026-11-29T09:00:00Z");
-    expect(lastCalled(failing, 30, now)).toBe("yesterday");
-    expect(lastCalled(fn("x", { last_called: null }), 30, now)).toBe("not in 30d");
-    expect(lastCalled(unread, 30, now)).toBe("");
+    expect(lastCalled(failing, { days: 30 }, now)).toBe("yesterday");
+    expect(lastCalled(fn("x", { last_called: null }), { days: 30 }, now)).toBe("not in 30d");
+    expect(lastCalled(unread, { days: 30 }, now)).toBe("");
   });
 
   it("reads the steps in order", () => {
@@ -183,6 +183,7 @@ function listing(region: string, regions: string[], listed: ListedFunction[]): F
     region_choices: [],
     steps: ["list"],
     days: 14,
+    until: null,
     functions: listed,
     notes: [],
     metrics_read: 0,

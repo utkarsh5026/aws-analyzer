@@ -9,14 +9,17 @@ import json
 import os
 import subprocess
 import sys
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from aws_analyzer._kit import days as daysmod
 from aws_analyzer._kit.days import (day_end, days_covered, hours_window, is_past, last_days, listed_window, over_days,
                                     read_until)
+from aws_analyzer.server.list_windows import ListWindow, WindowReads
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK_SECONDS = 180
@@ -38,7 +41,21 @@ PAGES = {
     "redshift": "redshift/warehouse?ref=cluster/orders-dw",
     "rds": "rds/database?ref=cluster/checkout",
     "endpoints": "sagemaker_env/endpoints",
+    "table": "dynamodb/tables/orders",
+    "syncs": "bedrock_kb/kbs/support-docs/syncs",
+    "every function": "lambda_functions/functions?step=numbers",
+    "every state machine": "stepfunctions/machines?step=numbers",
+    "every API": "apigateway/apis?step=numbers",
+    "every VPC": "vpc/vpcs?step=traffic",
+    "every table": "dynamodb/tables?step=numbers",
+    "every ECS service": "ecs/services?step=usage",
+    "every warehouse": "redshift/warehouses?step=usage",
+    "every database": "rds/databases?step=usage",
+    "every Glue job": "glue/jobs?step=runs",
+    "every log group": "cloudwatch_logs/groups?step=activity",
 }
+LISTS = ["table", "syncs", *(name for name in PAGES if name.startswith("every "))]
+TOO_MANY_DAYS = 400
 
 SERVED = '''
 import json, sys
@@ -81,6 +98,7 @@ def answers(last_past_day) -> dict:
     asked = {name: _asking(address, days=PAST_DAYS, until=last_past_day) for name, address in PAGES.items()}
     tomorrow = last_past_day + timedelta(days=5)
     asked |= {f"{name}, too soon": _asking(address, days=1, until=tomorrow) for name, address in PAGES.items()}
+    asked |= {f"{name}, too long": _asking(PAGES[name], days=TOO_MANY_DAYS, until=last_past_day) for name in LISTS}
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
     ran = subprocess.run([sys.executable, "-c", SERVED, json.dumps(asked)], env=env, capture_output=True, text=True,
                          timeout=CHECK_SECONDS)
@@ -130,13 +148,34 @@ def test_a_last_day_is_read_or_says_why_it_cant_be():
 def test_a_page_reads_days_that_are_over(answers, last_past_day, name):
     status, page = answers[name]
     assert status == 200, page
-    assert (page["days"], page["until"]) == (PAST_DAYS, str(last_past_day))
+    assert (page["sync_days" if name == "syncs" else "days"], page["until"]) == (PAST_DAYS, str(last_past_day))
 
 
 @pytest.mark.parametrize("name", PAGES)
 def test_a_day_that_hasnt_come_is_refused_in_words(answers, name):
     status, said = answers[f"{name}, too soon"]
     assert status == 400 and "hasn't come yet" in said["message"]
+
+
+@pytest.mark.parametrize("name", LISTS)
+def test_more_days_than_a_list_reads_are_refused_in_words(answers, name):
+    status, said = answers[f"{name}, too long"]
+    assert status == 400 and "days= is 1 to" in said["message"]
+
+
+def test_the_syncs_of_days_that_are_over_leave_out_the_newer_ones(answers, last_past_day):
+    page = answers["syncs"][1]
+    assert page["newest_sync"]
+    assert all(sync["started"][:10] <= str(last_past_day) for sync in page["history"])
+
+
+def test_a_list_keeps_what_it_read_for_each_window():
+    reads = WindowReads(kept_for=60)
+    kept = [reads.keep(ListWindow(days), SimpleNamespace(seconds_at=time.monotonic())) for days in range(1, 9)]
+    assert reads.fresh(ListWindow(8)) is kept[-1]
+    assert reads.fresh(ListWindow(8, NOV_9)) is None and reads.fresh(ListWindow(1)) is None
+    reads.keep(ListWindow(8), SimpleNamespace(seconds_at=time.monotonic() - 61))
+    assert reads.fresh(ListWindow(8)) is None
 
 
 @pytest.mark.parametrize("name", ["vpc", "api", "function", "state machine", "redshift", "rds"])

@@ -9,6 +9,7 @@
 
 import type { ApiList, ApiListStep, ListedApi } from "../api/apiList";
 import { API_LIST_PAGE, APIGATEWAY, apiPage, apiPageForAction } from "./apiPage";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { monthlyMoney, runTime, type StepState, shortCount, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
 import { routeFor } from "./route";
@@ -260,9 +261,10 @@ export const READING_WORDS: Record<ApiListStep, string> = {
 };
 
 /** GET /api/apigateway/apis for a step. */
-export function listAddress(step: ApiListStep, refresh = false): string {
+export function listAddress(step: ApiListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${APIGATEWAY}/apis?${query.toString()}`;
 }
 

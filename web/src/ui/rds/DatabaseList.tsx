@@ -12,7 +12,8 @@ import type { DatabaseListStep, ListedDatabase, DatabaseListing as Listing } fro
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
-import { databasePage } from "../../lib/rds";
+import { askedDays, type DayWindow, lastDays, windowKey } from "../../lib/dayWindow";
+import { DATABASE_LIST_PAGE, DAY_LIMITS, databasePage, RDS } from "../../lib/rds";
 import {
   chipCounts,
   type DatabaseSortColumn,
@@ -33,10 +34,12 @@ import {
   tookWords,
 } from "../../lib/rdsList";
 import { shareWords } from "../../lib/redshift";
+import { routeFor } from "../../lib/route";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useInWindow } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -63,8 +66,8 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { RunningOut } from "./RunningOut";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's columns: the database, its status, how much of each limit it uses, and the cost. */
 const DL_GRID =
@@ -117,27 +120,33 @@ interface Reading {
 }
 
 /** The list, read step by step: each answer replaces the one before, and is kept for the session. */
-function useDatabases(refreshed: number): Reading {
-  const [reading, setReading] = useState<Reading>({ listing: kept, step: "list", error: "", took: {} });
+function useDatabases(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const [reading, setReading] = useState<Reading>({
+    listing: kept.get(key) ?? null,
+    step: "list",
+    error: "",
+    took: {},
+  });
   useEffect(() => {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      let listing = kept;
+      let listing = kept.get(key) ?? null;
       let step: DatabaseListStep | null = listing && !refresh ? nextStep(listing) : "list";
       let took: Partial<Record<DatabaseListStep, number>> = {};
       setReading({ listing, step, error: "", took });
       while (step && isCurrent) {
         const started = Date.now();
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           const error = problem instanceof Error ? problem.message : String(problem);
           if (isCurrent) setReading({ listing, step, error, took });
           return;
         }
         if (!isCurrent) return;
-        kept = listing;
+        kept.set(key, listing);
         took = { ...took, [step]: Date.now() - started };
         step = nextStep(listing);
         setReading({ listing, step, error: "", took });
@@ -147,7 +156,7 @@ function useDatabases(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
   return reading;
 }
 
@@ -351,13 +360,14 @@ interface RowProps {
 }
 
 function Row({ item, hasUsage, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
       class={`${DL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={databasePage(item.ref)}>
+      <a class={FL_OPEN} href={inWindow(databasePage(item.ref))}>
         <span class={SR}>{`${item.ref}: ${item.status}`}</span>
       </a>
       <Who item={item} />
@@ -415,35 +425,45 @@ function DatabaseTable({ listing }: { listing: Listing }) {
       )}
       <p class={DL_FOOT}>
         <span>{`Read ${readAgo(listing.read_at)}. A click opens the database's page · ${listing.region}`}</span>
-        <span>Limits: the busiest hours of the last 7 days</span>
+        <span>{`Limits: the busiest hours of ${lastDays(listing)}`}</span>
       </p>
     </>
   );
 }
 
-export function DatabaseList({ service }: { service: Service; args: Record<string, string> }) {
+export function DatabaseList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useDatabases(refreshed);
+  const reading = useDatabases(days, refreshed);
   const { listing, error } = reading;
   const isReading = Boolean(reading.step) && !error;
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="Databases" />
           <h1>RDS &amp; Aurora</h1>
           <StatusLine reading={reading} />
         </div>
-        <button
-          type="button"
-          class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
-          disabled={isReading}
-          onClick={() => setRefreshed(refreshed + 1)}
-        >
-          <Icon of={RotateCw} />
-          {isReading ? "Reading" : "Read again"}
-        </button>
+        <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="rds-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(RDS, DATABASE_LIST_PAGE, window)}
+          />
+          <button
+            type="button"
+            class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
+            disabled={isReading}
+            onClick={() => setRefreshed(refreshed + 1)}
+          >
+            <Icon of={RotateCw} />
+            {isReading ? "Reading" : "Read again"}
+          </button>
+        </div>
       </div>
+      <PastDays days={days} />
       {error ? <Trouble>{`Couldn't read ${listing ? "all of it" : "the databases"}: ${error}`}</Trouble> : null}
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
@@ -453,6 +473,6 @@ export function DatabaseList({ service }: { service: Service; args: Record<strin
           <DatabaseTable listing={listing} />
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

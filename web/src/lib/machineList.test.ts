@@ -159,13 +159,13 @@ describe("words", () => {
   });
 
   it("shows six facts at a glance", () => {
-    const facts = glanceFacts(healthy, 7, Date.parse("2026-11-02T10:00:00Z"));
+    const facts = glanceFacts(healthy, { days: 7 }, Date.parse("2026-11-02T10:00:00Z"));
     expect(facts.map((fact) => fact.label)).toEqual([
       "Type",
       "States",
       "Logging",
       "Created",
-      "Runs, 7d",
+      "Runs, 7 days",
       "Cost / month",
     ]);
     expect(facts[0]?.value).toBe("Express");
@@ -177,7 +177,7 @@ describe("addresses and steps", () => {
   it("reads each step and the page", () => {
     expect(listAddress("list")).toBe("api/stepfunctions/machines?step=list");
     expect(listAddress("numbers", true)).toBe("api/stepfunctions/machines?step=numbers&refresh=true");
-    expect(analyzeAddress("a b")).toBe("api/stepfunctions/machines/a%20b");
+    expect(analyzeAddress("a b", { days: 7 })).toBe("api/stepfunctions/machines/a%20b?days=7");
     expect(listPage()).toBe("#/stepfunctions/machines");
   });
 
@@ -215,7 +215,7 @@ describe("listTotals", () => {
       machine("unread", { started: null, unsuccessful: null, monthly_cost: null }),
     ]);
     expect(totals).toEqual({ started: 1200, unsuccessfulShare: 0.025, monthlyCost: 2 });
-    expect(totals && totalWords(totals, 7)).toEqual([
+    expect(totals && totalWords(totals, { days: 7 })).toEqual([
       "1,200 executions in 7 days",
       "2.5% didn't succeed",
       "about $2.00 a month",

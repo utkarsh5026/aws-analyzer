@@ -6,9 +6,13 @@ import {
   dayQuery,
   daysWords,
   dayWindowOf,
+  inWindow,
+  isUsual,
   lastDays,
   pickedWindow,
+  shortDays,
   windowEnd,
+  windowKey,
 } from "./dayWindow";
 import { describeWindow, monthCells, presetsFor, understand, windowProblem } from "./timeWindow";
 
@@ -101,5 +105,28 @@ describe("what the picker offers a page that reads days", () => {
     );
     expect(cells.find((cell) => cell.day === "2026-11-10")?.isTooOld).toBe(true);
     expect(cells.find((cell) => cell.day === "2026-11-11")?.isTooOld).toBe(false);
+  });
+});
+
+describe("a list's days", () => {
+  it("names them where there's room for two words", () => {
+    expect(shortDays({ days: 7 }, now)).toBe("7 days");
+    expect(shortDays({ days: 7, until: "2026-11-09" }, now)).toBe("to Nov 9");
+    expect(shortDays({ days: 1, until: "2026-11-09" }, now)).toBe("Nov 9");
+  });
+
+  it("keeps each window's list apart", () => {
+    expect(windowKey({ days: 7 })).not.toBe(windowKey({ days: 7, until: "2026-11-09" }));
+    expect(isUsual({ days: 7 }, limits)).toBe(true);
+    expect(isUsual({ days: 7, until: "2026-11-09" }, limits)).toBe(false);
+  });
+
+  it("opens a thing's page on the days of the list, keeping what the link asks for", () => {
+    const window = { since: "2026-11-03", until: "2026-11-09" };
+    expect(inWindow("#/vpc/@vpc/acme", {})).toBe("#/vpc/@vpc/acme");
+    expect(inWindow("#/vpc/@vpc/acme?tab=routes", window)).toBe(
+      "#/vpc/@vpc/acme?tab=routes&since=2026-11-03&until=2026-11-09",
+    );
+    expect(inWindow("#/x?since=1d", { since: "7d" })).toBe("#/x?since=1d");
   });
 });

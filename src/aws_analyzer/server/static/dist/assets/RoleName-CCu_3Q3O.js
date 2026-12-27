@@ -1,1 +1,0 @@
-import{Zd as e,d_ as t,i_ as n,ti as r}from"./main-B0E_u1TO.js";t();function i({role:t}){return t?r(`a`,{href:e(t.split(`/`).at(-1)??t),children:r(`code`,{children:t})}):r(n,{children:`none`})}export{i as t};

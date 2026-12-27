@@ -201,6 +201,7 @@ export interface GroupsPage {
   region: string;
   steps: string[];
   days: number;
+  until: string | null;
   verdict: LogsVerdict;
   /** What Nim can say when asked. */
   answers: NimAnswer[];

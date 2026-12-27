@@ -5,6 +5,7 @@
  */
 
 import type { JobListing, JobListStep, JobRun, ListedJob } from "../api/glue";
+import { type DayWindow, dayQuery, inDays } from "./dayWindow";
 import type { StepState } from "./functionList";
 import { GLUE } from "./glue";
 import { matchesTyped } from "./pasted";
@@ -136,8 +137,8 @@ export function recentBars(runs: JobRun[]): { id: string; tone: string; height: 
 }
 
 /** What's under the bars: '11 runs, 8 failed'. */
-export function runsWords(job: ListedJob): string {
-  if (!job.runs) return "none in 7 days";
+export function runsWords(job: ListedJob, days: DayWindow): string {
+  if (!job.runs) return `none ${inDays(days)}`;
   const runs = `${job.runs.toLocaleString("en-US")} run${job.runs === 1 ? "" : "s"}`;
   return job.failed ? `${runs}, ${job.failed} failed` : runs;
 }
@@ -148,9 +149,10 @@ export function nextStep(listing: JobListing): JobListStep | null {
 }
 
 /** GET /api/glue/jobs for a step. */
-export function listAddress(step: JobListStep, refresh = false): string {
+export function listAddress(step: JobListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${GLUE}/jobs?${query.toString()}`;
 }
 
@@ -163,7 +165,7 @@ export interface JobStepLine {
 
 const STEP_WORDS: Record<JobListStep, { label: string; title: string }> = {
   list: { label: "Jobs and what starts them", title: "Reading the region's jobs and triggers…" },
-  runs: { label: "A week of runs", title: "Reading each job's runs over the last 7 days…" },
+  runs: { label: "Their runs", title: "Reading each job's runs…" },
 };
 
 /** The tracker's two lines, from the steps read so far, the one being read, and whether it failed. */

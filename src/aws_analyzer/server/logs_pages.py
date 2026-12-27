@@ -15,7 +15,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.blockjson import _prose_parts
@@ -27,10 +27,11 @@ from ..cloudwatch_logs.analysis import (
     group_findings, group_problems, groups_verdict, kind_key, kind_state, line_buckets, line_facets, line_headline,
     line_kinds, lines_verdict, monthly_cost, parse_line_query, read_line, signature_of, storage_cost, totals_of,
 )
-from ..cloudwatch_logs.analyzer import ACTIVITY_DAYS, GROUPS_MOST, PERMISSIONS
+from ..cloudwatch_logs.analyzer import ACTIVITY_DAYS, GROUPS_MOST, LONGEST_DAYS, PERMISSIONS
 from ..cloudwatch_logs.analysis.lines import field_text
 from ..cloudwatch_logs.helpers import KIND_BY_KEY, function_of, group_kind, short_name
 from ..cloudwatch_logs.models import GroupList, GroupRead, LogGroup, LogLine
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 
 GROUPS_KEPT = 300.0
@@ -227,6 +228,7 @@ class GroupsPage:
     region: str
     steps: list[str]
     days: int
+    until: date | None
     verdict: Verdict
     answers: list[PageAnswer]
     groups: list[ListedGroup]
@@ -357,35 +359,39 @@ class LogsPages:
 
     def __init__(self, core: Callable[[], Any]):
         self._core = core
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(GROUPS_KEPT)
         self._lock = threading.Lock()
 
-    def _listed(self, core: Any, *, step: str, refresh: bool = False) -> _Kept:
+    def _listed(self, core: Any, *, step: str, refresh: bool = False,
+                window: ListWindow = ListWindow(ACTIVITY_DAYS)) -> _Kept:
         """
-        The region's log groups read up to `step`, once for everyone who asks meanwhile.
+        The region's log groups read up to `step`, how busy each was in `window`, once for everyone who asks meanwhile.
         """
         with self._lock:
-            kept = self._kept
-            if kept is None or refresh or time.monotonic() - kept.seconds_at >= GROUPS_KEPT:
-                kept = self._kept = _Kept(core.groups(), ["list"], time.monotonic(), _utcnow())
+            kept = None if refresh else self._reads.fresh(window)
+            if kept is None:
+                kept = self._reads.keep(window, _Kept(core.groups(), ["list"], time.monotonic(), _utcnow()))
             if step == "activity" and step not in kept.steps:
                 before = core.metrics_read
-                core.add_activity(kept.listing)
+                core.add_activity(kept.listing, days=window.days, until=window.until)
                 kept.metrics_read = core.metrics_read - before
                 kept.steps.append(step)
             return kept
 
-    def groups(self, *, step: str = "list", refresh: bool = False) -> GroupsPage:
+    def groups(self, *, step: str = "list", refresh: bool = False, days: int = ACTIVITY_DAYS,
+               until: date | None = None) -> GroupsPage:
         """
-        The Log groups page as far as `step` ('list', then 'activity'). ValueError for a step there isn't.
+        The Log groups page as far as `step` ('list', then 'activity'), what each was sent in the last `days` or in
+        those up to the day `until`. ValueError for a step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         core = self._core()
-        kept = self._listed(core, step=step, refresh=refresh)
+        kept = self._listed(core, step=step, refresh=refresh, window=window)
         groups = kept.listing.groups
         return GroupsPage(
-            region=core.region, steps=list(kept.steps), days=ACTIVITY_DAYS,
+            region=core.region, steps=list(kept.steps), days=days, until=until,
             verdict=groups_verdict(groups, core.prices), answers=page_answers(groups_answers(groups, core.prices)),
             groups=[_listed_group(each, core.prices) for each in groups],
             kinds=_kind_counts(groups), notes=_listing_notes(kept.listing), metrics_read=kept.metrics_read,

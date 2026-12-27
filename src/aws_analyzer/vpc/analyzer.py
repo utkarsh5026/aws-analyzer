@@ -262,10 +262,11 @@ class VPCAnalyzer(_BaseAnalyzer):
         except BotoCoreError as error:
             facts.errors["metrics"] = type(error).__name__
 
-    def read_all(self, *, days: int = DEFAULT_DAYS) -> list[VpcFacts]:
+    def read_all(self, *, days: int = DEFAULT_DAYS, until: date | None = None) -> list[VpcFacts]:
         """
         Every VPC in the region with its parts, as read() gives one, from one Describe call per kind of part however
-        many VPCs there are. The NAT gateways' traffic isn't read: add_traffic() adds it to each.
+        many VPCs there are. The NAT gateways' traffic isn't read: add_traffic() adds it to each, over the last `days`
+        or those up to the day `until`.
         """
         vpcs = [parse_vpc(item) for item in self._describe("describe_vpcs", "Vpcs")]
         errors: dict[str, str] = {}
@@ -285,7 +286,7 @@ class VPCAnalyzer(_BaseAnalyzer):
         found = []
         for vpc in vpcs:
             facts = VpcFacts(
-                self.region, vpc, days=days, errors=dict(errors),
+                self.region, vpc, days=days, until=until, errors=dict(errors),
                 subnets=[parse_subnet(item) for item in subnets.get(vpc.id, [])],
                 route_tables=[parse_route_table(item) for item in tables.get(vpc.id, [])],
                 nat_gateways=_still_there([parse_nat_gateway(item) for item in nats.get(vpc.id, [])]),

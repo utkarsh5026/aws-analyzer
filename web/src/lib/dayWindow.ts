@@ -116,3 +116,29 @@ export function lastDays(window: DayWindow, now = new Date()): string {
   if (!isOver(window, now)) return window.days === 1 ? "the last day" : `the last ${countWords(window.days)}`;
   return window.days === 1 ? daysWords(window, now) : `the ${daysWords(window, now)}`;
 }
+
+/** A window where there's room for two words, a column's heading: '7 days', 'to Nov 9' for one that's over, 'Nov 9'. */
+export function shortDays(window: DayWindow, now = new Date()): string {
+  if (!isOver(window, now)) return countWords(window.days);
+  const last = dayWords(window.until ?? "", now);
+  return window.days === 1 ? last : `to ${last}`;
+}
+
+/** Whether it's the window a page shows when nothing is asked. */
+export function isUsual(window: DayWindow, limits: DayLimits): boolean {
+  return !window.until && window.days === limits.usualDays;
+}
+
+/** A window as the key what was read for it is kept under. */
+export function windowKey({ days, until }: DayWindow): string {
+  return `${days}|${until ?? ""}`;
+}
+
+/** A link in the page, in the window written as `args`: what the link asks for itself stays. */
+export function inWindow(href: string, args: Record<string, string>): string {
+  const [path = "", query = ""] = href.split("?");
+  const options = new URLSearchParams(query);
+  for (const [key, value] of Object.entries(args)) if (!options.has(key)) options.set(key, value);
+  const asked = options.toString();
+  return asked ? `${path}?${asked}` : path;
+}

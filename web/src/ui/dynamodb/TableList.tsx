@@ -14,7 +14,9 @@ import type { ListedTable, TableListing as Listing, TableListStep } from "../../
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { askedDays, type DayWindow, isUsual, windowKey } from "../../lib/dayWindow";
 import { humanSize } from "../../lib/progress";
+import { routeFor } from "../../lib/route";
 import {
   bannerTarget,
   billingWords,
@@ -35,16 +37,18 @@ import {
   REMEMBERED_KEY,
   shownTables,
   stepLines,
+  TABLE_LIST_PAGE,
   type TableSortColumn,
   type TableSorting,
   tookWords,
   trafficWords,
 } from "../../lib/tableList";
-import { tablePage } from "../../lib/tablePage";
+import { DAY_LIMITS, DYNAMODB, shortWindow, tablePage } from "../../lib/tablePage";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useColumnLabel, useInWindow } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -70,8 +74,8 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { WatchLineButton } from "../watch/WatchButton";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's six columns: the table, its status, its items, its reads and writes, how it's billed and the cost. */
 const TL_GRID =
@@ -98,7 +102,7 @@ const COLUMNS: { column: TableSortColumn; label: string; title: string; align: s
   { column: "name", label: "Table", title: "Sort by name", align: LEFT },
   { column: "problems", label: "Status", title: "Problems first: throttled, then the most warnings", align: LEFT },
   { column: "items", label: "Items", title: "Sort by how many items it holds", align: RIGHT },
-  { column: "traffic", label: "Reads and writes · 24 h", title: "Sort by the units read and written", align: LEFT },
+  { column: "traffic", label: "Reads and writes", title: "Sort by the units read and written", align: LEFT },
   { column: "billing", label: "Billing", title: "Sort by how close it came to its capacity", align: LEFT },
   { column: "cost", label: "$ / month", title: "Sort by the estimated monthly cost", align: RIGHT },
 ];
@@ -142,12 +146,14 @@ function remember(listing: Listing): void {
  * The list, read step by step: each answer replaces the one before, and is kept for the session. A first visit this
  * session starts from the list kept from the last visit, if there's one, shown until the first step comes back.
  */
-function useTableList(refreshed: number): Reading {
+function useTableList(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const atFirst = () => (isUsual(days, DAY_LIMITS) ? remembered() : null);
   const [reading, setReading] = useState<Reading>(() => ({
-    listing: kept ?? remembered(),
+    listing: kept.get(key) ?? atFirst(),
     step: "list",
     error: "",
-    isRemembered: !kept,
+    isRemembered: !kept.has(key),
     took: {},
     startedAt: Date.now(),
   }));
@@ -156,8 +162,8 @@ function useTableList(refreshed: number): Reading {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      const inSession = refresh ? null : kept;
-      let listing = inSession ?? remembered();
+      const inSession = refresh ? null : (kept.get(key) ?? null);
+      let listing = inSession ?? atFirst();
       let isRemembered = !inSession && listing !== null;
       let step: TableListStep | null = inSession ? nextStep(inSession) : "list";
       const took: Partial<Record<TableListStep, number>> = {};
@@ -165,7 +171,7 @@ function useTableList(refreshed: number): Reading {
       setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       while (step && isCurrent) {
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           if (isCurrent) setReading({ listing, step, error: messageOf(problem), isRemembered, took, startedAt });
           return;
@@ -174,9 +180,9 @@ function useTableList(refreshed: number): Reading {
         took[step] = Date.now() - startedAt;
         startedAt = Date.now();
         isRemembered = false;
-        kept = listing;
+        kept.set(key, listing);
         step = nextStep(listing);
-        if (!step) remember(listing);
+        if (!step && isUsual(days, DAY_LIMITS)) remember(listing);
         setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       }
     };
@@ -184,7 +190,7 @@ function useTableList(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
 
   return reading;
 }
@@ -277,6 +283,7 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 /** The worst problem in the region in a sentence, and the button to where it's fixed. */
 function Banner({ tables }: { tables: ListedTable[] }) {
+  const inWindow = useInWindow();
   const leading = leadingTable(tables);
   const warning = leading?.findings.find((finding) => finding.message.startsWith(leading.headline));
   if (!leading || !warning) return null;
@@ -293,7 +300,7 @@ function Banner({ tables }: { tables: ListedTable[] }) {
         {". "}
         {meaning ? <Prose parts={meaning} /> : null}
       </p>
-      <a class={GHOST} href={bannerTarget(leading)}>
+      <a class={GHOST} href={inWindow(bannerTarget(leading))}>
         {`Open ${leading.name}`}
       </a>
     </div>
@@ -304,12 +311,13 @@ const SKELETON_ROWS = 6;
 
 /** Rows drawn while the first list is read, the shape of the table to come. */
 function SkeletonTable() {
+  const labelOf = useColumnLabel("traffic", shortWindow);
   return (
     <div class={`${FL_TABLE} aa-fl-skeleton`} aria-hidden="true">
       <div class={TL_HEAD}>
         {COLUMNS.map(({ column, label, align }) => (
           <span key={column} class={`${FL_COL} ${align}`}>
-            {label}
+            {labelOf(column, label)}
           </span>
         ))}
       </div>
@@ -391,6 +399,7 @@ function SearchAndViews({ tables, chip, text, onChip, onText }: ViewsProps) {
 }
 
 function Header({ sorting, onSort }: { sorting: TableSorting; onSort: (column: TableSortColumn) => void }) {
+  const labelOf = useColumnLabel("traffic", shortWindow);
   return (
     <div class={TL_HEAD}>
       {COLUMNS.map(({ column, label, title, align }) => {
@@ -405,7 +414,7 @@ function Header({ sorting, onSort }: { sorting: TableSorting; onSort: (column: T
             title={title}
             onClick={() => onSort(column)}
           >
-            {isSorted ? `${arrow} ${label}` : label}
+            {isSorted ? `${arrow} ${labelOf(column, label)}` : labelOf(column, label)}
           </button>
         );
       })}
@@ -501,12 +510,13 @@ interface RowProps {
 }
 
 function Row({ table, hasNumbers, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   return (
     <li
       class={`${TL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={tablePage(table.name)}>
+      <a class={FL_OPEN} href={inWindow(tablePage(table.name))}>
         <span class={SR}>{`${table.name}: ${table.status}`}</span>
       </a>
       <Who table={table} />
@@ -523,9 +533,10 @@ function Row({ table, hasNumbers, arrivingAt }: RowProps) {
   );
 }
 
-export function TableList({ service }: { service: Service; args: Record<string, string> }) {
+export function TableList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useTableList(refreshed);
+  const reading = useTableList(days, refreshed);
   const [text, setText] = useState("");
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<TableSorting>(FIRST_SORT);
@@ -538,7 +549,7 @@ export function TableList({ service }: { service: Service; args: Record<string, 
   const isStale = reading.isRemembered && isReading;
 
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <p class={CRUMBS}>
@@ -552,6 +563,12 @@ export function TableList({ service }: { service: Service; args: Record<string, 
           <StatusLine reading={reading} />
         </div>
         <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="table-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(DYNAMODB, TABLE_LIST_PAGE, window)}
+          />
           <button
             type="button"
             class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
@@ -563,6 +580,7 @@ export function TableList({ service }: { service: Service; args: Record<string, 
           </button>
         </div>
       </div>
+      <PastDays days={days} />
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
         <>
@@ -603,6 +621,6 @@ export function TableList({ service }: { service: Service; args: Record<string, 
           ) : null}
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

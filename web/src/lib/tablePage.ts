@@ -6,9 +6,22 @@
 
 import type { AccessPath, TablePage, TableUsage } from "../api/dynamodb";
 import type { Action } from "../blocks/types";
+import { type DayWindow, dayLimits, dayQuery, inDays, isUsual, lastDays, shortDays } from "./dayWindow";
 import { pageRoute } from "./route";
 
 export const DYNAMODB = "dynamodb";
+/** The days the table list and a table's Overview can read. */
+export const DAY_LIMITS = dayLimits("rolling", 1, 30);
+
+/** The window where there's room for two words: '24 h' for the usual one, '7 days', 'to Nov 9'. */
+export function shortWindow(window: DayWindow): string {
+  return isUsual(window, DAY_LIMITS) ? "24 h" : shortDays(window);
+}
+
+/** The window as a sentence says it: 'the last 24 hours', 'the last 7 days', 'the 7 days to Nov 9'. */
+export function lastWindow(window: DayWindow): string {
+  return isUsual(window, DAY_LIMITS) ? "the last 24 hours" : lastDays(window);
+}
 export const TABLE_KIND = "table";
 export const OVERVIEW_TAB = "overview";
 export const ITEMS_TAB = "items";
@@ -110,6 +123,16 @@ export function tableTabOf(args: Record<string, string>): TableTab {
 /** A table's page, on a tab (the Overview when ''), with options for it. */
 export function tablePage(name: string, tab = "", options: Record<string, string> = {}): string {
   return pageRoute(DYNAMODB, TABLE_KIND, name, tab && tab !== OVERVIEW_TAB ? { tab, ...options } : options);
+}
+
+/** GET /api/dynamodb/tables/<table>, its traffic over `days`; a later reading asks for it anew. */
+export function tableAddress(name: string, days: DayWindow, readings = 0): string {
+  const query = new URLSearchParams(dayQuery(days));
+  if (readings) {
+    query.set("refresh", "true");
+    query.set("n", String(readings));
+  }
+  return `api/${DYNAMODB}/tables/${encodeURIComponent(name)}?${query}`;
 }
 
 /** One condition on an attribute that isn't part of the key asked by. */
@@ -400,11 +423,26 @@ export function pathWords(path: AccessPath): string {
   return `Give a ${partition} to get its one item.`;
 }
 
-/** What a key was used for in the day read: '1,204 read and 80 write units in 24 h'; '' when that wasn't read. */
-export function pathUseWords(path: AccessPath, hours: number): string {
+/** What a key was used for in the days read: '1,204 read and 80 write units in 24 h'; '' when that wasn't read. */
+export function pathUseWords(path: AccessPath, window: DayWindow): string {
+  const during = isUsual(window, DAY_LIMITS) ? "in 24 h" : inDays(window);
   if (path.read_units === null || path.write_units === null) return "";
-  if (!path.read_units && !path.write_units) return `not used in ${hours} h`;
-  return `${unitsWords(path.read_units)} read and ${unitsWords(path.write_units)} write units in ${hours} h`;
+  if (!path.read_units && !path.write_units) return `not used ${during}`;
+  return `${unitsWords(path.read_units)} read and ${unitsWords(path.write_units)} write units ${during}`;
+}
+
+const HOURS_A_DAY = 24;
+const MOST_HOURS_DRAWN = 72;
+
+/** Units an hour as a chart draws them: a bar a day once there are more hours than it can show. */
+export function drawnUnits(hourly: number[]): number[] {
+  if (hourly.length <= MOST_HOURS_DRAWN) return hourly;
+  const days: number[] = [];
+  for (let end = hourly.length; end > 0; end -= HOURS_A_DAY) {
+    const day = hourly.slice(Math.max(0, end - HOURS_A_DAY), end);
+    days.unshift(day.reduce((sum, units) => sum + units, 0));
+  }
+  return days;
 }
 
 /** How much of the provisioned capacity the busiest period used, 0 to 1 and over; null on-demand or unread. */

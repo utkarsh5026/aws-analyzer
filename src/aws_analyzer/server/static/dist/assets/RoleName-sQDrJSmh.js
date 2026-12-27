@@ -1,0 +1,1 @@
+import{E_ as e,N_ as t,ai as n,uf as r}from"./main-QQRbfeQQ.js";t();function i({role:t}){return t?n(`a`,{href:r(t.split(`/`).at(-1)??t),children:n(`code`,{children:t})}):n(e,{children:`none`})}export{i as t};

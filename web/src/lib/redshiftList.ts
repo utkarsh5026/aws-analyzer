@@ -5,6 +5,7 @@
  */
 
 import type { ListedWarehouse, WarehouseListing, WarehouseListStep } from "../api/redshift";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
 import { kindWords, REDSHIFT } from "./redshift";
@@ -145,9 +146,10 @@ export function nextStep(listing: WarehouseListing): WarehouseListStep | null {
 }
 
 /** GET /api/redshift/warehouses for a step. */
-export function listAddress(step: WarehouseListStep, refresh = false): string {
+export function listAddress(step: WarehouseListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${REDSHIFT}/warehouses?${query.toString()}`;
 }
 
@@ -160,7 +162,7 @@ export interface WarehouseStepLine {
 
 const STEP_WORDS: Record<WarehouseListStep, { label: string; title: string }> = {
   list: { label: "Clusters and workgroups", title: "Reading every cluster and Serverless workgroup…" },
-  usage: { label: "A week of their numbers", title: "Reading how busy and how full they are from CloudWatch…" },
+  usage: { label: "Their numbers", title: "Reading how busy and how full they are from CloudWatch…" },
 };
 
 /** The tracker's two lines, from the steps read so far, the one being read, and whether it failed. */

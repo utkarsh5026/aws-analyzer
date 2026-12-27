@@ -19,6 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from .._kit.errors import _aws_refusal, _error_code
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -151,8 +152,8 @@ def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...,
         return _answer(lambda: pages.get().probe_page(kb, uri, question))
 
     @app.get(f"{base}/syncs", dependencies=[Depends(check_token)])
-    def syncs(kb: str, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: _kb_syncs().syncs_page(pages.get(), kb, refresh=refresh))
+    def syncs(kb: str, days: int | None = None, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: _kb_syncs().syncs_page(pages.get(), kb, refresh=refresh, **asked_days(days, until)))
 
     _add_sync_routes(app, pages, base, check_token, changed=lister.clear)
     _add_search_routes(app, pages, base, check_token)

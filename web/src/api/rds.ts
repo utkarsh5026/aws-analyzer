@@ -45,7 +45,7 @@ export interface DatabaseListing {
   region: string;
   steps: DatabaseListStep[];
   days: number;
-  until?: string | null;
+  until: string | null;
   databases: ListedDatabase[];
   notes: { level: string; message: string; parts: Part[] }[];
   metrics_read: number;
@@ -140,7 +140,6 @@ export interface Support {
 export interface DatabasePage {
   database: DatabaseInfo;
   days: number;
-  until?: string | null;
   read_at: string;
   verdict: { headline: string; detail: string; tone: string; label: string };
   limits: Limit[];

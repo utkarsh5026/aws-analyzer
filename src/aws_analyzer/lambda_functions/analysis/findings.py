@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterable
 
 from ..._kit.days import day_end, is_past, last_days
@@ -510,12 +510,14 @@ def function_findings(
     return found
 
 
-def account_findings(limits: AccountLimits, days: float = 30) -> list[tuple[str, str]]:
+def account_findings(limits: AccountLimits, days: float = 30, until: date | None = None) -> list[tuple[str, str]]:
     """
-    A region's limits that are close to running out: code storage, and how many runs may happen at once.
+    A region's limits that are close to running out: code storage, and how many runs may happen at once over the last
+    `days`, or those up to the day `until`.
     """
     found: list[tuple[str, str]] = []
     region = limits.region
+    window = last_days(round(days), until) if is_past(until) else f"the last {_window(days * 86400)}"
     if limits.code_storage is not None and limits.code_storage_limit:
         share = limits.code_storage / limits.code_storage_limit
         if share >= 0.8:
@@ -529,8 +531,8 @@ def account_findings(limits: AccountLimits, days: float = 30) -> list[tuple[str,
         share = limits.peak_concurrency / limits.concurrency
         if share >= 0.8:
             found.append(("warn", (
-                f"Up to {limits.peak_concurrency:,.0f} runs happened at once in {region} in the last "
-                f"{_window(days * 86400)}, of the {limits.concurrency:,} the region allows: past that, calls are "
+                f"Up to {limits.peak_concurrency:,.0f} runs happened at once in {region} in "
+                f"{window}, of the {limits.concurrency:,} the region allows: past that, calls are "
                 "throttled. Ask for more in Service Quotas (AWS Lambda, Concurrent executions)."
             )))
     if limits.concurrency and limits.unreserved is not None and limits.unreserved < min(100, limits.concurrency):

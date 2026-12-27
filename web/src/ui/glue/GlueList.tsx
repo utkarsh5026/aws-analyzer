@@ -13,8 +13,9 @@ import type { JobListStep, ListedJob, JobListing as Listing } from "../../api/gl
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { askedDays, type DayWindow, inDays, windowKey } from "../../lib/dayWindow";
 import { monthlyMoney, tookWords } from "../../lib/functionList";
-import { jobPage, tookTime } from "../../lib/glue";
+import { DAY_LIMITS, GLUE, JOB_LIST_PAGE, jobPage, tookTime } from "../../lib/glue";
 import {
   chipCounts,
   emptyWords,
@@ -33,10 +34,12 @@ import {
   shownJobs,
   stepLines,
 } from "../../lib/glueList";
+import { routeFor } from "../../lib/route";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useInWindow, useListDays } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -63,8 +66,8 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { TONE_FILL } from "./parts";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's six columns: the job, its status, its newest runs, what starts it, how long it takes and the cost. */
 const GL_GRID =
@@ -90,10 +93,10 @@ const FULL = 100;
 const COLUMNS: { column: JobSortColumn | "starts"; label: string; title: string; align: string }[] = [
   { column: "name", label: "Job", title: "Sort by name", align: LEFT },
   { column: "problems", label: "Status", title: "Problems first: what can't run, then what's failing", align: LEFT },
-  { column: "runs", label: "Newest runs", title: "Sort by how often it ran in 7 days", align: LEFT },
+  { column: "runs", label: "Newest runs", title: "Sort by how often it ran in these days", align: LEFT },
   { column: "starts", label: "Starts", title: "", align: LEFT },
   { column: "typical", label: "Takes", title: "Sort by how long a run that works usually takes", align: RIGHT },
-  { column: "cost", label: "$ / month", title: "Sort by what a month costs at this week's pace", align: RIGHT },
+  { column: "cost", label: "$ / month", title: "Sort by what a month costs at the pace of these days", align: RIGHT },
 ];
 
 interface Reading {
@@ -105,27 +108,33 @@ interface Reading {
 }
 
 /** The list, read step by step: each answer replaces the one before, and is kept for the session. */
-function useJobs(refreshed: number): Reading {
-  const [reading, setReading] = useState<Reading>({ listing: kept, step: "list", error: "", took: {} });
+function useJobs(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const [reading, setReading] = useState<Reading>({
+    listing: kept.get(key) ?? null,
+    step: "list",
+    error: "",
+    took: {},
+  });
   useEffect(() => {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      let listing = kept;
+      let listing = kept.get(key) ?? null;
       let step: JobListStep | null = listing && !refresh ? nextStep(listing) : "list";
       let took: Partial<Record<JobListStep, number>> = {};
       setReading({ listing, step, error: "", took });
       while (step && isCurrent) {
         const started = Date.now();
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           const error = problem instanceof Error ? problem.message : String(problem);
           if (isCurrent) setReading({ listing, step, error, took });
           return;
         }
         if (!isCurrent) return;
-        kept = listing;
+        kept.set(key, listing);
         took = { ...took, [step]: Date.now() - started };
         step = nextStep(listing);
         setReading({ listing, step, error: "", took });
@@ -135,7 +144,7 @@ function useJobs(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
   return reading;
 }
 
@@ -179,7 +188,7 @@ function StatusLine({ reading }: { reading: Reading }) {
     <p class={FL_LINE}>
       <span>
         <b class="tw:text-ink tw:font-medium">{count(listing.jobs.length, "job")}</b>
-        {`, ${count(totals.runs, "run")} in ${listing.days} days`}
+        {`, ${count(totals.runs, "run")} ${inDays(listing)}`}
       </span>
       {worth ? <span class="tw:text-bad tw:font-medium">{`${worth} worth a look`}</span> : <span>nothing to fix</span>}
       <span>{`about ${monthlyMoney(totals.cost)}${failed}`}</span>
@@ -189,6 +198,7 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 /** The worst problem in the region in a sentence, and the button to its job. */
 function Banner({ jobs }: { jobs: ListedJob[] }) {
+  const inWindow = useInWindow();
   const leading = leadingJob(jobs);
   const warning = leading?.findings.find((finding) => finding.level === "warn");
   if (!leading || !warning) return null;
@@ -204,7 +214,7 @@ function Banner({ jobs }: { jobs: ListedJob[] }) {
         {". "}
         {meaning ? <Prose parts={meaning} /> : null}
       </p>
-      <a class={GHOST} href={jobPage(leading.name)}>
+      <a class={GHOST} href={inWindow(jobPage(leading.name))}>
         Open the job
       </a>
     </div>
@@ -339,6 +349,7 @@ function StatusPill({ item }: { item: ListedJob }) {
 
 /** Its newest runs as bars, oldest first, and how many failed in words. */
 function Runs({ item }: { item: ListedJob }) {
+  const days = useListDays();
   return (
     <span>
       {item.recent.length ? (
@@ -352,7 +363,7 @@ function Runs({ item }: { item: ListedJob }) {
           ))}
         </span>
       ) : null}
-      <span class={GL_SMALL}>{runsWords(item)}</span>
+      <span class={GL_SMALL}>{runsWords(item, days)}</span>
     </span>
   );
 }
@@ -366,13 +377,14 @@ interface RowProps {
 }
 
 function Row({ item, hasRuns, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
       class={`${GL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={jobPage(item.name)}>
+      <a class={FL_OPEN} href={inWindow(jobPage(item.name))}>
         <span class={SR}>{`${item.name}: ${item.status}`}</span>
       </a>
       <Who item={item} />
@@ -452,29 +464,39 @@ function JobTable({ listing }: { listing: Listing }) {
   );
 }
 
-export function GlueList({ service }: { service: Service; args: Record<string, string> }) {
+export function GlueList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useJobs(refreshed);
+  const reading = useJobs(days, refreshed);
   const { listing, error } = reading;
   const isReading = Boolean(reading.step) && !error;
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="Jobs" />
           <h1>Glue jobs</h1>
           <StatusLine reading={reading} />
         </div>
-        <button
-          type="button"
-          class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
-          disabled={isReading}
-          onClick={() => setRefreshed(refreshed + 1)}
-        >
-          <Icon of={RotateCw} />
-          {isReading ? "Reading" : "Read again"}
-        </button>
+        <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="glue-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(GLUE, JOB_LIST_PAGE, window)}
+          />
+          <button
+            type="button"
+            class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
+            disabled={isReading}
+            onClick={() => setRefreshed(refreshed + 1)}
+          >
+            <Icon of={RotateCw} />
+            {isReading ? "Reading" : "Read again"}
+          </button>
+        </div>
       </div>
+      <PastDays days={days} />
       {error ? <Trouble>{`Couldn't read ${listing ? "all of it" : "the jobs"}: ${error}`}</Trouble> : null}
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
@@ -484,6 +506,6 @@ export function GlueList({ service }: { service: Service; args: Record<string, s
           <JobTable listing={listing} />
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

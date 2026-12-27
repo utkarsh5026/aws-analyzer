@@ -21,7 +21,7 @@ A Glue **job** is a script AWS runs for you on machines it calls **workers**. Th
 - **Status** says it in a word or two, with the reason under it: *Failing, 8 runs in a row*, *Can't run, Glue 2.0 is gone*, *Slower than usual*, *Switched off, its trigger is off*.
 - **Newest runs** draws each run as a bar, as tall as it took: green worked, red failed, outlined is still going.
 - **Starts** is the trigger in words: *every day at 02:15 UTC*, *after partner-feed-load*. *Nothing in Glue* means a person or another service starts it.
-- **$ / month** is an estimate, from what its runs cost over the last 7 days.
+- **$ / month** is an estimate, from what its runs cost over the last 7 days, or the [days you pick](around.md#time).
 
 Click a job to open its page, or paste its name, ARN or console link in the search. Tables and crawlers are on [Athena & Glue](athena.md#athena).
 

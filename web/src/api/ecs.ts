@@ -51,6 +51,8 @@ export interface EcsTask {
 export interface EcsListing {
   region: string;
   steps: EcsListStep[];
+  days: number;
+  until: string | null;
   clusters: string[];
   services: ListedService[];
   lone_tasks: EcsTask[];

@@ -1753,7 +1753,27 @@ WINDOWED_PAGES = [
     "#/stepfunctions/@machine/order-fulfilment?tab=executions",
     "#/sagemaker_env/endpoints",
     "#/lambda_functions/@function/orders-etl",
+    "#/lambda_functions/@function/orders-etl?tab=cost",
+    "#/lambda_functions/list",
+    "#/stepfunctions/machines",
+    "#/apigateway/apis",
+    "#/vpc/vpcs",
+    "#/dynamodb/tables",
+    "#/ecs/services",
+    "#/redshift/warehouses",
+    "#/rds/databases",
+    "#/glue/jobs",
+    "#/cloudwatch_logs/groups",
+    "#/bedrock_kb/@kb/support-docs?tab=syncs",
 ]
+
+
+def test_a_line_of_a_list_opens_its_page_on_the_lists_days(page, served):
+    page.goto(f"{served}/?token={TOKEN}#/vpc/vpcs?since=14d")
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
+    page.get_by_role("link", name=re.compile("^acme-prod: ")).click()
+    expect(page).to_have_url(re.compile(r"@vpc/acme-prod\?since=14d"))
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
 
 
 @pytest.mark.parametrize("address", WINDOWED_PAGES)

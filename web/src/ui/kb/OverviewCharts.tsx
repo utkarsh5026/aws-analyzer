@@ -7,6 +7,7 @@
 
 import type { KbOverview, KbSource, StateCount } from "../../api/kb";
 import { changedAgo } from "../../lib/ago";
+import { type DayWindow, inDays, isOver, lastDays, windowEnd } from "../../lib/dayWindow";
 import {
   countShares,
   noSyncWords,
@@ -208,32 +209,37 @@ function axisDays(days: number, small: boolean): number[] {
   return small ? [days, 0] : [days, Math.round((days * 2) / 3), Math.round(days / 3), 0];
 }
 
-function dayLabel(daysAgo: number, now: number): string {
-  if (daysAgo === 0) return "today";
+function dayLabel(daysAgo: number, now: number, last = "today"): string {
+  if (daysAgo === 0 && last) return last;
   const day = new Date(now - daysAgo * 86_400_000);
   return day.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 /** What the lanes are drawn from: an Overview, or the Syncs tab's page. */
-type LanesPage = Pick<KbOverview, "sources" | "syncs" | "newest_sync" | "sync_days" | "read_at">;
+type LanesPage = Pick<KbOverview, "sources" | "syncs" | "newest_sync" | "sync_days" | "read_at"> & {
+  until?: string | null;
+};
 
-/** The syncs of the last `sync_days` as dots on a lane per data source. */
+/** The syncs of the last `sync_days`, or of those up to the day `until`, as dots on a lane per data source. */
 export function SyncLanes({ page, small = false }: { page: LanesPage; small?: boolean }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const now = Date.parse(page.read_at);
+  const days: DayWindow = { days: page.sync_days, until: page.until ?? null };
+  const isPast = isOver(days, new Date(now));
+  const end = windowEnd(page.until, now);
   const lanes = syncLanes(page);
-  const dots = syncDots(page, now);
+  const dots = syncDots(page, end);
   const g = laneGeometry(width, lanes.length, page.sync_days, small);
   const height = g.top + g.laneHeight * Math.max(lanes.length - 1, 0) + 40;
   const newest = page.newest_sync;
   const said = dots.length
-    ? `${dots.length} syncs in ${page.sync_days} days: ${dots.map((dot) => syncWords(dot.sync)).join("; ")}`
-    : noSyncWords(page, changedAgo(newest?.started ?? null, now));
+    ? `${dots.length} syncs ${inDays(days)}: ${dots.map((dot) => syncWords(dot.sync)).join("; ")}`
+    : noSyncWords(newest, days, changedAgo(newest?.started ?? null, now));
   return (
     <section class={`${OV_PANEL} aa-kbo-syncs ${OV_ENTER}`} style={{ "--aa-step": small ? 5 : 2 }} aria-label="Syncs">
       <div class={OV_PANEL_HEAD}>
         <h2>Syncs</h2>
-        <span>{`last ${page.sync_days} days · size is files changed`}</span>
+        <span>{`${lastDays(days).replace(/^the /, "")} · size is files changed`}</span>
       </div>
       <div ref={box} role="img" aria-label={said}>
         {width && lanes.length ? (
@@ -258,7 +264,7 @@ export function SyncLanes({ page, small = false }: { page: LanesPage; small?: bo
                 y={height - 4}
                 text-anchor={daysAgo === 0 && small ? "end" : "middle"}
               >
-                {dayLabel(daysAgo, now)}
+                {isPast ? dayLabel(daysAgo, end - 1, "") : dayLabel(daysAgo, now)}
               </text>
             ))}
           </svg>

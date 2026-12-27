@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _Hint
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -79,8 +80,10 @@ def add_rds_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     lazy = _LazyRDS(runner)
 
     @app.get(f"/api/{SERVICE}/databases", dependencies=[Depends(check_token)])
-    def database_listing(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh))
+    def database_listing(step: str = "list", days: int | None = None, until: str = "",
+                         refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh,
+                                                  **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/database", dependencies=[Depends(check_token)])
     def database_page(ref: str, days: int = DAYS, until: str = "", refresh: bool = False) -> dict[str, Any]:

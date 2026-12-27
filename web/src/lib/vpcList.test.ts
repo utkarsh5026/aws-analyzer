@@ -78,6 +78,7 @@ const LISTING: VpcListing = {
   region: "us-east-1",
   steps: ["list"],
   days: 30,
+  until: null,
   vpcs: [EMPTY, FINE, STUCK],
   notes: [],
   metrics_read: 0,

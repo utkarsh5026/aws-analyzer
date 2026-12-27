@@ -5,6 +5,7 @@
  */
 
 import type { EcsListing, EcsListStep, ListedService } from "../api/ecs";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { ECS } from "./ecs";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
@@ -156,9 +157,10 @@ export function nextStep(listing: EcsListing): EcsListStep | null {
 }
 
 /** GET /api/ecs/services for a step. */
-export function listAddress(step: EcsListStep, refresh = false): string {
+export function listAddress(step: EcsListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${ECS}/services?${query.toString()}`;
 }
 

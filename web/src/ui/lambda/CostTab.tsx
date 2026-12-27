@@ -13,6 +13,17 @@ import { useState } from "preact/hooks";
 import type { FunctionPage } from "../../api/function";
 import type { PerformancePage } from "../../api/performance";
 import { CopyButton } from "../../blocks/actions";
+import {
+  askedDays,
+  type DayWindow,
+  dayArgs,
+  dayQuery,
+  isOver,
+  isUsual,
+  keptWindow,
+  lastDays,
+} from "../../lib/dayWindow";
+import { LIST_DAY_LIMITS } from "../../lib/functionList";
 import { costParts, monthlyTotal } from "../../lib/overview";
 import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB, SETTINGS_TAB } from "../../lib/pages";
 import {
@@ -25,7 +36,9 @@ import {
   startingMemory,
   type WhatIf,
 } from "../../lib/performance";
+import { MOST_DAYS } from "../../lib/timeWindow";
 import { CodeText } from "../Coloured";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, METER, METER_FILL, STRIP, Stat, type VerdictLink, VerdictPanel } from "../overview/Parts";
@@ -96,7 +109,7 @@ function Workings({ page }: { page: FunctionPage }) {
     <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="What it costs a month">
       <div class={OV_PANEL_HEAD}>
         <h2>{`Where the ${dollars(total)} goes`}</h2>
-        <span>{`${page.prices} · CloudWatch's last ${page.days} days`}</span>
+        <span>{`${page.prices} · CloudWatch's numbers for ${lastDays(page)}`}</span>
       </div>
       <div class="aa-ov-split tw:flex tw:gap-0.5 tw:h-3.5 tw:rounded-[7px] tw:overflow-hidden" aria-hidden="true">
         {parts.map((part, index) => (
@@ -224,21 +237,35 @@ function Outcome({ whatIf, current }: { whatIf: WhatIf; current: number }) {
 interface WhatIfProps {
   name: string;
   page: PerformancePage;
-  picked: string;
+  args: Record<string, string>;
   /** CloudWatch's month of compute (the Compute line above), which the what-if starts from; null before it's read. */
   measured: number | null;
 }
 
-function WhatIfPart({ name, page, picked, measured }: WhatIfProps) {
+/** Of the days picked, those whose runs are read: the last MOST_DAYS, since reading logs for longer takes too long. */
+function runsDays(days: DayWindow): DayWindow {
+  return { ...days, days: Math.min(days.days, MOST_DAYS) };
+}
+
+/** The runs the what-if reads, as options: the days picked, the end of a longer stretch that's over, else the usual. */
+function runsArgs(args: Record<string, string>, days: DayWindow): Record<string, string> {
+  if (days.days <= MOST_DAYS) return args;
+  return days.until ? dayArgs(runsDays(days), days.days) : {};
+}
+
+function WhatIfPart({ name, page, args, measured }: WhatIfProps) {
+  const picked = args.memory ?? "";
+  const days = runsDays(askedDays(args, LIST_DAY_LIMITS));
+  const during = isOver(days) ? lastDays(days) : `the last ${page.window}`;
   const choices = memoryChoices(page.basis, page.memory_mb);
   const asked = Number(picked);
   const [memory, setMemory] = useState(choices.includes(asked) ? asked : startingMemory(page));
   const pick = (next: number) => {
     setMemory(next);
-    history.replaceState(null, "", functionPage(name, COST_TAB, { memory: String(next) }));
+    history.replaceState(null, "", functionPage(name, COST_TAB, { memory: String(next), ...keptWindow(args) }));
   };
   if (!page.runs.length) {
-    return <p class={B_NOTE}>{`No runs in the last ${page.window} to work a what-if out from.`}</p>;
+    return <p class={B_NOTE}>{`No runs in ${during} to work a what-if out from.`}</p>;
   }
   const whatIf = memoryWhatIf(page, memory, measured);
   const share = Math.round((page.memory_peak_mb / page.memory_mb) * PERCENT);
@@ -249,7 +276,7 @@ function WhatIfPart({ name, page, picked, measured }: WhatIfProps) {
         <span>run time only · requests and logs don't change</span>
       </div>
       <p class="tw:mt-0">
-        {`Its ${page.runs.length.toLocaleString("en-US")} runs in the last ${page.window} say how much memory runs use and how long they take: the most one used was ${page.memory_peak_mb.toLocaleString("en-US")} MB of ${page.memory_mb.toLocaleString("en-US")} (${share}%).`}
+        {`Its ${page.runs.length.toLocaleString("en-US")} runs in ${during} say how much memory runs use and how long they take: the most one used was ${page.memory_peak_mb.toLocaleString("en-US")} MB of ${page.memory_mb.toLocaleString("en-US")} (${share}%).`}
         {page.memory_to_try ? ` ${page.memory_to_try.toLocaleString("en-US")} MB is worth trying.` : ""}
       </p>
       <div class="aa-cost-whatif tw:grid tw:grid-cols-[minmax(0,1fr)_300px] tw:gap-6 tw:items-start">
@@ -312,14 +339,29 @@ function Strip({ page }: { page: FunctionPage }) {
   );
 }
 
-/** The Cost tab of `name`'s page; memory= in the address is the size the what-if starts on. */
+/** The Cost tab of `name`'s page; memory= in the address is the size the what-if starts on, since= and until= its days. */
 export function CostTab({ name, args }: { name: string; args: Record<string, string> }) {
-  const functionRead = useRead<FunctionPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}`);
+  const days = askedDays(args, LIST_DAY_LIMITS);
+  const query = isUsual(days, LIST_DAY_LIMITS) ? "" : `?${new URLSearchParams(dayQuery(days))}`;
+  const functionRead = useRead<FunctionPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}${query}`);
   const now = new Date();
-  const runsRead = useRead<PerformancePage>(performanceAddress(name, performanceWindow(args, now), now));
+  const runsRead = useRead<PerformancePage>(
+    performanceAddress(name, performanceWindow(runsArgs(args, days), now), now),
+  );
+  const kept = keptWindow(args);
   const error = functionRead.error || runsRead.error;
   return (
     <div class={OV}>
+      <div class="aa-ov-controls tw:flex tw:items-center tw:gap-2">
+        <DaysPicker
+          id="cost-days"
+          days={days}
+          limits={LIST_DAY_LIMITS}
+          hrefFor={(window) => functionPage(name, COST_TAB, { memory: args.memory ?? "", ...window })}
+          disabled={functionRead.reading}
+        />
+      </div>
+      <PastDays days={days} now="Its settings and prices" />
       {error ? <Trouble>{`Couldn't read ${name}: ${error}`}</Trouble> : null}
       {functionRead.data?.cost_verdict ? (
         <VerdictPanel verdict={functionRead.data.cost_verdict} links={verdictLinks(name, functionRead.data)} />
@@ -336,7 +378,7 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
           current={functionRead.data.function.memory}
           asked={args.memory ?? ""}
           onUse={(memory) => {
-            location.hash = functionPage(name, COST_TAB, { memory: String(memory) });
+            location.hash = functionPage(name, COST_TAB, { memory: String(memory), ...kept });
           }}
         />
       ) : null}
@@ -345,7 +387,7 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
           key={args.memory ?? ""}
           name={name}
           page={runsRead.data}
-          picked={args.memory ?? ""}
+          args={args}
           measured={functionRead.data?.monthly_cost.compute ?? null}
         />
       ) : (

@@ -73,7 +73,8 @@ function listing(overrides: Partial<TableListing> = {}): TableListing {
   return {
     region: "us-east-1",
     steps: ["list"],
-    hours: 24,
+    days: 1,
+    until: null,
     tables: TABLES,
     notes: [],
     metrics_read: 0,

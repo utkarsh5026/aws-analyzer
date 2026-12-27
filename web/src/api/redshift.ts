@@ -35,7 +35,7 @@ export interface WarehouseListing {
   region: string;
   steps: WarehouseListStep[];
   days: number;
-  until?: string | null;
+  until: string | null;
   warehouses: ListedWarehouse[];
   notes: { level: string; message: string; parts: Part[] }[];
   metrics_read: number;
@@ -123,7 +123,6 @@ export interface WarehouseEvent {
 export interface WarehousePage {
   warehouse: WarehouseInfo;
   days: number;
-  until?: string | null;
   read_at: string;
   verdict: { headline: string; detail: string; tone: string; label: string };
   numbers: {

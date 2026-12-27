@@ -72,6 +72,7 @@ from .._kit.errors import _aws_refusal, _error_code
 from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
 from .jobs import Job
+from .list_windows import ListWindow
 from .bedrock_models import BedrockModels, add_models_route
 from .agent_chat import AgentChats, add_agent_routes
 from .agent_sessions import AgentSessions, add_session_routes
@@ -477,8 +478,10 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
         return lister[0]
 
     @app.get(f"/api/{LAMBDA}/functions", dependencies=[Depends(check_token)])
-    def functions(region: str = "", step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _page_answer(lambda: kept_lister().read(core(), region=region, step=step, refresh=refresh), "")
+    def functions(region: str = "", step: str = "list", days: int = 30, until: str = "",
+                  refresh: bool = False) -> dict[str, Any]:
+        return _page_answer(lambda: kept_lister().read(core(), region=region, step=step, refresh=refresh,
+                                                       window=ListWindow(days, read_until(until))), "")
 
     def ref(name: str, region: str | None) -> Any:
         return _lambda_pages().FunctionRef(name, region or None)

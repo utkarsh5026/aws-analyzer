@@ -19,11 +19,12 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from .._kit.blockjson import _prose_parts
 from .._kit.datasets import json_value
+from .._kit.days import day_end
 from .._kit.errors import _why
 from .._kit.fmt import _plural, _total, _utcnow
 from .._kit.render import _split_lead
@@ -43,13 +44,15 @@ from ..lambda_functions.analysis.listing import (
 from ..lambda_functions.analysis.overview import Overview
 from ..lambda_functions.analysis.suggestions import optimizer_note, suggestion_words, unqualified
 from ..lambda_functions.analyzer import LambdaAnalyzer
-from ..lambda_functions.helpers import _midnight
 from ..lambda_functions.models import Function, MemorySuggestion, MemorySuggestions
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "numbers", "extras")
 EVERY_REGION = "all"
 LIST_KEPT = 300.0
+DAYS = 30
+LONGEST_DAYS = 90
 SECTION_PERMISSIONS = {
     "list": "lambda:ListFunctions",
     "triggers": "lambda:ListEventSourceMappings",
@@ -95,7 +98,7 @@ class ListedFunction:
     """
     One function's line in the list: who it is and how it's set up, then what's read so far. `tone` is its dot
     ('bad', 'warn', 'ok', 'idle', '' before CloudWatch is read) and `headline` the lead of the warning its line says;
-    the numbers are the last `days` days' (None until read), `trend` (calls, failed calls) a day for the last 14, and
+    the numbers are the last `days` days' (None until read), `trend` (calls, failed calls) a day for the window's last 14, and
     `rank` its place in a "problems first" order (higher first); `suggestion` what AWS Compute Optimizer suggests for
     its memory, once the extras are read.
     """
@@ -159,6 +162,7 @@ class FunctionList:
     region_choices: list[str]
     steps: list[str]
     days: int
+    until: date | None
     functions: list[ListedFunction]
     notes: list[ListNote]
     metrics_read: int
@@ -208,7 +212,7 @@ def listed_function(fn: Function, ov: Overview, prices: dict[str, float], now: d
     )
 
 
-def list_runtimes(ov: Overview, now: datetime) -> RuntimeNotice | None:
+def list_runtimes(ov: Overview, now: datetime, until: date | None = None) -> RuntimeNotice | None:
     """
     What the functions `ov` has read come to by runtime: how many are past or near end of support and which to move
     first, from the calls read so far.
@@ -218,10 +222,10 @@ def list_runtimes(ov: Overview, now: datetime) -> RuntimeNotice | None:
         status = runtime_status(fn.runtime, package_type=fn.package_type, today=now.date())
         metrics = ov.detail(fn).metrics
         lines.append(RuntimeLine(fn.name, status, metrics.invocations if metrics is not None else None))
-    return runtime_notice(lines, today=now.date(), days=ov.days)
+    return runtime_notice(lines, today=now.date(), days=ov.days, until=until)
 
 
-def list_notes(ov: Overview, *, every_region: bool) -> list[ListNote]:
+def list_notes(ov: Overview, *, every_region: bool, until: date | None = None) -> list[ListNote]:
     """
     The notes above the list: regions whose functions couldn't be listed, sections that couldn't be read, regions
     left out (only when every region was asked for), and limits close to running out.
@@ -241,7 +245,7 @@ def list_notes(ov: Overview, *, every_region: bool) -> list[ListNote]:
         notes.append(_note("info", f"Left out {_plural(len(ov.skipped), 'region')} not turned on for this account: "
                                    f"{left_out}."))
     for limits in ov.accounts.values():
-        notes += [_note(level, message) for level, message in account_findings(limits, ov.days) if level == "warn"]
+        notes += [_note(level, message) for level, message in account_findings(limits, ov.days, until) if level == "warn"]
     return notes
 
 
@@ -299,7 +303,7 @@ class FunctionLister:
     """
 
     def __init__(self) -> None:
-        self._kept: dict[str, _Kept] = {}
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
 
@@ -307,54 +311,56 @@ class FunctionLister:
         with self._guard:
             return self._locks.setdefault(region, threading.Lock())
 
-    def read(self, core: LambdaAnalyzer, *, region: str = "", step: str = "list", refresh: bool = False
-             ) -> FunctionList:
+    def read(self, core: LambdaAnalyzer, *, region: str = "", step: str = "list", refresh: bool = False,
+             window: ListWindow = ListWindow(DAYS)) -> FunctionList:
         """
         The functions in `region` read up to `step` ('list', 'numbers' or 'extras'), the steps before it made first
-        when they weren't; refresh=True reads them all again. Raises ValueError for a step there isn't.
+        when they weren't; refresh=True reads them all again. The numbers cover `window`'s days. Raises ValueError for a step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
         wanted = list(STEPS[: STEPS.index(step) + 1])
-        key = region or core.region
-        with self._lock(key):
-            kept = self._kept.get(key)
-            is_stale = kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT
-            if is_stale:
-                kept = _Kept(self._listed(core, region), ["list"], time.monotonic())
-                self._kept[key] = kept
+        days, until = window = list_window(*window, most=LONGEST_DAYS)
+        where = region or core.region
+        with self._lock(where):
+            kept = None if refresh else self._reads.fresh((where, window))
+            is_stale = kept is None
+            if kept is None:
+                found = core.overview(regions=_regions_asked(core, region), days=days, metrics=False, details=False)
+                kept = self._reads.keep((where, window), _Kept(found, ["list"], time.monotonic()))
             missing = [name for name in wanted if name not in kept.steps]
             for name in missing:
-                self._add(core, kept, name)
+                self._add(core, kept, name, until)
             from_memory = not is_stale and not missing
-        return self._answer(core, region, kept, from_memory=from_memory)
+        return self._answer(core, region, kept, until, from_memory=from_memory)
 
-    def _listed(self, core: LambdaAnalyzer, region: str) -> Overview:
-        return core.overview(regions=_regions_asked(core, region), metrics=False, details=False)
-
-    def _add(self, core: LambdaAnalyzer, kept: _Kept, step: str) -> None:
+    def _add(self, core: LambdaAnalyzer, kept: _Kept, step: str, until: date | None) -> None:
         ov = kept.overview
         if step == "numbers" and ov.functions:
-            until = _utcnow()
-            since = _midnight(until) - timedelta(days=ov.days - 1)
-            ov.add_numbers(*core.overview_numbers(ov.functions, since=since, until=until, limits=set(ov.accounts)))
+            now = _utcnow()
+            ends = day_end(until, now)
+            ov.add_numbers(*core.overview_numbers(ov.functions, since=ends - timedelta(days=ov.days),
+                                                  until=min(now, ends), limits=set(ov.accounts)))
+            for numbers in ov.metrics.values():
+                numbers.until = until
         if step == "extras" and ov.functions:
             ov.add_extras(core.overview_extras(ov.functions))
             kept.suggestions = core._map(lambda region: core.memory_suggestions(region=region), list(ov.regions))
         kept.steps.append(step)
 
-    def _answer(self, core: LambdaAnalyzer, region: str, kept: _Kept, *, from_memory: bool) -> FunctionList:
+    def _answer(self, core: LambdaAnalyzer, region: str, kept: _Kept, until: date | None, *,
+                from_memory: bool) -> FunctionList:
         ov = kept.overview
         now = _utcnow()
         suggested = _suggested(kept.suggestions)
         functions = [listed_function(fn, ov, core.prices, now, suggestion=suggested.get(unqualified(fn.arn)))
                      for fn in ov.functions]
-        notes = list_notes(ov, every_region=region == EVERY_REGION) + suggestion_notes(kept.suggestions)
+        notes = list_notes(ov, every_region=region == EVERY_REGION, until=until) + suggestion_notes(kept.suggestions)
         return FunctionList(
             region=region, regions=list(ov.regions), region_choices=_region_choices(core), steps=list(kept.steps),
-            days=ov.days, functions=functions, notes=notes,
+            days=ov.days, until=until, functions=functions, notes=notes,
             metrics_read=ov.metrics_read, read_cost=ov.metrics_read / 1000 * core.prices["metric_request"],
-            read_at=now, from_memory=from_memory, skipped=sorted(ov.skipped), runtimes=list_runtimes(ov, now),
+            read_at=now, from_memory=from_memory, skipped=sorted(ov.skipped), runtimes=list_runtimes(ov, now, until),
         )
 
 

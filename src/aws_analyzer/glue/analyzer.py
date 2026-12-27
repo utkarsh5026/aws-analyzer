@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import threading
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import listed_window
 from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
 
@@ -108,17 +109,18 @@ class GlueAnalyzer(_BaseAnalyzer):
                 by_job[name].append(trigger)
         return by_job
 
-    def jobs(self) -> RegionJobs:
+    def jobs(self, *, days: int = LIST_DAYS, until: date | None = None) -> RegionJobs:
         """
-        Every job with the triggers that start it. Their runs come with add_runs().
+        Every job with the triggers that start it. Their runs come with add_runs(): the ones of the last `days`, or of
+        those up to the day `until`.
         """
-        now = _utcnow()
+        starts, ends = listed_window(days, until)
         region = RegionJobs(self.region)
         started_by = self._try(region.errors, "triggers", self.triggers, {})
         for raw in self._paginate("get_jobs", "Jobs"):
             job = parse_job(raw)
-            region.jobs.append(JobFacts(job, self.region, triggers=started_by.get(job.name, []), until=now,
-                                        since=now - timedelta(days=LIST_DAYS), errors=dict(region.errors)))
+            region.jobs.append(JobFacts(job, self.region, triggers=started_by.get(job.name, []), until=ends or _utcnow(),
+                                        since=starts, errors=dict(region.errors)))
         return region
 
     def add_runs(self, jobs: list[JobFacts], *, most: int = RUNS_IN_LIST) -> None:

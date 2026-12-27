@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _error_code, _Hint
 from .api_check_routes import _api_checks, add_check_routes
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -111,8 +112,10 @@ def add_api_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
         return lister[0]
 
     @app.get(f"/api/{SERVICE}/apis", dependencies=[Depends(check_token)])
-    def api_list(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
+    def api_list(step: str = "list", days: int | None = None, until: str = "",
+                 refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh,
+                                                  **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/api-tabs/{{tab}}/{{api:path}}", dependencies=[Depends(check_token)])
     def api_tab(  # noqa: PLR0913

@@ -13,7 +13,8 @@ import type { EcsListStep, ListedService, EcsListing as Listing } from "../../ap
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
-import { percentWords, servicePage } from "../../lib/ecs";
+import { askedDays, type DayWindow, windowKey } from "../../lib/dayWindow";
+import { DAY_LIMITS, ECS, percentWords, SERVICE_LIST_PAGE, servicePage } from "../../lib/ecs";
 import {
   chipCounts,
   type EcsSortColumn,
@@ -35,10 +36,12 @@ import {
   tookWords,
   totalCost,
 } from "../../lib/ecsList";
+import { routeFor } from "../../lib/route";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useInWindow } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -65,8 +68,8 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { TaskRow } from "./TaskRow";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's six columns: the service, its status, its tasks, CPU, memory and the cost. */
 const EL_GRID =
@@ -106,8 +109,8 @@ const COLUMNS: { column: EcsSortColumn; label: string; title: string; align: str
     align: LEFT,
   },
   { column: "tasks", label: "Tasks", title: "Sort by how many tasks it should run", align: LEFT },
-  { column: "cpu", label: "CPU, highest", title: "The highest any task reached in 7 days", align: LEFT },
-  { column: "memory", label: "Memory, highest", title: "The highest any task reached in 7 days", align: LEFT },
+  { column: "cpu", label: "CPU, highest", title: "The highest any task reached in these days", align: LEFT },
+  { column: "memory", label: "Memory, highest", title: "The highest any task reached in these days", align: LEFT },
   { column: "cost", label: "$ / month", title: "Sort by the estimated monthly cost", align: RIGHT },
 ];
 
@@ -120,27 +123,33 @@ interface Reading {
 }
 
 /** The list, read step by step: each answer replaces the one before, and is kept for the session. */
-function useServices(refreshed: number): Reading {
-  const [reading, setReading] = useState<Reading>({ listing: kept, step: "list", error: "", took: {} });
+function useServices(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const [reading, setReading] = useState<Reading>({
+    listing: kept.get(key) ?? null,
+    step: "list",
+    error: "",
+    took: {},
+  });
   useEffect(() => {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      let listing = kept;
+      let listing = kept.get(key) ?? null;
       let step: EcsListStep | null = listing && !refresh ? nextStep(listing) : "list";
       let took: Partial<Record<EcsListStep, number>> = {};
       setReading({ listing, step, error: "", took });
       while (step && isCurrent) {
         const started = Date.now();
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           const error = problem instanceof Error ? problem.message : String(problem);
           if (isCurrent) setReading({ listing, step, error, took });
           return;
         }
         if (!isCurrent) return;
-        kept = listing;
+        kept.set(key, listing);
         took = { ...took, [step]: Date.now() - started };
         step = nextStep(listing);
         setReading({ listing, step, error: "", took });
@@ -150,7 +159,7 @@ function useServices(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
   return reading;
 }
 
@@ -205,6 +214,7 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 /** The worst problem in the region in a sentence, and the button to its service. */
 function Banner({ services }: { services: ListedService[] }) {
+  const inWindow = useInWindow();
   const leading = leadingService(services);
   const warning = leading?.findings.find((finding) => finding.level === "warn");
   if (!leading || !warning) return null;
@@ -220,7 +230,7 @@ function Banner({ services }: { services: ListedService[] }) {
         {". "}
         {meaning ? <Prose parts={meaning} /> : null}
       </p>
-      <a class={GHOST} href={servicePage(leading.ref)}>
+      <a class={GHOST} href={inWindow(servicePage(leading.ref))}>
         {`Open ${leading.name}`}
       </a>
     </div>
@@ -385,13 +395,14 @@ interface RowProps {
 }
 
 function Row({ item, hasUsage, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
       class={`${EL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={servicePage(item.ref)}>
+      <a class={FL_OPEN} href={inWindow(servicePage(item.ref))}>
         <span class={SR}>{`${item.ref}: ${item.status}`}</span>
       </a>
       <Who item={item} />
@@ -489,29 +500,39 @@ function ServiceTable({ listing }: { listing: Listing }) {
   );
 }
 
-export function EcsList({ service }: { service: Service; args: Record<string, string> }) {
+export function EcsList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useServices(refreshed);
+  const reading = useServices(days, refreshed);
   const { listing, error } = reading;
   const isReading = Boolean(reading.step) && !error;
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="Services" />
           <h1>ECS services</h1>
           <StatusLine reading={reading} />
         </div>
-        <button
-          type="button"
-          class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
-          disabled={isReading}
-          onClick={() => setRefreshed(refreshed + 1)}
-        >
-          <Icon of={RotateCw} />
-          {isReading ? "Reading" : "Read again"}
-        </button>
+        <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="ecs-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(ECS, SERVICE_LIST_PAGE, window)}
+          />
+          <button
+            type="button"
+            class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
+            disabled={isReading}
+            onClick={() => setRefreshed(refreshed + 1)}
+          >
+            <Icon of={RotateCw} />
+            {isReading ? "Reading" : "Read again"}
+          </button>
+        </div>
       </div>
+      <PastDays days={days} />
       {error ? <Trouble>{`Couldn't read ${listing ? "all of it" : "the services"}: ${error}`}</Trouble> : null}
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
@@ -522,6 +543,6 @@ export function EcsList({ service }: { service: Service; args: Record<string, st
           <LoneTasks listing={listing} />
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }
