@@ -6,8 +6,9 @@ page looks designed whichever model wrote it. pieces_html() checks and draws a l
 - charts.py: columns, bars, whole
 - stories.py: walkthrough, timeline
 - code.py: code, whose lines page_sources.py fills in from what the tools read
+- maps.py: map, compare
 - reading.py: how their fields are read, and PieceError, what to send instead
-- kit.css, code.css and kit.js: how they look, and what a click does (pick a cause, step through, copy)
+- kit.css, code.css, map.css and kit.js: how they look, and what a click does (pick a cause, step through, copy)
 - pick.js: Change this on each piece, in the app's frame
 
 Pure but for reading its own files. Everything the model sends is escaped but an `html` piece, which only the page's
@@ -23,6 +24,7 @@ from typing import Any, Callable, Iterator
 
 from .charts import draw_bars, draw_columns, draw_whole
 from .code import draw_code
+from .maps import draw_compare, draw_map
 from .reading import PieceError as PieceError
 from .stories import draw_timeline, draw_walkthrough
 from .words import draw_causes, draw_hero, draw_html, draw_numbers, draw_source, draw_table, draw_text, draw_todo
@@ -31,7 +33,8 @@ MOST_PIECES = 14
 PIECES: dict[str, Callable[[dict[str, Any]], str]] = {
     "hero": draw_hero, "numbers": draw_numbers, "columns": draw_columns, "bars": draw_bars, "whole": draw_whole,
     "causes": draw_causes, "walkthrough": draw_walkthrough, "timeline": draw_timeline, "table": draw_table,
-    "code": draw_code, "text": draw_text, "todo": draw_todo, "html": draw_html, "source": draw_source,
+    "code": draw_code,
+    "map": draw_map, "compare": draw_compare, "text": draw_text, "todo": draw_todo, "html": draw_html, "source": draw_source,
 }
 PIECES_GUIDE = """\
 - Every piece is an object with "piece" and its fields; all but hero and source also take "title" (say what it shows
@@ -51,13 +54,19 @@ PIECES_GUIDE = """\
     never send the code itself: the lines are put in from what function_source returned, so read them first.
     With changes: [{lines: "22" or after: 20, with: "new lines"}] instead of notes and failed, it shows a change you
     suggest (lines are replaced, after adds under one; keep the indentation), marked as suggested and not run.
+  map {columns: [[{name, service?, kind?, note?, tone?}]], links: [{from, to, amount?, shown?, text?, tone?}], what?}:
+    what's connected to what, 2 to 4 columns left to right; a link names two things and goes to a later column. Give
+    amount when you know it (all in one unit, what says which: "cost a month"): the line is as wide as it.
+  compare {options: [{name, big?, what?, text?, points?: [{label, text}], command?, best?}]}: 2 or 3 ways to go, side by
+    side; big is what one gives ("$15"), what says it in words, points are the same labels in each (Work, Risk), and
+    best: true marks the one to do first.
   timeline {events: [{when, title, text?, tone?}]}. table {columns, rows}. text {text}.
   todo {steps: [{do, gain?, how?, command?}]}: what to do, most useful first.
   source {text}: the window, region and what couldn't be read. End with one.
   html {html}: a drawing of your own, only when no piece fits.
 - tone is "bad", "warn" or "ok"."""
 _FOLDER = Path(__file__).parent
-_STYLE_FILES = ("kit.css", "code.css")
+_STYLE_FILES = ("kit.css", "code.css", "map.css")
 _FIRST_TAG = re.compile(r"^<([a-z]+)")
 
 
@@ -128,7 +137,8 @@ def _texts_in(value: Any) -> Iterator[str]:
 
 
 _READ_CODE = "source"
-_SENTENCES = frozenset({"headline", "title", "text", "note", "name", "label", "fix", "why", "after", "do", "gain", "how"})
+_SENTENCES = frozenset({"headline", "title", "text", "note", "name", "label", "fix", "why", "after", "do", "gain", "how", "shown",
+                        "big", "what"})
 
 
 def pieces_words(pieces: list[dict[str, Any]]) -> str:

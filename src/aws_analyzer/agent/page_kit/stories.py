@@ -38,10 +38,17 @@ def _icon(service: str) -> str:
     return f"data:image/svg+xml;base64,{base64.b64encode(known[name].read_bytes()).decode()}"
 
 
+def service_mark(service: str, name: str) -> str:
+    """
+    A thing's picture: its service's AWS icon, else its first letter.
+    """
+    icon = _icon(service.lower())
+    return f'<img src="{icon}" alt="">' if icon else f'<span class="aa-stop-mark">{_esc(name[:1].upper())}</span>'
+
+
 def _stop(stop: dict[str, Any]) -> str:
     name = needed_text(stop, "name", "Each of a walkthrough's stops")
-    icon = _icon(text_of(stop, "service").lower())
-    mark = f'<img src="{icon}" alt="">' if icon else f'<span class="aa-stop-mark">{_esc(name[:1].upper())}</span>'
+    mark = service_mark(text_of(stop, "service"), name)
     kind = text_of(stop, "kind")
     return f'<li>{mark}<b>{inline(name)}</b>' + (f"<small>{inline(kind)}</small>" if kind else "") + "</li>"
 

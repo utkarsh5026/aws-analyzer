@@ -18,6 +18,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🤖 **Browser: a page can show your code, explained**
   - *The code*, or `/artifact code`, shows the lines that matter with notes in plain words, and the error pinned to its line.
   - The lines are copied from what the agent read, never retyped. A change it suggests is marked as not run, with a button to copy it.
+- 🤖 **Browser: a page can draw a map, and compare ways to go**
+  - *Where the money goes*, or `/artifact cost`, draws what uses a function and what it pays for, each line as wide as its cost. Click a thing to follow its lines.
+  - Ways to fix something can stand side by side: what each gives, the work and the risk.
 - 🤖 **Browser: change one part of a page, and go back**
   - *Change this* on a part of a page asks for a change to it alone (*Shorter*, *Plainer words*, or your own words); *Change* asks about the whole page.
   - Each change is a new version, and the version menu goes back to any of them.

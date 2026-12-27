@@ -30,6 +30,9 @@ EVERY_PIECE = [
                                                                                       "    return event['customer_id']"]},
      "notes": [{"lines": 2, "title": "Reads the customer ID", "tone": "bad"}],
      "failed": {"line": 2, "text": "KeyError, 40 times"}},
+    {"piece": "map", "what": "calls", "columns": [[{"name": "orders-queue", "service": "sqs"}], [{"name": "orders-etl"}]],
+     "links": [{"from": "orders-queue", "to": "orders-etl", "amount": 12, "shown": "12 calls"}]},
+    {"piece": "compare", "options": [{"name": "Log less", "big": "$15", "best": True}, {"name": "Delete old logs"}]},
     {"piece": "timeline", "events": [{"when": "2026-11-03T14:15:00Z", "title": "Deployed"},
                                      {"when": "later", "title": "Failing", "tone": "bad"}]},
     {"piece": "table", "columns": ["Function", "Errors"], "rows": [["orders-etl", 85], ["b", None]]},
@@ -42,13 +45,13 @@ EVERY_PIECE = [
 
 
 
-UNREAD = [piece for piece in EVERY_PIECE if piece["piece"] != "code"]
+UNREAD = [piece for piece in EVERY_PIECE if piece["piece"] != "code"][:MOST_PIECES]
 
 
 def test_every_piece_is_drawn_and_described_to_the_model():
     assert {piece["piece"] for piece in EVERY_PIECE} == set(PIECES)
-    drawn = pieces_html(EVERY_PIECE)
-    assert drawn.startswith('<main class="aa-art">') and drawn.count("<section") == 12
+    drawn = "".join(pieces_html([piece]) for piece in EVERY_PIECE)
+    assert drawn.startswith('<main class="aa-art">') and drawn.count("<section") == 14
     for name in PIECES:
         assert f"{name} {{" in PIECES_GUIDE, name
 
@@ -79,6 +82,12 @@ def test_a_walkthrough_with_two_ways_gets_a_switch_and_known_services_their_icon
     assert '<span class="aa-stop-mark">N</span>' in drawn
 
 
+def test_a_map_says_every_line_in_words():
+    drawn = pieces_html([piece for piece in EVERY_PIECE if piece["piece"] == "map"])
+    assert "<b>orders-queue</b> to <b>orders-etl</b>: 12 calls" in drawn and 'data-amount="12"' in drawn
+    assert "A line is as wide as its calls" in drawn
+
+
 def test_what_the_data_holds_is_text_never_markup():
     nasty = '<img src=x onerror="alert(1)">'
     pieces = [
@@ -87,13 +96,17 @@ def test_what_the_data_holds_is_text_never_markup():
         {"piece": "table", "columns": [nasty], "rows": [[nasty]]},
         {"piece": "bars", "items": [{"name": nasty, "value": 1, "shown": nasty, "tone": nasty}]},
         {"piece": "walkthrough", "thing": nasty, "stops": [{"name": nasty, "service": nasty}],
-         "steps": [{"at": 1, "title": nasty, "tone": '"><b>'}]},
+         "steps": [{"at": 1, "title": nasty, "tone": '"><hr>'}]},
         {"piece": "timeline", "events": [{"when": nasty, "title": nasty}]},
         {"piece": "whole", "parts": [{"name": nasty, "count": 1}]},
+        {"piece": "map", "what": nasty, "columns": [[{"name": nasty, "note": nasty}], [{"name": "b"}]],
+         "links": [{"from": nasty, "to": "b", "shown": nasty, "text": nasty}]},
+        {"piece": "compare", "options": [{"name": nasty, "big": nasty, "what": nasty, "command": nasty,
+                                          "points": [{"label": nasty, "text": nasty}]}, {"name": "b"}]},
         {"piece": "source", "text": nasty},
     ]
     drawn = pieces_html(pieces)
-    assert "<img src=x" not in drawn and "&lt;img src=x" in drawn and '"><b>' not in drawn
+    assert "<img src=x" not in drawn and "&lt;img src=x" in drawn and '"><hr>' not in drawn
 
 
 @pytest.mark.parametrize(("piece", "wrong"), [
@@ -107,6 +120,13 @@ def test_what_the_data_holds_is_text_never_markup():
     ({"piece": "walkthrough", "stops": STOPS, "steps": [{"at": 4, "title": "x"}]}, "count them from 1"),
     ({"piece": "table", "columns": ["a"], "rows": [["1", "2"]]}, "one per column"),
     ({"piece": "todo", "steps": []}, "a list of objects"),
+    ({"piece": "map", "columns": [[{"name": "a"}]], "links": []}, "2 to 4 lists of things"),
+    ({"piece": "map", "columns": [[{"name": "a"}], [{"name": "a"}]]}, "'a' twice"),
+    ({"piece": "map", "columns": [[{"name": "a"}], [{"name": "b"}]], "links": [{"from": "a", "to": "c"}]}, "names 'c'"),
+    ({"piece": "map", "columns": [[{"name": "a"}], [{"name": "b"}]], "links": [{"from": "b", "to": "a"}]}, "left to right"),
+    ({"piece": "map", "columns": [[{"name": "a"}], [{"name": "b"}]]}, "needs 'links'"),
+    ({"piece": "compare", "options": [{"name": "a"}]}, "at least 2"),
+    ({"piece": "compare", "options": [{"name": "a", "best": True}, {"name": "b", "best": True}]}, "one option with best"),
 ])
 def test_a_piece_that_cant_be_drawn_says_what_to_send(piece, wrong):
     with pytest.raises(PieceError, match=wrong) as raised:
@@ -125,7 +145,7 @@ def test_a_page_isnt_empty_or_endless():
 
 
 def test_a_page_of_pieces_carries_the_kits_look_and_script():
-    whole = framed_html(pieces_page("Why", EVERY_PIECE))
+    whole = framed_html(pieces_page("Why", UNREAD))
     assert whole.index(".aa-hero") < whole.index('<main class="aa-art">') < whole.index("data-aa-walk]")
 
 

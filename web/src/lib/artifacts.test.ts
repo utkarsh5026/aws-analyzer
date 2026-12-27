@@ -40,9 +40,10 @@ describe("kindsFor", () => {
   const kinds = (...names: string[]) =>
     kindsFor({ ...turn(1), calls: names.map((name) => ({ name })) } as unknown as AgentTurn).map(({ kind }) => kind);
 
-  it("offers the code only when the answer is about something with code", () => {
+  it("offers the code and the costs only when the answer is about something with them", () => {
     expect(kinds("find_tables")).toEqual(["report", "walkthrough", "summary"]);
-    expect(kinds("find_tables", "function_errors")).toContain("code");
+    expect(kinds("find_tables", "function_errors")).toEqual(["report", "walkthrough", "code", "cost", "summary"]);
+    expect(kinds("table_details")).toEqual(["report", "walkthrough", "cost", "summary"]);
     expect(kinds("read_notebook_file")).toContain("code");
   });
 });

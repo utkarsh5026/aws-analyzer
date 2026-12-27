@@ -1,6 +1,6 @@
 """
 A stand-in for the model behind /artifact, on demo.py's Lambda functions: `next_artifact_step(messages)` is what a
-model would do next to make the page asked for (report, walkthrough, code or summary), from the function whose errors the
+model would do next to make the page asked for (report, walkthrough, code, cost or summary), from the function whose errors the
 conversation read. What it hasn't read it reads first, and every name and number on its pages comes from the results.
 Asked to change a page (Change this), it can make a part shorter or take it out, and says so when asked for more.
 """
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 _ASKED = re.compile(r"What was asked for: *(\w*)")
-_KINDS = ("walkthrough", "summary", "code")
+_KINDS = ("walkthrough", "summary", "code", "cost")
 _FAILING_LINE = "table.put_item("
 _SHOWN_FROM = "def handler("
 _CHANGE = re.compile(r'^The user has your page "(?P<page>.*)" \(version (?P<version>\d+)\) open', re.MULTILINE)
@@ -207,12 +207,50 @@ def _code(errors: dict[str, Any], source: dict[str, Any]) -> tuple[str, list[dic
         _source(errors)]
 
 
+def _dollars(amount: float) -> str:
+    return f"${amount:,.2f}"
+
+
+def _cost(details: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    name, cost = details["function"]["name"], details["monthly_cost_usd"]
+    running = round(cost["compute"] + cost["requests"], 2)
+    kinds = {"SQS queue": "sqs", "S3 bucket": "s3"}
+    callers = [{"name": each["source"], "kind": each["kind"], "service": kinds.get(each["kind"], "")}
+               for each in details["triggers"]]
+    paid = [("Running it", "lambda", running), ("Writing logs", "logs", cost["logs"]),
+            ("Keeping logs", "logs", cost["log_storage"])]
+    return f"Where {name}'s money goes", [
+        {"piece": "hero", "headline": "Writing logs costs more than running the code",
+         "text": f"{name} costs about {_dollars(cost['total'])} a month. {_dollars(cost['logs'])} of it pays for log "
+                 "lines."},
+        {"piece": "map", "title": "Follow the money", "what": "cost a month",
+         "columns": [callers, [{"name": name, "service": "lambda", "note": f"{_dollars(cost['total'])} a month"}],
+                     [{"name": label, "service": service, "note": _dollars(amount)} for label, service, amount in paid]],
+         "links": [*[{"from": each["name"], "to": name, "text": "calls it"} for each in callers],
+                   *[{"from": name, "to": label, "amount": amount, "shown": f"{_dollars(amount)} a month"}
+                     for label, _service, amount in paid]]},
+        {"piece": "compare", "title": "Two ways to cut it, and only one touches the big number", "options": [
+            {"name": "Log less on each call", "big": f"up to {_dollars(cost['logs'])}", "best": True,
+             "what": "a month saved. Logs are charged as they arrive, so fewer lines is the only thing that lowers this.",
+             "points": [{"label": "Work", "text": "Find what writes so much. Debug settings and libraries are the usual cause."},
+                        {"label": "Risk", "text": "You may miss a line you need. Keep the errors."}]},
+            {"name": "Delete logs after 30 days", "big": f"up to {_dollars(cost['log_storage'])}",
+             "what": "a month saved, and it stops the pile growing.",
+             "points": [{"label": "Work", "text": "One command."},
+                        {"label": "Risk", "text": "Older logs are gone for good."}],
+             "command": f"aws logs put-retention-policy --log-group-name /aws/lambda/{name} --region "
+                        f"{details['function']['region']} --retention-in-days 30"}]},
+        {"piece": "source", "text": f"{name} in {details['function']['region']}. An {cost['basis']}."}]
+
+
 def _missing(messages: list[Any], kind: str) -> list[tuple[str, dict[str, Any]]]:
     """
     What the page needs and the conversation hasn't read yet.
     """
     errors = _latest(messages, "function_errors")
-    if errors is None:
+    if kind == "cost" and _latest(messages, "function_details") is None:
+        return [("function_details", {"function": errors["function"] if errors else "orders-etl"})]
+    if errors is None and kind != "cost":
         return [("function_errors", {"function": "orders-etl", "since": "24h"})]
     if kind == "walkthrough" and _latest(messages, "function_details") is None:
         return [("function_details", {"function": errors["function"]})]
@@ -277,6 +315,8 @@ def next_artifact_step(messages: list[Any]) -> ArtifactMove | None:
     errors = _latest(messages, "function_errors")
     if kind == "walkthrough":
         title, pieces = _walkthrough(errors, _latest(messages, "function_details"))
+    elif kind == "cost":
+        title, pieces = _cost(_latest(messages, "function_details"))
     elif kind == "code":
         title, pieces = _code(errors, _latest(messages, "function_source"))
     else:

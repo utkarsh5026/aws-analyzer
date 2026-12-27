@@ -12,7 +12,7 @@ import pytest
 from fake_artist import next_artifact_step
 from fastapi.testclient import TestClient
 from test_agent import aws, calls, make, says, scripted, seeded  # noqa: F401
-from test_agent_page_kit import EVERY_PIECE
+from test_agent_page_kit import UNREAD
 
 from aws_analyzer.agent import AgentAnswer, AgentPage, AgentView, Budget
 from aws_analyzer.agent.chats import answer_from_record, answer_record
@@ -80,9 +80,9 @@ def test_a_piece_is_called_by_what_it_says():
 
 
 def test_every_piece_is_marked_with_its_number_and_change_this_is_only_for_the_app():
-    drawn = pieces_html(EVERY_PIECE)
-    assert [f'id="aa-piece-{at}"' in drawn for at in range(1, len(EVERY_PIECE) + 1)] == [True] * len(EVERY_PIECE)
-    page = pieces_page("Why", EVERY_PIECE)
+    drawn = pieces_html(UNREAD)
+    assert [f'id="aa-piece-{at}"' in drawn for at in range(1, len(UNREAD) + 1)] == [True] * len(UNREAD)
+    page = pieces_page("Why", UNREAD)
     assert pick_script() not in framed_html(page) and pick_script() in framed_html(page, can_change=True)
     assert pick_script() not in framed_html(AgentPage("Own", "<p>x</p>"), can_change=True)
 
@@ -165,7 +165,7 @@ class _Said:
 
 
 def test_the_demos_stand_in_makes_a_part_shorter_and_says_what_it_cant_do():
-    page = pieces_page("Why", EVERY_PIECE)
+    page = pieces_page("Why", UNREAD)
     move = next_artifact_step([_Said(PageChange(page, 1, "Shorter").prompt)])
     name, args = move.calls[0]
     made, first = apply_changes(page.pieces, args["changes"])

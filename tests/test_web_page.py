@@ -3609,7 +3609,7 @@ def test_make_an_artifact_opens_the_page_beside_the_conversation(page, served):
     _ask_the_agent(page, "Which Lambda failed last night, and why?")
 
     page.get_by_role("button", name="Make an artifact").click()
-    expect(page.locator(".aa-make-menu button")).to_have_count(4)
+    expect(page.locator(".aa-make-menu button")).to_have_count(5)
     page.keyboard.press("Escape")
     expect(page.locator(".aa-make-menu")).to_have_count(0)
     page.get_by_role("button", name="Make an artifact").click()
@@ -3678,6 +3678,28 @@ def test_a_page_of_the_code_lights_the_lines_a_note_is_about(page, served):
     expect(shown.locator(".aa-ln.aa-lit").first).to_contain_text("json.loads")
     shown.get_by_role("button", name="Copy the new lines").click()
     expect(shown.locator("[data-aa-copy-new]")).to_have_text("Copied")
+
+
+def test_a_page_of_the_costs_draws_its_map_and_follows_the_thing_picked(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    page.locator(".aa-ag-input").fill("/artifact cost")
+    page.locator(".aa-ag-input").press("Enter")
+
+    page.get_by_role("button", name="Full window").click()
+    shown = page.frame_locator(".aa-ag-page-full iframe")
+    expect(shown.locator(".aa-map path")).to_have_count(5)
+    widths = shown.locator(".aa-map path").evaluate_all("all => all.map((path) => Number(path.getAttribute('stroke-width')))")
+    assert max(widths) == widths[3] > 5 * widths[4]
+    shown.locator("[data-aa-thing=orders-queue]").click()
+    expect(shown.locator(".aa-links li:visible")).to_have_text(["orders-queue to orders-etl: calls it"])
+    expect(shown.locator(".aa-map path.aa-dim")).to_have_count(4)
+    shown.locator("[data-aa-thing=orders-queue]").click()
+    expect(shown.locator(".aa-map path.aa-dim")).to_have_count(0)
+    expect(shown.locator(".aa-option")).to_have_count(2)
 
 
 def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):

@@ -89,6 +89,63 @@
     show(Math.max(0, notes.findIndex((note) => note.classList.contains("bad"))));
   }
 
+  const TALLEST = 40;
+  const THINNEST = 1.5;
+  for (const map of all("[data-aa-map]")) {
+    const svg = map.querySelector("svg");
+    const things = new Map(all("[data-aa-thing]", map).map((thing) => [thing.dataset.aaThing, thing]));
+    const links = all(".aa-links li", map).map((line) => (
+      { line, from: line.dataset.from, to: line.dataset.to, amount: Number(line.dataset.amount) }));
+    const total = (name, side) => links.reduce((sum, link) => sum + (link[side] === name ? link.amount : 0), 0);
+    const most = Math.max(...[...things.keys()].flatMap((name) => [total(name, "from"), total(name, "to")]));
+    const wide = (link) => (most ? Math.max(THINNEST, (link.amount / most) * TALLEST) : 2);
+    let picked = "";
+    const middle = (name) => { const box = things.get(name).getBoundingClientRect(); return box.top + box.height / 2; };
+    const ends = (side, other) => {
+      const places = new Map();
+      for (const name of things.keys()) {
+        const mine = links.filter((link) => link[side] === name).sort((a, b) => middle(a[other]) - middle(b[other]));
+        const tall = mine.reduce((sum, link) => sum + wide(link) + 2, -2);
+        let at = middle(name) - tall / 2;
+        for (const link of mine) { places.set(link, at + wide(link) / 2); at += wide(link) + 2; }
+      }
+      return places;
+    };
+    const draw = () => {
+      const box = svg.getBoundingClientRect();
+      if (!box.width) return;
+      const [starts, stops] = [ends("from", "to"), ends("to", "from")];
+      svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+      svg.replaceChildren(...links.map((link) => {
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        const [x1, x2] = [things.get(link.from).getBoundingClientRect().right - box.left,
+          things.get(link.to).getBoundingClientRect().left - box.left];
+        const [y1, y2, mid] = [starts.get(link) - box.top, stops.get(link) - box.top, (x1 + x2) / 2];
+        path.setAttribute("d", `M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`);
+        path.setAttribute("stroke-width", wide(link).toFixed(1));
+        path.setAttribute("class", link.line.className.replace("aa-on", ""));
+        path.classList.toggle("aa-wide", most > 0 && link.amount / most >= .5);
+        path.classList.toggle("aa-dim", picked !== "" && link.from !== picked && link.to !== picked);
+        return path;
+      }));
+    };
+    const pick = (name) => {
+      picked = name === picked ? "" : name;
+      const mine = links.filter((link) => link.from === picked || link.to === picked);
+      const near = new Set([picked, ...mine.flatMap((link) => [link.from, link.to])]);
+      links.forEach((link) => link.line.classList.toggle("aa-on", mine.includes(link)));
+      things.forEach((thing, each) => {
+        thing.setAttribute("aria-pressed", String(each === picked));
+        thing.classList.toggle("aa-dim", picked !== "" && !near.has(each));
+      });
+      draw();
+    };
+    map.classList.add("aa-live");
+    things.forEach((thing, name) => thing.addEventListener("click", () => pick(name)));
+    new ResizeObserver(draw).observe(map);
+    document.fonts.ready.then(draw);
+  }
+
   const selectText = (node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
