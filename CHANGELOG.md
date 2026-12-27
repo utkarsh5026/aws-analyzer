@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser: say which logs you want, in your own words**
+  - Type "slow runs with a KeyError or a ClientError in the last 20 days" on a function's Logs tab and press *Ask in words*: a model writes the search, and each part it understood shows with a ✕ to leave it out.
+  - When a read stops before the time you asked for, the page says how far it got and asks to raise the limit, up to 100,000 lines.
+  - The model gets your request and the runs' field names, never a log line; it's the one picked on the Agent page.
 - 🤖 **Agent: makes CSV and JSON files, with no made-up numbers** ([#570](https://github.com/utkarsh5026/aws-analyzer/pull/570))
   - Ask "give me a CSV of what failed", or have it convert a file in S3 or a table you paste to CSV, TSV, JSON or JSON Lines.
   - It never types a value: each is copied from what was read, then compared with it, and the answer says where from.

@@ -7,6 +7,8 @@
  * The search box takes words, or a query of the runs' fields (duration > 15s and cold, rows > 1000), which the server
  * reads as runs() does; Fields lists the ones the runs have, Sort orders them by any of them and Group by sums them up
  * per value of one (lambda/RunsQuery), a group's click keeping its runs in the list.
+ * Ask in words has the agent's model write the search from plain English (lambda/AskLogs), which can hold words and a
+ * condition together (search= and where=). A read that stops at its limit asks whether to raise it (lines=).
  * The address holds the window, the search, the sort and the grouping (and a request ID, which opens that run), so a
  * run can be linked to.
  * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
@@ -23,6 +25,7 @@ import type { LinesSample, LiveStart, NoteEvent, RunField, RunInfo, RunningNow, 
 import { CopyButton } from "../blocks/actions";
 import { leftOutWords, resumeAddress } from "../lib/following";
 import { agoText } from "../lib/live";
+import { readsAsRequest } from "../lib/logAsk";
 import { functionPage, LOGS_TAB } from "../lib/pages";
 import { runPage } from "../lib/runPage";
 import {
@@ -41,8 +44,9 @@ import {
   runTime,
   withField,
 } from "../lib/runs";
-import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
+import { dayWords, describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
+import { AskButton, AskProblem, askedFor, LeftOut, type LogAsker, ReadAs, useAskLogs } from "./lambda/AskLogs";
 import { RunLog } from "./lambda/RunLog";
 import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
@@ -162,8 +166,7 @@ const TICK_MS = 1000;
 const NO_LIVE_WITH_SEARCH = "Live follows every new line: clear the search to follow it.";
 const NO_LIVE_IN_THE_PAST = "Live follows new lines: pick a window that runs up to now (the last hour, the last day…).";
 const NO_LIVE_SORTED = "Live adds new runs at the top: go back to newest first, without grouping, to follow it.";
-const SEARCH_HINT =
-  "Search every line (KeyError, an order ID; AND, OR, NOT) or ask the fields: duration > 15s and cold";
+const SEARCH_HINT = "Words, a query, or say what you want";
 
 interface LiveRuns {
   start: LiveStart | null;
@@ -284,10 +287,15 @@ function LiveLine({ live, paused, onGoOn }: LiveLineProps) {
   );
 }
 
-/** Where the tab goes: the window, the search, the sort and the grouping, each as the address holds it. */
+/**
+ * Where the tab goes: the window, the search, the condition beside its words, the sort, the grouping and how many log
+ * lines to go through ('' for the usual), each as the address holds it.
+ */
 interface Asked {
   window: TimeWindow;
   search: string;
+  where: string;
+  lines: string;
   sort: string;
   group: string;
 }
@@ -296,6 +304,8 @@ function askedRoute(name: string, asked: Asked): string {
   return functionPage(name, LOGS_TAB, {
     ...windowArgs(asked.window),
     search: asked.search.trim(),
+    where: asked.where,
+    lines: asked.lines,
     sort: asked.sort,
     group: asked.group,
   });
@@ -310,6 +320,7 @@ interface ControlsProps {
   isLive: boolean;
   liveWhy: string;
   onLive: () => void;
+  asker: LogAsker;
 }
 
 interface LiveButtonProps {
@@ -335,11 +346,11 @@ function LiveButton({ isLive, why, onLive }: LiveButtonProps) {
   );
 }
 
-function Controls({ name, asked, fields, reading, onReadAgain, isLive, liveWhy, onLive }: ControlsProps) {
+function Controls({ name, asked, fields, reading, onReadAgain, isLive, liveWhy, onLive, asker }: ControlsProps) {
   const [typed, setTyped] = useState(asked.search);
   const box = useRef<HTMLInputElement>(null);
   const go = (picked: TimeWindow, words: string) => {
-    location.hash = askedRoute(name, { ...asked, window: picked, search: words });
+    location.hash = askedRoute(name, { ...asked, window: picked, search: words, lines: "" });
   };
   return (
     <form
@@ -362,6 +373,7 @@ function Controls({ name, asked, fields, reading, onReadAgain, isLive, liveWhy, 
       <button class={GHOST} type="submit">
         Search
       </button>
+      <AskButton typed={typed} asker={asker} onEmpty={() => box.current?.focus()} />
       {fields.length ? (
         <FieldsList
           fields={fields}
@@ -519,11 +531,19 @@ function readWhen(page: RunsPage): string {
   return `since ${clock(page.since)}${endsEarlier ? ` to ${clock(page.until)}` : ""}`;
 }
 
-function readNote(page: RunsPage, count: number, shown: number): string {
+/** Where a search with no runs looked: back to where the read stopped, when its limit ended it early. */
+function lookedWhen(page: RunsPage): string {
+  if (!page.truncated || !page.covered_from) return readWhen(page);
+  return `in the lines read, which go back to ${clock(page.covered_from)}`;
+}
+
+function readNote(page: RunsPage, count: number, shown: number, isKept: boolean): string {
   const words = page.search ? ` holding ${page.search}` : "";
-  const base = `${count} ${count === 1 ? "run" : "runs"}${words} ${readWhen(page)}`;
+  const isPart = page.matched !== undefined && page.matched > page.runs.length;
+  const first = isPart ? `The first ${count} of ${page.matched?.toLocaleString("en-US")}` : count;
+  const base = `${first} ${count === 1 ? "run" : "runs"}${words} ${readWhen(page)}`;
   const kept = shown === count ? "" : `, ${shown} shown`;
-  if (page.truncated && page.covered_from)
+  if (page.truncated && page.covered_from && isKept)
     return `${base}${kept}. The read stopped at its limit: lines back to ${clock(page.covered_from)}.`;
   return `${base}${kept}.`;
 }
@@ -533,7 +553,7 @@ function hasNoLogGroup(page: RunsPage): boolean {
   return page.errors.logs === "ResourceNotFoundException";
 }
 
-function EmptyNote({ page }: { page: RunsPage }) {
+function EmptyNote({ page, asker }: { page: RunsPage; asker: LogAsker }) {
   if (hasNoLogGroup(page))
     return (
       <Nothing>
@@ -544,10 +564,16 @@ function EmptyNote({ page }: { page: RunsPage }) {
       </Nothing>
     );
   const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer time above.` : "";
-  const what = page.search ? `holding ${page.search}` : "";
+  const condition = page.query?.text ? `matching ${page.query.text}` : "";
+  const what = [page.search ? `holding ${page.search}` : "", condition].filter(Boolean).join(" and ");
   return (
-    <Nothing mood={page.search ? "puzzled" : "empty"}>
-      <p class={QUIET}>{`No runs ${what} ${readWhen(page)}.${latest}`}</p>
+    <Nothing mood={what ? "puzzled" : "empty"}>
+      <p class={QUIET}>{`No runs ${what} ${lookedWhen(page)}.${latest}`}</p>
+      {readsAsRequest(page.search) ? (
+        <button type="button" class={GHOST} disabled={asker.isAsking} onClick={() => asker.ask(page.search)}>
+          Those exact words are in no line: ask for it in words instead
+        </button>
+      ) : null}
     </Nothing>
   );
 }
@@ -557,7 +583,7 @@ function EmptyNote({ page }: { page: RunsPage }) {
  * sorted or grouped, where new ones wouldn't go at the top.
  */
 function liveBlocked(asked: Asked, request: string): string {
-  if (request || asked.search) return NO_LIVE_WITH_SEARCH;
+  if (request || asked.search || asked.where) return NO_LIVE_WITH_SEARCH;
   if (asked.window.kind !== "recent") return NO_LIVE_IN_THE_PAST;
   if (asked.sort || asked.group) return NO_LIVE_SORTED;
   return "";
@@ -608,11 +634,28 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const now = new Date();
   const window = windowFromArgs(args, now, DEFAULT_WINDOW);
   const request = args.request ?? "";
-  const asked: Asked = { window, search: args.search ?? "", sort: args.sort ?? "", group: args.group ?? "" };
+  const asked: Asked = {
+    window,
+    search: args.search ?? "",
+    where: args.where ?? "",
+    lines: args.lines ?? "",
+    sort: args.sort ?? "",
+    group: args.group ?? "",
+  };
   const asksTime = Boolean(args.since || args.days);
   const time = request && !asksTime ? {} : readArgs(window, now);
-  const address = runsAddress(name, { time, search: asked.search, request, sort: asked.sort, group: asked.group });
+  const address = runsAddress(name, { ...asked, time, request });
   const { page, error, reading, readAgain } = useRunsPage(address);
+  const asker = useAskLogs(name, page, describeWindow(window, now).label, (found) => {
+    const picked = found.since
+      ? windowFromArgs({ since: found.since, until: found.until }, now, DEFAULT_WINDOW)
+      : window;
+    return askedRoute(name, { ...found, window: picked, lines: "" });
+  });
+  const go = (changed: Partial<Asked>) => {
+    location.hash = askedRoute(name, { ...asked, ...changed });
+  };
+  const [keptAt, setKeptAt] = useState("");
   const [chip, setChip] = useState("all");
   const [pickedGroup, setPickedGroup] = useState("");
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
@@ -649,7 +692,17 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
         isLive={isLive}
         liveWhy={liveWhy}
         onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
+        asker={asker}
       />
+      <AskProblem problem={asker.problem} />
+      {request ? null : (
+        <ReadAs
+          asked={askedFor(name, askedRoute(name, { ...asked, lines: "" }))}
+          search={asked.search}
+          where={asked.where}
+          onChange={(search, where) => go({ search, where, lines: "" })}
+        />
+      )}
       {isLive ? <LiveLine live={live} paused={paused} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
       {error ? <Trouble>{`Couldn't read the runs: ${error}`}</Trouble> : null}
       {!page && reading ? <Waiting service="lambda_functions">Reading its log lines…</Waiting> : null}
@@ -672,10 +725,19 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
           {Object.entries(hasNoLogGroup(page) ? {} : page.errors).map(([part, code]) => (
             <SmallTrouble key={part} class={STATUS}>{`Couldn't read its ${part}: ${code}.`}</SmallTrouble>
           ))}
+          <LeftOut
+            more={keptAt === address ? null : page.more}
+            kept={page.kept}
+            when={(iso) => clock(iso)}
+            onRaise={(lines) => go({ lines: String(lines) })}
+            onKeep={() => setKeptAt(address)}
+          />
           {runs.length ? (
-            <p class={`${QUIET} aa-runs-note tw:m-0`}>{readNote(page, runs.length, shown.length)}</p>
+            <p class={`${QUIET} aa-runs-note tw:m-0`}>
+              {readNote(page, runs.length, shown.length, keptAt === address)}
+            </p>
           ) : (
-            <EmptyNote page={page} />
+            <EmptyNote page={page} asker={asker} />
           )}
           {openCount ? (
             <button

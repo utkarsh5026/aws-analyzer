@@ -1638,6 +1638,32 @@ def test_the_logs_tab_asks_the_runs_fields_sorts_and_groups_them(page, served):
     expect(page.locator(".aa-runs-live-button")).to_be_disabled()
 
 
+def test_the_logs_tab_reads_a_request_in_words_and_drops_a_part_of_it(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=1h")
+    expect(page.locator(".aa-runs-note, .aa-nothing").first).to_be_visible()
+    page.locator(".aa-runs-search").fill("slow runs with a KeyError in the last 2 days")
+    page.locator(".aa-runs-ask").click()
+    asked = page.locator(".aa-runs-asked")
+    expect(asked).to_contain_text("'Slow' is read as over 5 seconds.")
+    expect(asked).to_contain_text("duration > 5s")
+    expect(page.locator(".aa-runs-search")).to_have_value("KeyError")
+    address = parse_qs(_hash(page).split("?", 1)[1])
+    assert (address["since"], address["search"], address["where"]) == (["2d"], ["KeyError"], ["duration > 5s"])
+    asked.get_by_role("button", name=re.compile("duration > 5s")).click()
+    expect(page.locator(".aa-run-row").first).to_contain_text("KeyError")
+    assert "where=" not in _hash(page)
+
+
+def test_the_logs_tab_asks_before_it_reads_past_its_limit(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h&lines=60")
+    ask = page.locator(".aa-runs-more")
+    expect(ask).to_contain_text("Raise the limit from 60 to 3,000 log lines")
+    few = page.locator(".aa-run-row").count()
+    ask.get_by_role("button", name="Read up to 3,000 lines").click()
+    expect(ask).to_have_count(0)
+    expect(page.locator(".aa-run-row").nth(few)).to_be_visible()
+
+
 def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     sockets: list[str] = []
     polls: list[str] = []

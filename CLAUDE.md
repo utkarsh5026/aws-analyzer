@@ -1774,6 +1774,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `_page_answer` says each problem in words: `PageProblem` (a file with no text, a secrets file) 404, a
   function that isn't there 404, `ValueError` 400, another AWS refusal 502. `tests/test_server_lambda_pages.py` runs
   them on `test_lambda_functions`' seeded moto functions.
+- `log_ask.py`, `run_limits.py`: the Logs tab's *Ask in words* and its limit. `POST /api/lambda_functions/ask-logs`
+  (route in `log_ask_routes.py`) has the agent's model turn a request into a search in one call (`agent/log_search.py`:
+  `log_search_prompt`, `parse_log_search`; one more try when `search_problem` finds the search doesn't read), and reads
+  nothing from AWS. The model gets the request, the runs' field names and run times, never a log line. The runs read takes
+  `search=` (words, or a query), `where=` (a query beside the words) and `lines=` (`LINE_LIMITS`), and answers `more` when it
+  fell short of the window (`more_json`: how far back it got, the limit that would do) and `kept` when the log group's
+  retention is what's short; the page asks before it reads more. Drawn by `ui/lambda/AskLogs.tsx` and `ui/RunsTab.tsx`, pure
+  side `lib/logAsk.ts`; `tests/fake_log_search.py` plays the model for the demo and the tests.
 - `lambda_performance.py`: a function's runs as data for its Performance and Cost tabs (`GET
   /api/lambda_functions/functions/<name>/performance?since=24h`, route in `app.py`, imported on first use):
   `PerformancePage` from `performance(compare=True)` and the pure analysis its report draws (`run_stats`,

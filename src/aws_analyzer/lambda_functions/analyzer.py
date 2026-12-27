@@ -51,7 +51,7 @@ from .analysis.functions import (
 )
 from .analysis.overview import Overview
 from .analysis.errors import ERROR_PATTERN, _filter_pattern, classify_error, group_errors, request_id_of
-from .analysis.logs import LogPage, LogRun, split_runs
+from .analysis.logs import LogPage, LogRun, SearchReach, hit_windows, split_runs
 from .analysis.runs import RunTable, run_table
 from .analysis.word_search import runs_matching, search_hits, word_search
 from .analysis.package import DOWNLOADS, _DOWNLOADS_MARK, package_file_name, page_file_name, read_package
@@ -70,9 +70,9 @@ _PACKAGES_KEPT = 2
 _KEPT_PACKAGE_BYTES = 50 * MB
 
 
-_SEARCH_HITS = 500  # log_runs(search=...) reads at most this many matching lines (the newest)...
+_SEARCH_HITS = SearchReach().hits  # log_runs(search=...) reads at most this many matching lines (the newest)...
 
-_SEARCH_WINDOWS = 30  # ...and the whole runs around the newest this many of them (a read each)
+_SEARCH_WINDOWS = SearchReach().runs  # ...and the whole runs around the newest this many of them (a read each)
 
 _LOG_READERS = 4
 
@@ -1034,6 +1034,7 @@ class LambdaAnalyzer(
         limit: int | None = 3_000,
         region: str | None = None,
         progress: Callable[..., None] | None = None,
+        reach: SearchReach = SearchReach(),
     ) -> LogPage:
         """
         What a function logged from `since` to `until`, as runs: .runs is a LogRun per call, newest first, each with
@@ -1041,10 +1042,11 @@ class LambdaAnalyzer(
         `limit` lines. search= ('KeyError', an order ID, a request ID, or a CloudWatch Logs filter pattern) keeps the
         runs with a matching line, each with all of its lines (the matching ones are marked); words joined with AND,
         OR and NOT ('KeyError OR Timeout', 'PutItem AND NOT retrying') keep the runs whose lines hold them all.
+        reach= is how many matching lines a search reads, and how many of their runs whole.
         """
         fn = self.function(ref, region=region)
         start, end = self.time_range(since, until)
-        return self._log_runs(fn, start, end, search=search, limit=limit, progress=progress)
+        return self._log_runs(fn, start, end, search=search, limit=limit, progress=progress, reach=reach)
 
     def runs(
         self,
@@ -1079,6 +1081,7 @@ class LambdaAnalyzer(
         limit: int | None = 3_000,
         progress: Callable[..., None] | None = None,
         reached: Callable[[datetime], None] | None = None,
+        reach: SearchReach = SearchReach(),
     ) -> LogPage:
         """
         log_runs() for a function already read (no GetFunction); reached= hears how far back the read (or the
@@ -1094,8 +1097,11 @@ class LambdaAnalyzer(
         page = LogPage(fn, fn.log_group, start, end, pattern=pattern)
         try:
             hits, page.truncated, page.covered_from = self._filter(
-                fn.log_group, fn.region, start, end, pattern, _SEARCH_HITS, progress=progress, reached=reached)
-            page.events = self._around(fn, search_hits(hits, search, words), limit)
+                fn.log_group, fn.region, start, end, pattern, reach.hits, progress=progress, reached=reached)
+            found = search_hits(hits, search, words)
+            page.windows_found = len(hit_windows(found, self._run_pad(fn)))
+            page.windows_read = min(page.windows_found, reach.runs)
+            page.events = self._around(fn, found, limit, most=reach.runs)
         except ClientError as exc:
             page.errors["logs"] = _error_code(exc)
             return page
@@ -1108,23 +1114,22 @@ class LambdaAnalyzer(
             page.latest = self._latest(fn.log_group, fn.region)
         return page
 
-    def _around(self, fn: Function, hits: list[LogEvent], limit: int | None = 3_000) -> list[LogEvent]:
+    @staticmethod
+    def _run_pad(fn: Function) -> timedelta:
+        """
+        How far a run can reach on either side of one of its lines: the timeout, and a little.
+        """
+        return timedelta(seconds=fn.timeout + 10)
+
+    def _around(self, fn: Function, hits: list[LogEvent], limit: int | None = 3_000, *,
+                most: int = _SEARCH_WINDOWS) -> list[LogEvent]:
         """
         Every line of the runs that `hits` (lines a search found) belong to, oldest first, the hits marked: each
-        stream's lines from a timeout before a hit to a timeout after it (no run lasts longer), windows that overlap
-        read once, the newest _SEARCH_WINDOWS of them.
+        stream's lines around a hit (hit_windows), the newest `most` places read.
         """
-        pad = timedelta(seconds=fn.timeout + 10)
-        spans: dict[str, list[list[datetime]]] = {}
-        for hit in sorted(hits, key=lambda e: e.time):
+        for hit in hits:
             hit.matched = True
-            windows = spans.setdefault(hit.stream, [])
-            if windows and hit.time - pad <= windows[-1][1]:
-                windows[-1][1] = hit.time + pad
-            else:
-                windows.append([hit.time - pad, hit.time + pad])
-        reads = sorted(((stream, a, b) for stream, windows in spans.items() for a, b in windows if stream),
-                       key=lambda job: job[2], reverse=True)[:_SEARCH_WINDOWS]
+        reads = hit_windows(hits, self._run_pad(fn))[:most]
         wanted = {(e.stream, e.time, e.message) for e in hits}
 
         def read(job: tuple[str, datetime, datetime]) -> list[LogEvent]:

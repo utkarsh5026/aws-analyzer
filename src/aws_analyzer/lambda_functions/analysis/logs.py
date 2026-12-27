@@ -10,7 +10,7 @@ import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Iterable
 from urllib.parse import quote
 
@@ -192,10 +192,39 @@ def run_insights_query(request_id: str) -> str:
             "| sort @timestamp asc")
 
 
+@dataclass(frozen=True)
+class SearchReach:
+    """
+    How far a search of the lines goes: the newest matching lines it reads (`hits`), and how many of the runs around
+    them it reads whole, newest first, a read each (`runs`).
+    """
+
+    hits: int = 500
+    runs: int = 30
+
+
+def hit_windows(hits: Iterable[LogEvent], pad: timedelta) -> list[tuple[str, datetime, datetime]]:
+    """
+    Where the runs of a search's lines are, as (stream, from, to), newest first: from `pad` before a line to `pad`
+    after it, those of one stream that overlap joined.
+    """
+    spans: dict[str, list[list[datetime]]] = {}
+    for hit in sorted(hits, key=lambda e: e.time):
+        windows = spans.setdefault(hit.stream, [])
+        if windows and hit.time - pad <= windows[-1][1]:
+            windows[-1][1] = hit.time + pad
+        else:
+            windows.append([hit.time - pad, hit.time + pad])
+    found = [(stream, start, end) for stream, windows in spans.items() for start, end in windows if stream]
+    return sorted(found, key=lambda window: window[2], reverse=True)
+
+
 @dataclass
 class LogPage:
     """
-    Log events read from a function's log group, oldest first.
+    Log events read from a function's log group, oldest first. After a search, windows_found is how many places in the log
+    its lines are in (a run, or a few next to each other) and windows_read how many of them, the newest, were read
+    whole (SearchReach.runs).
     """
 
     function: Function
@@ -208,6 +237,8 @@ class LogPage:
     covered_from: datetime | None = None  # how far back the events read reach (when truncated)
     latest: datetime | None = None  # the newest event in the log group, when the window had none
     errors: dict[str, str] = field(default_factory=dict)
+    windows_found: int = 0
+    windows_read: int = 0
 
     @property
     def runs(self) -> list[LogRun]:

@@ -407,6 +407,29 @@ export interface RunsPage {
   sort?: string;
   group_by?: string;
   groups?: RunGroup[];
+  /** How many runs there are, when more than were sent. */
+  matched?: number;
+  /** What the read's limit left out, null when it read everything. */
+  more?: ReadMore | null;
+  /** How many days the log group keeps, when that's fewer than were asked for. */
+  kept?: { days: number; asked_days: number } | null;
+}
+
+/** What a read of the runs left out because of its limit (server/run_limits.py). */
+export interface ReadMore {
+  /** The log lines it could go through. */
+  limit: number;
+  since: string;
+  /** How far back it got; null when it's only some of the runs found that weren't read whole. */
+  covered_from: string | null;
+  /** How many places hold the words searched for, and how many of them were read whole. */
+  found: number;
+  read: number;
+  /** About how many lines the whole window takes. */
+  needs: number | null;
+  /** The limit that would do, or the biggest there is; null when it's in use. */
+  next: number | null;
+  is_enough: boolean;
 }
 
 /** A run going now, as the live lines stream sees it: a START line without a REPORT line yet. */
