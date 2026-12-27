@@ -1,0 +1,1 @@
+import{Cf as e,G_ as t,Q_ as n,fi as r}from"./main-CUvYaVqz.js";n();function i({role:n}){return n?r(`a`,{href:e(n.split(`/`).at(-1)??n),children:r(`code`,{children:n})}):r(t,{children:`none`})}export{i as t};

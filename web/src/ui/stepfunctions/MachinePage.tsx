@@ -13,7 +13,7 @@
 
 import type { LucideIcon } from "lucide-preact";
 import { FileCode, LayoutDashboard, List, ListChecks, Play, RotateCw, TriangleAlert } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { MachinePage as Page, PageMarks } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
@@ -79,6 +79,7 @@ import { Counted, Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
+import { FULL_WINDOW, useFullScreen } from "../useFullScreen";
 import { useRead } from "../useRead";
 import { WatchPageButton } from "../watch/WatchButton";
 import { DefinitionTab } from "./DefinitionTab";
@@ -355,44 +356,57 @@ function swatch(mark: keyof typeof MARK_WORDS): Record<string, string> {
   return { background: `color-mix(in oklab, ${colour} ${share}%, var(--surface))`, borderColor: colour };
 }
 
+/** The graph beside the state picked; with the whole window, as tall as what's left of it. */
+function graphColumns(isFull: boolean, hasState: boolean): string {
+  const rows = isFull ? "tw:flex-1 tw:min-h-0 tw:grid-rows-[minmax(0,1fr)]" : "";
+  const side = isFull ? "tw:grid-cols-[minmax(0,1fr)_400px]" : "tw:grid-cols-[minmax(0,1fr)_360px]";
+  return `tw:grid tw:gap-4 tw:items-start ${rows} ${hasState ? side : ""}`;
+}
+
 function GraphPanel({ page, colouring, fixPlace }: { page: Page; colouring: Colouring; fixPlace: FixPlace }) {
   const address = marksAddress(page.machine.name, colouring.by, page, colouring.execution);
   const read = useRead<PageMarks>(address);
   const marks = address ? read.data : null;
   const picked = colouring.picked ? drawnBox(page.graph, page, colouring.picked) : "";
   const state = colouring.picked ? stateNamed(page, colouring.picked) : undefined;
+  const panel = useRef<HTMLElement>(null);
+  const full = useFullScreen(panel);
   return (
     <>
       <section
-        class={`${OV_PANEL} aa-sfn-flow ${OV_ENTER} tw:flex tw:flex-col tw:gap-2.5`}
+        ref={panel}
+        class={`${full.isFull ? FULL_WINDOW : `${OV_PANEL} ${OV_ENTER}`} aa-sfn-flow tw:flex tw:flex-col tw:gap-2.5`}
         style={{ "--aa-step": 3 }}
         aria-label="Its flow"
       >
         <div class={OV_PANEL_HEAD}>
-          <h2>Its flow</h2>
-          <span>{`${page.machine.states} states · click one for its details`}</span>
+          <h2>{full.isFull ? `${page.machine.name}'s flow` : "Its flow"}</h2>
+          <span>{`${page.machine.states} states · click one for its details, drag to move`}</span>
         </div>
         <ColourPicker page={page} colouring={colouring} />
         {read.reading ? <p class={QUIET}>Reading executions' histories to colour it…</p> : null}
         {read.error ? <SmallTrouble class={STATUS}>{`Couldn't colour it: ${read.error}`}</SmallTrouble> : null}
         {marks?.message ? <p class={QUIET}>{marks.message}</p> : null}
         {marks ? <Legend marks={marks} /> : null}
-        <div class={`tw:grid tw:gap-4 tw:items-start ${state ? "tw:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+        <div class={graphColumns(full.isFull, state !== undefined)}>
           <FlowGraph
             layout={page.graph}
             marks={marks}
             picked={picked}
             onPick={(name) => colouring.set({ picked: name === colouring.picked ? "" : name })}
             label={`${page.machine.name}'s flow, ${page.machine.states} states`}
+            full={full}
           />
           {state ? (
-            <StatePanel
-              page={page}
-              state={state}
-              marks={marks}
-              onPick={(name) => colouring.set({ picked: name })}
-              onClose={() => colouring.set({ picked: "" })}
-            />
+            <div class={full.isFull ? "tw:min-w-0 tw:max-h-full tw:overflow-auto" : "tw:min-w-0"}>
+              <StatePanel
+                page={page}
+                state={state}
+                marks={marks}
+                onPick={(name) => colouring.set({ picked: name })}
+                onClose={() => colouring.set({ picked: "" })}
+              />
+            </div>
           ) : null}
         </div>
       </section>
