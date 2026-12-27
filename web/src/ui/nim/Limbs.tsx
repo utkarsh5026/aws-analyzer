@@ -6,7 +6,7 @@
  */
 
 import type { ComponentChildren } from "preact";
-import { type Bend, FOREARM, type Grip, handAt, LENS_UP, UPPER_ARM } from "../../lib/nimLimbs";
+import { type Bend, FOREARM, type Grip, handAt, LENS_UP, UPPER_ARM, WATERING } from "../../lib/nimLimbs";
 import { Layer } from "./Layer";
 import { type Held, HeldThing } from "./Props";
 
@@ -114,12 +114,12 @@ const ARM = {
   width: 8.5,
 };
 
-/** What the hand holds, upright whatever the arm's bend: it's drawn where the hand is and turned back. */
+/** What the hand holds, upright when the arm is bent like `bend`: it's drawn where the hand is and turned back. */
 function InHand({ bend, thing }: { bend: Bend; thing: Held }) {
   const { out, down } = handAt(bend);
   const undone = `rotate(${-bend.joint} ${SHOULDER.x} ${SHOULDER.y + UPPER_ARM}) rotate(${-bend.root} ${SHOULDER.x} ${SHOULDER.y})`;
   return (
-    <Layer name={`held aa-${thing}`}>
+    <Layer name={`held aa-nim-${thing}`}>
       <g transform={undone}>
         <HeldThing thing={thing} x={SHOULDER.x - out} y={SHOULDER.y + down} />
       </g>
@@ -131,7 +131,7 @@ function InHand({ bend, thing }: { bend: Bend; thing: Held }) {
 export function FreeArm({ bend, grip, held }: { bend: Bend; grip: Grip; held: Held | undefined }) {
   return (
     <Limb {...ARM} side={1} bend={bend}>
-      {held ? <InHand bend={bend} thing={held} /> : null}
+      {held ? <InHand bend={held === "can" ? WATERING : bend} thing={held} /> : null}
       <Layer name="hand">
         <Hand x={SHOULDER.x} y={HAND_Y} side={1} grip={grip} />
       </Layer>

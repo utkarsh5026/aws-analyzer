@@ -60,6 +60,9 @@ export interface Stance {
 /** The glass held up to the eye. */
 export const LENS_UP = bendTo({ out: 22, down: -4 }, "low");
 
+/** The watering can held out over the plant. */
+export const WATERING = bendTo({ out: 26, down: -21 }, "low");
+
 const STANDING: Bend = { root: 5, joint: -5 };
 const SITTING: Bend = { root: 76, joint: 8 };
 const KNOCK_KNEED: Bend = { root: -5, joint: 17 };

@@ -36,7 +36,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - ☁️ **Browser: Nim moves its arms and legs**
   - Each mood is acted with the whole body and a prop: typing at a desk, a trophy when something worked, a white flag when it failed.
-  - At rest it waves, stretches, dances or kicks now and then; with *reduce motion* on it stays still.
+  - At rest it waters its flower, waves, stretches or dances now and then; with *reduce motion* on it stays still.
   - Its moods play a few rounds again, where most stopped after one.
 - 📅 **Browser: one time picker on every service** ([#566](https://github.com/utkarsh5026/aws-analyzer/pull/566))
   - The picker of Lambda's logs is now on VPC, API Gateway, Step Functions, messaging, ECS, Redshift, RDS, SageMaker, DynamoDB, Glue, log groups and knowledge base syncs.

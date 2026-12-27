@@ -144,7 +144,22 @@ function Key({ x, y }: At) {
   );
 }
 
+/** A watering can, its spout to the left. */
+function WateringCan({ x, y }: At) {
+  const tin = { fill: "var(--nim-box)", stroke: "var(--nim-box-edge)", "stroke-width": 2.8 };
+  return (
+    <g stroke-linejoin="round" stroke-linecap="round">
+      <path d={`M${x + 4} ${y - 4} q13 -8 12 6 q-1 9 -9 9`} {...tin} fill="none" stroke-width="4" />
+      <path d={`M${x - 9} ${y + 9} l-13 -13 3 -4 14 9z`} {...tin} />
+      <path d={`M${x - 26} ${y - 2} l8 -9`} {...tin} stroke-width="4.5" />
+      <path d={`M${x - 9} ${y - 5} h18 l2 19 h-22z`} {...tin} />
+      <path d={`M${x - 8} ${y + 1} h16`} stroke="var(--nim-box-lid)" stroke-width="2.6" />
+    </g>
+  );
+}
+
 const THINGS = {
+  can: WateringCan,
   question: QuestionBoard,
   warning: WarningBoard,
   cup: Cup,
@@ -183,6 +198,45 @@ export function Bulb() {
       <Layer name="bulb">
         <path d="M111 -5 l4 4 4 -4 M115 -1 V8" stroke={EDGE} stroke-width="2.2" {...LINE} />
         <path d="M110 12 h10 M112 17 h6" stroke="var(--nim-steel)" stroke-width="4" {...LINE} />
+      </Layer>
+    </>
+  );
+}
+
+const PETALS = [0, 72, 144, 216, 288];
+
+/** The flower a calm Nim looks after, and the water it gets. */
+export function PottedFlower() {
+  const leaf = { fill: "var(--nim-leaf)", stroke: "var(--nim-leaf-edge)", "stroke-width": 2.2 };
+  return (
+    <>
+      <Layer name="flower">
+        <path d="M-2 127 V108" stroke="var(--nim-leaf-edge)" stroke-width="3.4" {...LINE} />
+        <path
+          d="M-2 121 q-10 1 -11 -8 q10 -1 11 8z M-2 118 q9 0 10 -8 q-10 0 -10 8z"
+          stroke-linejoin="round"
+          {...leaf}
+        />
+        {PETALS.map((turn) => (
+          <circle
+            key={turn}
+            cx="-2"
+            cy="96.5"
+            r="4.8"
+            transform={`rotate(${turn} -2 103)`}
+            fill="var(--nim-heart)"
+            stroke={EDGE}
+            stroke-width="2"
+          />
+        ))}
+        <circle cx="-2" cy="103" r="4.4" fill={SUN} stroke={EDGE} stroke-width="1.8" />
+      </Layer>
+      <Layer name="pot">
+        <path d="M-11 127 h18 l-2.5 13 h-13z" fill="#d9774a" stroke={EDGE} stroke-width="2.6" stroke-linejoin="round" />
+        <path d="M-13 125.5 h22 v4.5 h-22z" fill="#e88d5f" stroke={EDGE} stroke-width="2.6" stroke-linejoin="round" />
+      </Layer>
+      <Layer name="pour">
+        <path d="M-15 95 v5 M-9 99 v5 M-3 94 v5" stroke="var(--nim-rain)" stroke-width="3.8" {...LINE} />
       </Layer>
     </>
   );

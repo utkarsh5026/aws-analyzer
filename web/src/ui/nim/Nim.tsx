@@ -4,10 +4,12 @@
  * weather, so a mood reads before its face does: sun when something worked, a storm when it failed, a map when nothing
  * was found, a padlock when AWS said no, a pulled plug when the server is gone (lib/nim.ts picks the mood).
  *
- * It wears a navy AWS cap, but for the hard hat it mends the plug in, and works in when it's small, and the nightcap it sleeps in.
+ * It wears a navy AWS cap, but for the hard hat it mends the plug in, and works in when it's small, and the nightcap
+ * it sleeps in.
  *
  * It has arms and legs that bend at the elbow and knee (Limbs.tsx), so a mood is acted with all of it: it jumps with
- * its hands up, sits down and kicks, turns its map round (Props.tsx is what it holds). Small, it's a portrait of its head and shoulders.
+ * its hands up, sits down and kicks, turns its map round (Props.tsx is what it holds). Small, it's a portrait of its
+ * head and shoulders.
  *
  * Each layer is an <svg> box of its own on the same 120-unit grid, because a browser moves boxes on its compositor and
  * not the shapes in one. How they move is in styles/nim.css, by their names; a layer's own place is where it rests, so
@@ -23,7 +25,7 @@ import { mascotShown } from "../../state";
 import { Layer } from "./Layer";
 import { FreeArm, Leg, LensArm, TypingArm } from "./Limbs";
 import { MoodIcon } from "./MoodIcon";
-import { Bulb, DizzyStars, type Held, Plaster, Teddy } from "./Props";
+import { Bulb, DizzyStars, type Held, Plaster, PottedFlower, Teddy } from "./Props";
 
 const INK = "var(--nim-ink)";
 const EDGE = "var(--nim-edge)";
@@ -731,8 +733,9 @@ function Portrait({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
  * All of Nim, on its feet or sitting. The head is two boxes that move as one, because the arm with the glass goes
  * between them: before the cloud, behind the eyes that look through it.
  */
-function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
+function Figure({ mood, isPetted, hasPlant }: { mood: Mood; isPetted: boolean; hasPlant: boolean }) {
   const { arm, grip, lensArm, legs } = stanceOf(mood, isPetted);
+  const held = hasPlant ? "can" : HELD[mood];
   const isTyping = mood === "working" && !isPetted;
   return (
     <span class="aa-nim-stance">
@@ -759,14 +762,11 @@ function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
             <Headwear mood={mood} isSmall={false} />
             {FACE_WEATHERS[mood]}
           </span>
-          {isTyping ? (
-            <TypingArm side={1} />
-          ) : (
-            <FreeArm bend={arm} grip={grip} held={isPetted ? undefined : HELD[mood]} />
-          )}
+          {isTyping ? <TypingArm side={1} /> : <FreeArm bend={arm} grip={grip} held={isPetted ? undefined : held} />}
         </span>
       </span>
       {isTyping ? <Desk /> : null}
+      {hasPlant ? <PottedFlower /> : null}
     </span>
   );
 }
@@ -779,12 +779,21 @@ interface NimProps {
   isSmall?: boolean;
   /** Being petted: it laughs, whatever its weather. */
   isPetted?: boolean;
+  /** Calm and staying a while, it has a flower to look after (idle.ts waters it). */
+  isSettled?: boolean;
   /** Plays until it's taken away, rather than a few rounds. */
   isEndless?: boolean;
 }
 
 /** Nim itself, drawn whether or not the mascot is on: for its way home and back (home/HomeShow.tsx). */
-export function Cloudy({ mood = "", size = 96, isSmall = false, isPetted = false, isEndless = false }: NimProps) {
+export function Cloudy({
+  mood = "",
+  size = 96,
+  isSmall = false,
+  isPetted = false,
+  isSettled = false,
+  isEndless = false,
+}: NimProps) {
   const looks = [
     "aa-nim",
     mood ? `aa-is-${mood}` : "aa-is-calm",
@@ -796,7 +805,11 @@ export function Cloudy({ mood = "", size = 96, isSmall = false, isPetted = false
   return (
     <span class={looks.filter(Boolean).join(" ")} style={{ "--nim": `${size}px` }} aria-hidden="true">
       {isSmall ? null : SKIES[mood]}
-      {isSmall ? <Portrait mood={mood} isPetted={isPetted} /> : <Figure mood={mood} isPetted={isPetted} />}
+      {isSmall ? (
+        <Portrait mood={mood} isPetted={isPetted} />
+      ) : (
+        <Figure mood={mood} isPetted={isPetted} hasPlant={isSettled && !mood} />
+      )}
       {isSmall ? null : WEATHERS[mood]}
       {isPetted ? <Hearts /> : null}
     </span>

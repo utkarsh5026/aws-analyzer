@@ -5,7 +5,8 @@
  */
 
 import { useEffect } from "preact/hooks";
-import { type Gesture, idleWait, type Mood, pickGesture } from "../../lib/nim";
+import { firstWait, type Gesture, idleWait, type Mood, pickGesture } from "../../lib/nim";
+import { WATERING } from "../../lib/nimLimbs";
 import { prefersStillness } from "../stillness";
 
 /** What one layer does in a gesture. A frame says only what's on the way: it sets off from rest and comes back to it. */
@@ -50,6 +51,13 @@ function steps(leg: string, shin: string, beats: number[]): Part[] {
     { layer: shin, frames: lifted(-66) },
   ];
 }
+
+/** Water falling from the can to the plant, one splash after another. */
+const POURING: Keyframe[] = [0.38, 0.46, 0.54].flatMap((offset) => [
+  { opacity: 0, translate: "0 -3%", offset },
+  { opacity: 1, translate: "0 0", offset: offset + 0.03 },
+  { opacity: 0, translate: "0 15%", offset: offset + 0.075 },
+]);
 
 const MOVES: Record<Gesture, Move> = {
   blink: {
@@ -229,6 +237,52 @@ const MOVES: Record<Gesture, Move> = {
       },
     ],
   },
+  water: {
+    ms: 5600,
+    parts: [
+      {
+        layer: "flower",
+        frames: [
+          { rotate: "-52deg", scale: ".86", offset: 0.12 },
+          { rotate: "-56deg", scale: ".84", offset: 0.44 },
+          { rotate: "8deg", scale: "1.12", offset: 0.66 },
+          { rotate: "-6deg", scale: "1.2", offset: 0.76 },
+          { rotate: "3deg", scale: "1.06", offset: 0.88 },
+        ],
+      },
+      { layer: FREE_ARM, frames: [by(0, 0.16), at(WATERING.root, 0.28), at(WATERING.root, 0.7), by(0, 0.84)] },
+      { layer: FREE_FOREARM, frames: [by(0, 0.16), at(WATERING.joint, 0.28), at(WATERING.joint, 0.7), by(0, 0.84)] },
+      {
+        layer: "can",
+        frames: [
+          { opacity: 0, offset: 0.26 },
+          { opacity: 1, rotate: "0deg", offset: 0.29 },
+          { opacity: 1, rotate: "0deg", offset: 0.32 },
+          { opacity: 1, rotate: "-30deg", offset: 0.37 },
+          { opacity: 1, rotate: "-26deg", offset: 0.5 },
+          { opacity: 1, rotate: "-32deg", offset: 0.62 },
+          { opacity: 1, rotate: "0deg", offset: 0.67 },
+          { opacity: 0, offset: 0.7 },
+        ],
+      },
+      { layer: "pour", frames: POURING },
+      {
+        layer: "torso",
+        frames: [
+          { rotate: "-6deg", offset: 0.3 },
+          { rotate: "-7deg", offset: 0.65 },
+          { rotate: "0deg", offset: 0.84 },
+        ],
+      },
+      {
+        layer: "eyes",
+        frames: [
+          { translate: "-4% 3%", offset: 0.1 },
+          { translate: "-4% 3%", offset: 0.76 },
+        ],
+      },
+    ],
+  },
 };
 
 export const IDLE_ID = "aa-nim-idle";
@@ -249,12 +303,14 @@ export function useIdle(box: { current: HTMLElement | null }, mood: Mood) {
   useEffect(() => {
     if (prefersStillness()) return;
     let timer = 0;
+    let isFirst = true;
     const gesture = () => {
-      const picked = pickGesture(mood, Math.random());
+      const picked = pickGesture(mood, isFirst ? 0 : Math.random());
+      isFirst = false;
       if (picked && box.current && !document.hidden) playGesture(box.current, picked);
       timer = window.setTimeout(gesture, idleWait(Math.random()));
     };
-    timer = window.setTimeout(gesture, idleWait(1));
+    timer = window.setTimeout(gesture, firstWait(mood));
     return () => window.clearTimeout(timer);
   }, [box, mood]);
 }

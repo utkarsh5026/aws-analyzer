@@ -735,7 +735,7 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
   `stanceOf` (pure: an arm is posed by where its hand goes, `bendTo`), how they move from there `styles/limbs.css`: a joint
   rests at `--aa-at` and `aa-nim-bend` takes it `--aa-by` further. In Nim's CSS say `animation-name` and
   `animation-duration`, never the `animation` shorthand, which puts the rounds back to one.
-- **A prop per mood** (`ui/nim/Props.tsx`, moved by `styles/props.css`): what its free hand holds is a line in `HELD` (sign, coffee, trophy, white flag, map, key), drawn upright round the hand; one main prop a mood, never over its face for long or over the cap's mark.
+- **A prop per mood** (`ui/nim/Props.tsx`, moved by `styles/props.css`): what its free hand holds is a line in `HELD` (sign, coffee, trophy, white flag, map, key; a settled calm Nim waters a flower, `idle.ts`'s `water`), drawn upright round the hand; one main prop a mood, never over its face for long or over the cap's mark.
 - **Cute in every mood**: big round eyes, small mouths, no bared teeth; a hand near the lips or crossed legs reads as flirting.
 - **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but a small `working` (the hard hat) and `napping`
   (the nightcap, at full size). A small Nim's cap has only the smile, since letters don't read there. Weather that sits

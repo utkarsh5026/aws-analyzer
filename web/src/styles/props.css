@@ -1,10 +1,11 @@
 /* What Nim has with it (ui/nim/Props.tsx). A held thing turns about the hand, whose place is the same in every arm. */
 
 .aa-nim-held { transform-origin: 33.3% 118.3%; }
-.aa-nim :is(.aa-nim-cloth, .aa-nim-map) { transform-box: fill-box; transform-origin: 50% 50%; }
+.aa-nim g.aa-nim-map, .aa-nim .aa-nim-cloth { transform-box: fill-box; transform-origin: 50% 50%; }
 .aa-nim .aa-nim-cloth { transform-origin: 100% 50%; }
 .aa-nim :is(.aa-nim-bulb, .aa-nim-light) { transform-origin: 95.8% 10%; }
-.aa-nim-light { opacity: 0; }
+.aa-nim :is(.aa-nim-light, .aa-nim-can, .aa-nim-pour) { opacity: 0; }
+.aa-nim-flower { transform-origin: -1.7% 105.8%; }
 .aa-nim-teddy { transform-origin: 20% 116%; }
 .aa-nim-dizzy { transform-origin: 50% 7%; }
 
@@ -14,7 +15,7 @@
   .aa-nim-teddy { animation-name: aa-nim-cuddle; animation-duration: 3.4s; }
   .aa-nim-dizzy { animation-name: aa-nim-dizzy; animation-duration: 2.4s; animation-timing-function: linear; }
   .aa-nim .aa-nim-cloth { animation: aa-nim-cloth .44s ease-in-out var(--aa-rounds); }
-  .aa-nim .aa-nim-map { animation: aa-nim-turn-map 4.8s ease-in-out var(--aa-rounds); }
+  .aa-nim g.aa-nim-map { animation: aa-nim-turn-map 4.8s ease-in-out var(--aa-rounds); }
   .aa-is-locked .aa-nim-held { animation-name: aa-nim-try-key; animation-duration: 2.8s; }
   .aa-is-waiting .aa-nim-held { animation-name: aa-nim-sip; animation-duration: 4.8s; }
 }

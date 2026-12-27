@@ -81,11 +81,11 @@ export function moodOfCheck(check: { attention: Attention | undefined; checking:
 
 /** The small things Nim does while it rests (ui/nim/idle.ts). */
 export type Gesture =
-  "blink" | "glance" | "peer" | "hop" | "tilt" | "sigh" | "wave" | "stretch" | "dance" | "kick" | "shrug";
+  "blink" | "glance" | "peer" | "hop" | "tilt" | "sigh" | "wave" | "stretch" | "dance" | "kick" | "shrug" | "water";
 
 /** What suits each mood; one that never rests (working, thinking, waiting) has none, and shut eyes don't blink. */
 const GESTURES: Partial<Record<Mood, Gesture[]>> = {
-  "": ["glance", "peer", "hop", "wave", "stretch", "dance", "kick"],
+  "": ["water", "glance", "peer", "hop", "wave", "stretch", "dance", "kick"],
   asking: ["blink", "hop", "tilt"],
   napping: ["sigh", "tilt", "kick"],
   cheering: ["hop", "wave", "dance"],
@@ -103,6 +103,12 @@ export function pickGesture(mood: Mood, chance: number): Gesture | undefined {
   return gestures[Math.floor(chance * gestures.length)];
 }
 
+/** How long Nim is there before its first gesture: calm, it sees to its plant as soon as it has settled. */
+export function firstWait(mood: Mood): number {
+  return mood ? IDLE_MOST_MS : SETTLED_MS;
+}
+
+const SETTLED_MS = 1_500;
 const IDLE_LEAST_MS = 4_000;
 const IDLE_MOST_MS = 9_000;
 
