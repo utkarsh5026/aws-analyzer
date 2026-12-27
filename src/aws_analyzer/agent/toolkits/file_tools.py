@@ -88,8 +88,7 @@ class FileToolkit(Toolkit):
     name = "files"
     title = "Files"
     reads = {"save_file": ("s3:GetObject (a file to convert, whole)",)}
-    service = "s3"
-    permissions = {"HeadObject": "s3:GetObject"}
+    permissions = {"HeadObject": "s3:GetObject", "GetObject": "s3:GetObject"}
     view = "AgentView"
 
     def make_analyzer(self, session: Any) -> None:
