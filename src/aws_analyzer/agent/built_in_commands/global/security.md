@@ -2,7 +2,7 @@
 order: 4
 description: Exposure, permissions and settings worth tightening, read-only.
 title: Security review
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging vpc
 target: optional
 ---
 ## With a target
@@ -48,3 +48,7 @@ Use find_vector_stores: access policies, network and encryption settings.
 ## On messaging
 
 Use messaging_health, queue_details and topic_details: queues without encryption, keys SNS and EventBridge can't use, subscriptions to addresses outside the company. Say that the tools don't show a whole access policy.
+
+## On vpc
+
+Use vpc_security: rules open to the whole internet and what uses them, then flow logs from vpc_details. Say that network ACLs aren't read.

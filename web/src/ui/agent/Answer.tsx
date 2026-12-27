@@ -1,7 +1,7 @@
 /**
  * A question and its answer, as a conversation: the question in a bubble on the right, and on the left, beside the
- * agent's mark, what it did (the trail of its words, steps and helpers, folded once it has answered), the answer's
- * markdown (each [n] a small number that opens the call it cites in the trail), the charts it drew, the pages it
+ * agent's mark, what it did (the trail of its words, steps and helpers, folded once it has answered), what an
+ * investigation found (investigate/CaseView), the answer's markdown (each [n] a small number that opens the call it cites in the trail), the charts it drew, the pages it
  * designed (PageFrame), then what to do (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
  * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
@@ -16,6 +16,7 @@ import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, sentence, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
 import { type Mood, moodOfError } from "../../lib/nim";
 import { openRoute } from "../../lib/pages";
+import { LazyCaseView } from "../investigate/LazyCaseView";
 import { GHOST } from "../look";
 import { OpenLink } from "./opening";
 import { PageFrame } from "./PageFrame";
@@ -341,6 +342,13 @@ export function Answered({
                       </button>
                     ) : null}
                   </div>
+                ) : null}
+                {turn.case ? (
+                  <MarkContext.Provider value={cites}>
+                    <div class="tw:mb-5">
+                      <LazyCaseView found={turn.case} isLive={false} />
+                    </div>
+                  </MarkContext.Provider>
                 ) : null}
                 {turn.answer.length ? (
                   <MarkContext.Provider value={cites}>

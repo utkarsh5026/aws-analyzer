@@ -1,0 +1,1 @@
+var e=`api/bedrock_kb/kbs`,t=`api/bedrock_kb/connections`;function n(t){return`${e}/${encodeURIComponent(t)}/connections`}function r(t,n){return`${e}/${encodeURIComponent(t)}/trace?${new URLSearchParams({uri:n})}`}export{n,r,t};

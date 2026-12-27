@@ -2,7 +2,7 @@
 order: 1
 description: What needs attention now, worst first, and what to do about each.
 title: Health check
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging vpc
 target: optional
 ---
 ## With a target
@@ -48,3 +48,7 @@ Use find_vector_stores, store_indexes and index_details: cluster health, replica
 ## On messaging
 
 Use messaging_health and dead_letters: messages waiting unread or close to expiring, failed deliveries, senders a policy keeps out; then why the readers of a queue with dead letters fail.
+
+## On vpc
+
+Use find_vpcs, then vpc_details on each VPC where something runs: subnets with no way out and what's stranded there, security groups open to the internet, addresses running out.

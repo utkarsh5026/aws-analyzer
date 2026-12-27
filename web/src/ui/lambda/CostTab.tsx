@@ -24,6 +24,7 @@ import {
   lastDays,
 } from "../../lib/dayWindow";
 import { LIST_DAY_LIMITS } from "../../lib/functionList";
+import { issuesOf } from "../../lib/investigate";
 import { costParts, monthlyTotal } from "../../lib/overview";
 import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB, SETTINGS_TAB } from "../../lib/pages";
 import {
@@ -364,7 +365,11 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
       <PastDays days={days} now="Its settings and prices" />
       {error ? <Trouble>{`Couldn't read ${name}: ${error}`}</Trouble> : null}
       {functionRead.data?.cost_verdict ? (
-        <VerdictPanel verdict={functionRead.data.cost_verdict} links={verdictLinks(name, functionRead.data)} />
+        <VerdictPanel
+          verdict={functionRead.data.cost_verdict}
+          issues={issuesOf([], functionRead.data.cost_verdict)}
+          links={verdictLinks(name, functionRead.data)}
+        />
       ) : null}
       {functionRead.data ? <Strip page={functionRead.data} /> : null}
       {functionRead.data ? (

@@ -11,10 +11,11 @@ from ..._kit.blocks import _Table, _Tone
 from ..._kit.fmt import human_money
 
 from ..analysis import (
-    STATE_WORDS, CostPart, OpenDoor, SubnetWay, Thing, kind_counts, monthly_total, table_for, things_in,
+    STATE_WORDS, CostPart, OpenDoor, SubnetWay, Thing, kind_counts, monthly_total, rule_words,
+    table_for, things_in,
 )
 from ..helpers import count_words, kind_words
-from ..models import Interface, Rule, VpcFacts, VpcList
+from ..models import Interface, VpcFacts, VpcList
 
 ROUTE_STATES = {"active": "", "blackhole": "bad"}
 
@@ -102,14 +103,6 @@ def routes_table(facts: VpcFacts) -> _Table:
     return _Table(["Route table", "Destination", "Target", "State"], rows, title="Routes", collapsed=True)
 
 
-def _rule_words(rule: Rule) -> str:
-    protocol = "every protocol" if rule.protocol == "-1" else rule.protocol
-    ports = "" if rule.protocol == "-1" else (
-        f" {rule.from_port}" if rule.from_port == rule.to_port else f" {rule.from_port}-{rule.to_port}")
-    sources = rule.cidrs + rule.ipv6_cidrs + rule.prefix_lists + rule.groups
-    return f"{protocol}{ports} from {', '.join(sources) or 'nowhere'}"
-
-
 def groups_table(facts: VpcFacts, doors: list[OpenDoor]) -> _Table:
     """
     A line per security group: what it lets in and out, and what uses it.
@@ -118,9 +111,9 @@ def groups_table(facts: VpcFacts, doors: list[OpenDoor]) -> _Table:
     rows = []
     for group in facts.security_groups:
         users = [i for i in facts.interfaces if group.id in i.groups]
-        inbound = "; ".join(_rule_words(rule) for rule in group.inbound) or "nothing"
+        inbound = "; ".join(rule_words(rule, "from") for rule in group.inbound) or "nothing"
         cell = _Tone(inbound, "bad" if users else "warn") if group.id in open_groups else inbound
-        outbound = "; ".join(_rule_words(rule) for rule in group.outbound) or "nothing"
+        outbound = "; ".join(rule_words(rule, "to") for rule in group.outbound) or "nothing"
         rows.append([group.name, group.id, cell, outbound, _residents_words(users) if users else "unused"])
     return _Table(["Name", "Group", "Lets in", "Lets out", "Used by"], rows, prose_cols=())
 

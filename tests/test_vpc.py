@@ -68,7 +68,21 @@ def test_a_table_shared_with_the_nat_subnet_gets_a_route_table_of_its_own():
     facts.subnets.append(Subnet("c", "private-c", "us-east-1c", "10.0.9.0/24", 200, 251))
     facts.route_tables[0].subnets.append("c")
     fix = way_of(facts, "c").fix
-    assert fix.startswith(f"aws ec2 create-route-table --vpc-id {VPC_ID}") and "associate-route-table" in fix
+    assert fix.startswith(f"aws ec2 create-route-table --vpc-id {VPC_ID}") and "associate-route-table" not in fix
+    assert "replace-route-table-association --association-id <association-id>" in fix
+
+
+def test_moving_a_subnet_names_its_association_or_makes_its_first():
+    facts = network(routes={}, interfaces=[lambda_in("c")])
+    facts.subnets.append(Subnet("c", "private-c", "us-east-1c", "10.0.9.0/24", 200, 251))
+    shared = facts.route_tables[0]
+    shared.subnets.append("c")
+    shared.associations["c"] = "rtbassoc-7"
+    assert "--association-id rtbassoc-7 --route-table-id <new-route-table-id>" in way_of(facts, "c").fix
+
+    shared.subnets.remove("c")
+    shared.is_main = True
+    assert "aws ec2 associate-route-table --route-table-id <new-route-table-id> --subnet-id c" in way_of(facts, "c").fix
 
 
 def test_a_blackhole_a_failed_nat_and_a_private_nat_go_nowhere():

@@ -64,13 +64,15 @@ def parse_route_table(item: dict[str, Any]) -> RouteTable:
     """
     associations = item.get("Associations") or []
     subnets = [assoc["SubnetId"] for assoc in associations if assoc.get("SubnetId")]
+    own = {assoc["SubnetId"]: assoc["RouteTableAssociationId"] for assoc in associations
+           if assoc.get("SubnetId") and assoc.get("RouteTableAssociationId")}
     is_main = any(assoc.get("Main") for assoc in associations)
     routes = []
     for route in item.get("Routes") or []:
         destination = (route.get("DestinationCidrBlock") or route.get("DestinationIpv6CidrBlock")
                        or route.get("DestinationPrefixListId") or "")
         routes.append(Route(destination, _route_target(route), route.get("State") or "active"))
-    return RouteTable(item.get("RouteTableId", ""), name_tag(item), subnets, is_main, routes)
+    return RouteTable(item.get("RouteTableId", ""), name_tag(item), subnets, is_main, routes, own)
 
 
 def parse_nat_gateway(item: dict[str, Any]) -> NatGateway:

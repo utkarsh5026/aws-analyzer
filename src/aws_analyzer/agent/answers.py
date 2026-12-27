@@ -20,7 +20,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from .._kit.fmt import _duration, _fmt_dt, _plural, human_money
 from .._kit.focus import Focus
@@ -32,6 +32,9 @@ from .pages import AgentPage
 from .workspace.charts import Chart
 from .llm import Rates
 from .memory import MEMORY_FOLDER, parse_notes
+
+if TYPE_CHECKING:
+    from .cases import AgentCase
 
 _OPERATION = re.compile(r"[a-z0-9-]+:[A-Za-z0-9]+")
 
@@ -46,6 +49,7 @@ _CHOICE_WORDS = {"go": "go", "yes": "go", "y": "go", "ok": "go", "all": "go", "s
                  "less": "smaller", "skip": "skip", "no": "skip", "n": "skip"}
 _CALL_KEY_LENGTH = 10
 INVESTIGATE_TOOL = "investigate"
+CASE_TOOL = "show_case"
 
 
 def _short(value: Any) -> Any:
@@ -53,6 +57,13 @@ def _short(value: Any) -> Any:
     An argument as a call's line shows it: text clipped to _BRIEF_CHARACTERS (edit_file's old and new text).
     """
     return _clip(value, _BRIEF_CHARACTERS) if isinstance(value, str) else value
+
+
+def _is_records(value: Any) -> bool:
+    """
+    Whether an argument is a list of records (show_case's steps), too long for a call's line.
+    """
+    return isinstance(value, (list, tuple)) and any(isinstance(item, dict) for item in value)
 
 
 def services_of(reads: Iterable[str]) -> tuple[str, ...]:
@@ -189,6 +200,14 @@ class ToolCall:
         return self.name == INVESTIGATE_TOOL
 
     @property
+    def is_own_words(self) -> bool:
+        """
+        Whether what it holds is a model's words rather than something read: an investigator's conclusion, or the case
+        the agent shows the user (CASE_TOOL). Neither backs anything the answer says.
+        """
+        return self.is_investigation or self.name == CASE_TOOL
+
+    @property
     def waiting(self) -> BigRead | None:
         """
         The big read it's waiting for the user's choice on, or None.
@@ -230,7 +249,8 @@ class ToolCall:
         "write_file('/analysis.py')", or "run_python(…)" when the code is all it was given.
         """
         code_arg = CODE_ARGS.get(self.name)
-        args = {k: _short(v) for k, v in self.args.items() if k != code_arg and v not in ("", None)}
+        args = {k: _short(v) for k, v in self.args.items()
+                if k != code_arg and v not in ("", None) and not _is_records(v)}
         if not args and self.code:
             return f"{self.name}(…)"
         first = args.pop(self.first, None) if self.first else None
@@ -463,6 +483,7 @@ class AgentStep:
               'asking':    that call paused for the user's choice on a big read (call.waiting)
               'tool_done': that call finished: call.summary, call.error or call.refused say how
               'plan':      the model wrote or updated its plan (plan, the whole list as it stands now)
+              'case':      an investigation's case changed (case, the whole of it as it stands now)
         call  the same ToolCall object for 'tool' and 'tool_done', which the answer's calls hold too
         plan  the plan's steps for 'plan'
 
@@ -474,6 +495,7 @@ class AgentStep:
     text: str = ""
     call: ToolCall | None = None
     plan: list[PlanStep] = field(default_factory=list)
+    case: AgentCase | None = None
 
 
 @dataclass
@@ -489,6 +511,10 @@ class AgentAnswer:
                       didn't plan (plan=False, or a model that can't be told to)
         charts        the charts it drew to show with the text (show_chart), in order: .title, .data, .mime
         pages         the HTML pages it designed to show with the text (show_page), in order: .title, .html, .id
+        case          what an investigation found (show_case, cases/case.py): the chain from the cause, how to fix it and
+                      what was ruled out; None for any other question
+        prompt        what the model was sent in the question's place when that isn't its words (an investigation of
+                      the problems a page shows), else ''
         aws_calls     the AWS reads it made: 'logs:FilterLogEvents' -> 12
         blocked       AWS calls the read-only guard refused
         metrics_read  CloudWatch metrics requested (GetMetricData bills per 1,000)
@@ -527,6 +553,8 @@ class AgentAnswer:
     plan: list[PlanStep] = field(default_factory=list)
     charts: list[Chart] = field(default_factory=list)
     pages: list[AgentPage] = field(default_factory=list)
+    case: AgentCase | None = None
+    prompt: str = field(default="", repr=False)
     aws_calls: dict[str, int] = field(default_factory=dict)
     blocked: list[str] = field(default_factory=list)
     metrics_read: int = 0

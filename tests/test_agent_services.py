@@ -34,7 +34,7 @@ from aws_analyzer.sagemaker_env import Billable, RunningReport, SageMakerAnalyze
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer
 
 REGION = "us-east-1"
-NEW_KITS = ("stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch", "messaging")
+NEW_KITS = ("stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch", "messaging", "vpc")
 
 
 def tool(core, name):

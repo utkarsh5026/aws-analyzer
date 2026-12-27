@@ -72,7 +72,7 @@ NOT_ANALYZERS = {"__init__", "__main__"}
 # builds on every analyzer one of its toolkits reads through (agent/toolkits/: LambdaToolkit on LambdaAnalyzer,
 # S3Toolkit on S3Analyzer, and one toolkit each on the others listed here).
 COMPANIONS = {"agent": ("lambda_functions", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker_env",
-                        "dynamodb", "opensearch", "messaging"), "stepfunctions": ("lambda_functions",),
+                        "dynamodb", "opensearch", "messaging", "vpc"), "stepfunctions": ("lambda_functions",),
               "apigateway": ("lambda_functions",)}
 ALIASES = {"s3_explorer": "s3"}
 # Code a few analyzers share that the others must not load: a module of the package beside them -> the analyzers

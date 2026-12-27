@@ -27,8 +27,8 @@ uvx aws-analyzer serve
 
 <div class="shot" markdown>
 
-![A Lambda function's page: orders-etl is failing 9 times more often since it was changed 3 days ago, 3.4% of calls against 0.4% before, with buttons for what changed and errors by cause; under it calls, failures, average and longest run and cost, then a chart of the share of calls that failed, jumping after the change](images/site-function-light.webp#only-light){ width="1280" height="800" loading=eager }
-![A Lambda function's page: orders-etl is failing 9 times more often since it was changed 3 days ago, 3.4% of calls against 0.4% before, with buttons for what changed and errors by cause; under it calls, failures, average and longest run and cost, then a chart of the share of calls that failed, jumping after the change](images/site-function-dark.webp#only-dark){ width="1280" height="800" loading=eager }
+![A Lambda function's page: orders-etl is failing 9 times more often since it was changed 2 days ago, 3.4% of calls against 0.4% before, with buttons to investigate, for what changed and for errors by cause; under it calls, failures, average and longest run and cost, then a chart of the share of calls that failed, jumping after the change](images/site-function-light.webp#only-light){ width="1280" height="800" loading=eager }
+![A Lambda function's page: orders-etl is failing 9 times more often since it was changed 2 days ago, 3.4% of calls against 0.4% before, with buttons to investigate, for what changed and for errors by cause; under it calls, failures, average and longest run and cost, then a chart of the share of calls that failed, jumping after the change](images/site-function-dark.webp#only-dark){ width="1280" height="800" loading=eager }
 
 </div>
 

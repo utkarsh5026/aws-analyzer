@@ -152,7 +152,19 @@ def _nat_for(zone: str, network: _Network) -> str:
     return working[0].id if working else "<nat-gateway-id>"
 
 
-def _own_table_fix(subnet: Subnet, nat: str, network: _Network) -> str:
+def _use_table_command(subnet: Subnet, table: RouteTable, flag: str) -> str:
+    """
+    The command that has a subnet use a new route table. A subnet already associated with one has that association
+    replaced, since AWS refuses a second; one on the VPC's main table has none yet.
+    """
+    if subnet.id not in table.subnets:
+        return f"aws ec2 associate-route-table --route-table-id <new-route-table-id> --subnet-id {subnet.id}{flag}"
+    association = table.associations.get(subnet.id) or "<association-id>"
+    return (f"aws ec2 replace-route-table-association --association-id {association} "
+            f"--route-table-id <new-route-table-id>{flag}")
+
+
+def _own_table_fix(table: RouteTable, subnet: Subnet, nat: str, network: _Network) -> str:
     """
     The commands that give a subnet a route table of its own routed through a NAT gateway: for a subnet whose table
     is shared with subnets that need it as it is.
@@ -160,8 +172,7 @@ def _own_table_fix(subnet: Subnet, nat: str, network: _Network) -> str:
     flag = region_flag(network.region)
     return (f"aws ec2 create-route-table --vpc-id {network.vpc_id}{flag}, then "
             f"aws ec2 create-route --route-table-id <new-route-table-id> --destination-cidr-block {ANYWHERE} "
-            f"--nat-gateway-id {nat}{flag}, then aws ec2 associate-route-table --route-table-id <new-route-table-id> "
-            f"--subnet-id {subnet.id}{flag}")
+            f"--nat-gateway-id {nat}{flag}, then {_use_table_command(subnet, table, flag)}")
 
 
 def _shared_with_public(table: RouteTable, subnet: Subnet, network: _Network, facts: VpcFacts) -> bool:
@@ -179,7 +190,7 @@ def _shared_with_public(table: RouteTable, subnet: Subnet, network: _Network, fa
 def _replace_route(table: RouteTable, subnet: Subnet, network: _Network) -> str:
     nat = _nat_for(subnet.zone, network)
     if _shared_with_public(table, subnet, network, network.facts):
-        return _own_table_fix(subnet, nat, network)
+        return _own_table_fix(table, subnet, nat, network)
     return (f"aws ec2 replace-route --route-table-id {table.id} --destination-cidr-block {ANYWHERE} "
             f"--nat-gateway-id {nat}{region_flag(network.region)}")
 

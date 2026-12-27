@@ -17,6 +17,7 @@ Questions it answers
 
 -   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
+-   [What's really behind a problem?](#investigate) <span class="how">Investigate, on the problem</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
@@ -103,17 +104,38 @@ Click **Open this run's page** under a run in **Logs**, or beside a cause in **E
 The Overview says how the function is doing, what to fix first, and what it's connected to.
 { .gist }
 
-![orders-etl's Overview tab: the verdict Failing 7× more often since it was changed 3d ago, 3.0% of calls failed since against 0.4% in the 7 days before, with What changed and Errors by cause; a strip of 35,130 calls, 224 failed, 4.0 s average run and 58.2 s longest of 60 s, $18.63 a month; then the share of calls that failed a day for 30 days, flat at 0.4% and jumping to 3% after the change flagged on 1 Dec, with v1 flagged on 4 Dec; under it Fix first and the run time against the timeout](../images/browser-overview-light.webp#only-light){ width="984" height="615" loading=lazy }
-![orders-etl's Overview tab: the verdict Failing 7× more often since it was changed 3d ago, 3.0% of calls failed since against 0.4% in the 7 days before, with What changed and Errors by cause; a strip of 35,130 calls, 224 failed, 4.0 s average run and 58.2 s longest of 60 s, $18.63 a month; then the share of calls that failed a day for 30 days, flat at 0.4% and jumping to 3% after the change flagged on 1 Dec, with v1 flagged on 4 Dec; under it Fix first and the run time against the timeout](../images/browser-overview-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![orders-etl's Overview tab: the verdict Failing 9× more often since it was changed 2d ago, 3.4% of calls failed since against 0.4% in the 7 days before, with Investigate, What changed and Errors by cause; a strip of 35,518 calls, 252 failed, 4.0 s average run and 58.2 s longest of 60 s, $18.75 a month; then the share of calls that failed a day for 30 days, flat at 0.4% and jumping after the change flagged on 24 Dec](../images/browser-overview-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Overview tab: the verdict Failing 9× more often since it was changed 2d ago, 3.4% of calls failed since against 0.4% in the 7 days before, with Investigate, What changed and Errors by cause; a strip of 35,518 calls, 252 failed, 4.0 s average run and 58.2 s longest of 60 s, $18.75 a month; then the share of calls that failed a day for 30 days, flat at 0.4% and jumping after the change flagged on 24 Dec](../images/browser-overview-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-orders-etl's Overview: the verdict first, then the numbers, the failed share split at the change, and what to fix.
+orders-etl's Overview: the verdict first, then the numbers, and the failed share split at the change.
 { .muted }
 
-- **The verdict** says in one sentence whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with the numbers behind it and a button to the next step: What changed, or Errors by cause.
+- **The verdict** says in one sentence whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with the numbers behind it and what to do next: [Investigate](#investigate), What changed, or Errors by cause.
 - **The numbers** are calls, failed calls, the average and longest run against the timeout, and the monthly cost, each with a line a day. A number is red or amber only when a finding on the page is about it.
 - **The chart** shows the share of calls that failed each day, with each deploy flagged. When calls began failing after a change, the line turns red at it and the level before and since is marked. Point at a day for its numbers.
 - **Fix first** lists the warnings, numbered, the first one open, each with what to do and its command whole, with Copy; notes wait under **When you have time**. A call about this function, like `errors('orders-etl')`, opens its tab here. **Passing** names the checks it passed.
 - **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (a box opens its own page: the queue, API, state machine, bucket or table); and **where its cost goes**, one bar of its parts.
+
+### What's behind a problem: Investigate { #investigate }
+
+**Investigate**, on any problem the page shows, has the agent look for its cause and tell you what to do, without leaving the page.
+{ .gist }
+
+![Investigate on orders-etl: Cause found, the last change to the code broke it, a new line fails on rows without a customer_id; a map from the change, through the line that expects customer_id and a permission the role wasn't given, to the error and the files loaded only in part; then two fixes in order, the first with the lines to change in etl.py, beside what it doesn't explain and what it ruled out](../images/browser-investigate-light.webp#only-light){ width="984" height="789" loading=lazy }
+![Investigate on orders-etl: Cause found, the last change to the code broke it, a new line fails on rows without a customer_id; a map from the change, through the line that expects customer_id and a permission the role wasn't given, to the error and the files loaded only in part; then two fixes in order, the first with the lines to change in etl.py, beside what it doesn't explain and what it ruled out](../images/browser-investigate-dark.webp#only-dark){ width="984" height="789" loading=lazy }
+
+One click on orders-etl's failing calls: how it happened, what to do, and what this doesn't explain.
+{ .muted }
+
+It works on anything the page lists: an error, a warning, a cost, a setting. The button beside the verdict takes all of them together and looks for the cause they share. On a function with nothing wrong it says **Look deeper**: the agent then looks for what the page's own checks can't see. The Errors tab has one for each cause.
+
+- **What to read is up to the agent**: the errors, the code, what the last change did, the callers' limits. Each check shows as it's made, and **Stop** ends it.
+- **How it happened** goes from the cause, in red, to what you see. A small number opens the check behind a claim. A step that no check shows has a dashed border and says it's a guess.
+- **Do this, in order** has commands to copy and the lines to change. The agent changes nothing itself.
+- **Not explained by this** and **Checked, and it isn't** say what's left open and what it ruled out. It may end without a cause, or say there's nothing to fix.
+- **Ask about what it found** in the box under it, or open the whole conversation on the Agent page. The other problems it explains are marked in the list.
+
+It needs a model, [set up on the Agent page](agent.md#agent), and counts towards the agent's daily limit.
 
 ### How fast it runs: the Performance tab { #performance }
 

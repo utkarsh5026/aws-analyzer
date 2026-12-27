@@ -31,6 +31,7 @@ from .._kit.errors import _Hint
 from .._kit.focus import Focus, FocusPart
 from .._kit.text import _clip
 from .answers import AgentAnswer, AgentFinding, BigRead, PlanStep, ToolCall
+from .cases import case_of
 from .grounding import Recheck
 from .llm import Rates
 from .pages import AgentPage
@@ -212,6 +213,8 @@ def answer_from_record(text: str) -> AgentAnswer:
         plan=[PlanStep(**step) for step in record.get("plan") or []],
         charts=[Chart(**{**chart, "data": _picture(chart.get("data"))}) for chart in record.get("charts") or []],
         pages=[_page(page) for page in record.get("pages") or [] if isinstance(page, dict)],
+        case=case_of(record.get("case")),
+        prompt=str(record.get("prompt") or ""),
         aws_calls=dict(record.get("aws_calls") or {}),
         blocked=list(record.get("blocked") or []),
         metrics_read=int(record.get("metrics_read") or 0),

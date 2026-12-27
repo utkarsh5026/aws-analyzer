@@ -3,7 +3,8 @@
  * server/vpc_pages.py). The Overview reads like the Lambda function page's: the verdict in one sentence with where to go
  * next, its numbers in one strip, a map of where each private subnet's internet traffic goes, what to fix, numbered,
  * beside the NAT traffic, what runs inside and what it costs. The other tabs are drawn from report
- * blocks. Every tab reads the same page, so moving between them reads nothing.
+ * blocks. Every tab reads the same page, so moving between them reads nothing. Its problems can each be looked into by the
+ * agent, whose case is drawn under the verdict and, folded to a line, on the other tabs (investigate/Investigations).
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -38,6 +39,7 @@ import {
 import { ServiceIcon } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { InvestigationSlot, Investigations } from "../investigate/Investigations";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
@@ -230,6 +232,7 @@ function TabBody({ tab, page, names, offered }: { tab: VpcTab; page: Page; names
   }
   return (
     <div class="aa-vpc-table tw:mt-1">
+      <InvestigationSlot />
       <PlainReport report={page.tables[tab.table]} service={VPC} />
     </div>
   );
@@ -343,7 +346,11 @@ export function VpcPage({ service, route }: { service: Service; route: Route }) 
             Reading its subnets, route tables, gateways, endpoints and the NAT gateways' traffic…
           </Waiting>
         ) : null}
-        {page ? <TabBody tab={tab} page={page} names={names} offered={actions.offered} /> : null}
+        {page ? (
+          <Investigations key={name} service={VPC} name={name} tab={tab.key}>
+            <TabBody tab={tab} page={page} names={names} offered={actions.offered} />
+          </Investigations>
+        ) : null}
       </div>
     </ActionsContext.Provider>
   );

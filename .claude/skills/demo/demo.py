@@ -879,7 +879,7 @@ def seed_bedrock_kb() -> dict:
                       reasons=["The knowledge base's role isn't allowed s3:GetObject on "
                                "s3://support-docs-bucket/policies/ (AccessDenied)."]),
                   job("SYNC000007", DOCS_S3, SUPPORT, 12, minutes=65, new=40, modified=0),
-                  job("SYNC000006", DOCS_S3, SUPPORT, 30, minutes=9, new=6, modified=3)],
+                  job("SYNC000006", DOCS_S3, SUPPORT, 29, minutes=9, new=6, modified=3)],
         HELP_WEB: [job("SYNC000105", HELP_WEB, SUPPORT, 1, minutes=41, scanned=212, metadata=0, new=5, modified=11),
                    job("SYNC000104", HELP_WEB, SUPPORT, 8, minutes=39, scanned=207, metadata=0, new=0, modified=3)],
         CRM_S3: [],
@@ -2682,14 +2682,15 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     """
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
     can type one), and `thinks_for` how long it takes over each message, in seconds, so its work can be watched; without
-    the first, it answers every question with its one plan. Given the query writer's tools, it writes
-    queries instead (tests/fake_query_writer.py).
+    the first, it answers every question with its one plan. Given the query writer's tools, it writes queries instead
+    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, ChatResult
 
     sys.path.insert(0, str(FAKES))
+    from fake_investigator import next_case_step
     from fake_query_writer import next_step
 
     def answer(health: dict, reports: list[dict]) -> str:
@@ -2754,6 +2755,7 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
         model_name: str = "demo-model (scripted)"
         replies: bool = False
         writes: bool = False
+        investigates: bool = False
         hands_over: bool = False
 
         @property
@@ -2763,7 +2765,8 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
         def bind_tools(self, tools, **kwargs):
             offered = {getattr(t, "name", None) or (t.get("name") if isinstance(t, dict) else None) for t in tools}
             return self.model_copy(update={"replies": "final_answer" in offered, "writes": "show_query" in offered,
-                                           "hands_over": "investigate" in offered})
+                                           "hands_over": "investigate" in offered,
+                                           "investigates": "show_case" in offered})
 
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):  # noqa: C901, PLR0912
             time.sleep(thinks_for)
@@ -2782,7 +2785,12 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if self.writes:
+            if self.investigates:
+                move = next_case_step(messages)
+                reply = calls(*move.calls) if move.calls else calls(
+                    ("final_answer", {"answer": move.answer, "findings": [], "follow_ups": []}))
+                reply.content = move.text
+            elif self.writes:
                 step = next_step(messages)
                 reply = calls(*step.calls) if step.calls else AIMessage(content="", usage_metadata=usage)
                 reply.content = step.text

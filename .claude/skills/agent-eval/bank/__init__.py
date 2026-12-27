@@ -16,6 +16,8 @@ questions over several. The facts are what the demo data was built to hold, so a
     OpenSearch       vectors-prod's graphs don't fit in memory; search-legacy is open to the internet
     SQS, SNS,        orders-dlq holds 42 failed messages, deleted in 1.5 days; nothing reads email-jobs; partner-webhooks
     EventBridge      and audit-events keep orders-events out; price-alerts has no subscribers
+    VPC              acme-prod's private-c is on the public route table; its S3 traffic pays the NAT gateway; bastion-sg
+                     opens SSH to everyone
     SageMaker        three failed training jobs, an endpoint nobody calls, a notebook left on
 
 Facts are regexes, matched case-insensitively against the answer and its findings' messages, so a case says what a right
@@ -30,14 +32,14 @@ from __future__ import annotations
 
 from . import (
     api_cases, dynamodb_cases, kb_cases, lambda_cases, messaging_cases, mixed_cases, opensearch_cases, s3_cases,
-    sagemaker_cases, stepfunctions_cases,
+    sagemaker_cases, stepfunctions_cases, vpc_cases,
 )
 from .case import EvalCase
 
 CASES: tuple[EvalCase, ...] = (
     *lambda_cases.CASES, *s3_cases.CASES, *stepfunctions_cases.CASES, *kb_cases.CASES, *api_cases.CASES,
     *dynamodb_cases.CASES, *opensearch_cases.CASES, *messaging_cases.CASES, *sagemaker_cases.CASES,
-    *mixed_cases.CASES)
+    *vpc_cases.CASES, *mixed_cases.CASES)
 
 
 def areas() -> list[str]:

@@ -73,6 +73,7 @@ TOOLKIT_OF: dict[str, str] = {
     "dynamodb": "dynamodb",
     "opensearch": "opensearch",
     "messaging": "messaging",
+    "vpc": "vpc",
 }
 
 
@@ -183,10 +184,31 @@ def plan_json(plan: list[Any]) -> list[dict[str, str]]:
     return [{"text": step.text, "status": step.status} for step in plan]
 
 
+def case_json(case: Any) -> dict[str, Any] | None:
+    """
+    What an investigation has found so far, as the page draws it: each sentence as markdown nodes, each step, note and
+    fix with the refs of the calls that show it, and the page's problems it explains. None for any other question.
+    """
+    from dataclasses import asdict
+
+    from ..agent.view import answer_tree
+
+    if case is None:
+        return None
+    shown = asdict(case)
+    for step in shown["steps"]:
+        step["detail"] = answer_tree(step["detail"])
+    for fix in shown["fixes"]:
+        fix["why"] = answer_tree(fix["why"])
+    for note in (*shown["ruled_out"], *shown["unexplained"]):
+        note["text"] = answer_tree(note["text"])
+    return {**shown, "links": [{"from": link.start, "to": link.end, "says": link.says} for link in case.links]}
+
+
 def step_json(step: Any) -> dict[str, Any]:
     """
-    What the agent just did (an AgentStep), for the page's live view: its words, its plan, or a tool call as it
-    starts, asks or ends.
+    What the agent just did (an AgentStep), for the page's live view: its words, its plan, an investigation's
+    case, or a tool call as it starts, asks or ends.
     """
     from .._kit.text import _clip
 
@@ -195,6 +217,8 @@ def step_json(step: Any) -> dict[str, Any]:
         shown["text"] = _clip(step.text, STEP_TEXT_CHARACTERS)
     if step.plan:
         shown["plan"] = plan_json(step.plan)
+    if step.case is not None:
+        shown["case"] = case_json(step.case)
     if step.call is not None:
         shown["call"] = call_json(step.call, running=step.kind in ("tool", "asking"))
     return shown
@@ -256,7 +280,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     One question and its answer as the page draws it: the question, what the page showed when it was asked (the
     focus's chips, [] for none), who answered, the answer's markdown as nodes
     (its [n] markers the refs of the calls it cites), the findings, the plan as it left it, every tool call, the
-    charts, the numbers, what's worth running next (each as the page's command), the questions the user may ask
+    charts, the case of an investigation, the numbers, what's worth running next (each as the page's command), the questions the user may ask
     next (follow_ups) and, when it paused, the calls waiting for a choice.
     """
     from ..agent.answers import answer_next
@@ -270,7 +294,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
             "answer": answer_tree(answer.text) if answer.text else [],
             "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
-            "pages": _pages_json(answer),
+            "pages": _pages_json(answer), "case": case_json(answer.case),
             "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
             "runbooks": answer.runbooks, "investigated": answer.investigated,
             "rechecked": answer.recheck is not None, "follow_ups": list(answer.follow_ups),

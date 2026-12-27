@@ -1,7 +1,7 @@
 """
 The agent's toolkits: one module per AWS service (lambda_tools.py, s3_tools.py, bedrock_kb_tools.py,
 stepfunctions_tools.py, apigateway_tools.py, sagemaker_tools.py, dynamodb_tools.py, opensearch_tools.py,
-messaging_tools.py, cloudwatch_tools.py), each a Toolkit subclass (base.py) with the tools the agent can call about that
+messaging_tools.py, vpc_tools.py, cloudwatch_tools.py), each a Toolkit subclass (base.py) with the tools the agent can call about that
 service. TOOLKITS names the built-in ones;
 AgentAnalyzer(toolkits=[...]) picks which the agent gets, by name or as Toolkit objects (yours too), and
 DEFAULT_TOOLKITS is what it gets without that.
@@ -16,7 +16,8 @@ code in the agent's workspace (AgentAnalyzer(python=...)), and each service's to
 its data there when the agent has it (peer('python')). Nor is the Runbooks toolkit (runbook_tools.py): it reads the
 agent's step-by-step guides (AgentAnalyzer(runbooks=...)), which the analyzer adds last, not by name; nor the
 Investigators toolkit (investigator_tools.py, AgentAnalyzer(subagents=True)): its one tool hands a task to a second
-loop of the model that has only one service toolkit's tools, and returns its conclusion. The CloudWatch
+loop of the model that has only one service toolkit's tools, and returns its conclusion; nor the Case toolkit
+(case_tools.py), which only an agent that investigates a page's problem has. The CloudWatch
 toolkit (cloudwatch_tools.py) is about every service's numbers rather than one service, so it reads through its own
 MetricReader (cloudwatch_reads.py), not an analyzer of the package, with the maths in baselines.py.
 """
@@ -29,6 +30,7 @@ from typing import Any, Iterable
 from .base import Toolkit
 from .apigateway_tools import APIGatewayToolkit
 from .bedrock_kb_tools import BedrockKBToolkit
+from .case_tools import CaseToolkit
 from .cloudwatch_tools import CloudWatchToolkit
 from .dynamodb_tools import DynamoDBToolkit
 from .investigator_tools import InvestigatorToolkit
@@ -41,14 +43,15 @@ from .runbook_tools import RunbookToolkit
 from .s3_tools import S3Toolkit
 from .sagemaker_tools import SageMakerToolkit
 from .stepfunctions_tools import StepFunctionsToolkit
+from .vpc_tools import VPCToolkit
 
 TOOLKITS: dict[str, type[Toolkit]] = {"lambda": LambdaToolkit, "s3": S3Toolkit, "bedrock_kb": BedrockKBToolkit,
                                       "stepfunctions": StepFunctionsToolkit, "apigateway": APIGatewayToolkit,
                                       "sagemaker": SageMakerToolkit, "dynamodb": DynamoDBToolkit,
-                                      "opensearch": OpenSearchToolkit, "messaging": MessagingToolkit,
+                                      "opensearch": OpenSearchToolkit, "messaging": MessagingToolkit, "vpc": VPCToolkit,
                                       "cloudwatch": CloudWatchToolkit, "python": PythonToolkit}
 DEFAULT_TOOLKITS = ("lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker", "dynamodb",
-                    "opensearch", "messaging", "cloudwatch")
+                    "opensearch", "messaging", "vpc", "cloudwatch")
 
 
 def make_toolkit(spec: str | Toolkit | type[Toolkit], **settings: Any) -> Toolkit:
@@ -98,7 +101,7 @@ def make_toolkits(specs: Iterable[str | Toolkit | type[Toolkit]] | None,
     return made
 
 
-__all__ = ["DEFAULT_TOOLKITS", "TOOLKITS", "APIGatewayToolkit", "BedrockKBToolkit", "CloudWatchToolkit",
-           "DynamoDBToolkit", "InvestigatorToolkit", "LambdaToolkit", "MessagingToolkit",
+__all__ = ["DEFAULT_TOOLKITS", "TOOLKITS", "APIGatewayToolkit", "BedrockKBToolkit", "CaseToolkit",
+           "CloudWatchToolkit", "DynamoDBToolkit", "InvestigatorToolkit", "LambdaToolkit", "MessagingToolkit",
            "OpenSearchToolkit", "PageToolkit", "PythonToolkit", "RunbookToolkit", "S3Toolkit", "SageMakerToolkit",
-           "StepFunctionsToolkit", "Toolkit", "default_toolkits", "make_toolkit", "make_toolkits"]
+           "StepFunctionsToolkit", "Toolkit", "VPCToolkit", "default_toolkits", "make_toolkit", "make_toolkits"]

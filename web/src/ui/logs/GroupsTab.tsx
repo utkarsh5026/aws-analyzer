@@ -306,7 +306,7 @@ export function GroupsTab({ args, onRegion }: GroupsTabProps) {
   );
   const page = activity.data ?? list.data;
   const error = list.error || activity.error;
-  const isReading = list.reading || activity.reading;
+  const isReading = !error && !activity.data;
   useEffect(() => {
     if (page) onRegion(page.region);
   }, [page]);
