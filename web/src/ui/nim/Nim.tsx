@@ -4,7 +4,7 @@
  * weather, so a mood reads before its face does: sun when something worked, a storm when it failed, fog when nothing
  * was found, a padlock when AWS said no, a pulled plug when the server is gone (lib/nim.ts picks the mood).
  *
- * It wears a navy AWS cap, but for the hard hat it works in and the nightcap it sleeps in.
+ * It wears a navy AWS cap, but for the hard hat it works in when it's small and the nightcap it sleeps in.
  *
  * It has arms and legs that bend at the elbow and knee (Limbs.tsx), so a mood is acted with all of it: it jumps with
  * its hands up, sits down and kicks, scratches its head. Small, it's a portrait of its head and shoulders.
@@ -70,24 +70,12 @@ function Words({ text, x, y, size }: { text: string; x: number; y: number; size:
   );
 }
 
-/** A gear: its teeth are a dashed ring round it. */
-function Gear({ x, y, r }: { x: number; y: number; r: number }) {
-  return (
-    <>
-      <circle
-        cx={x}
-        cy={y}
-        r={r}
-        pathLength={16}
-        stroke="var(--nim-steel)"
-        stroke-width="6"
-        stroke-dasharray="1 1"
-        fill="none"
-      />
-      <circle cx={x} cy={y} r={r - 3} stroke="var(--nim-steel)" stroke-width="5" fill="none" />
-    </>
-  );
-}
+/** Bits of code that come off the laptop: brackets, a tag, a finished line. */
+const CODE_BITS = [
+  { text: "{ }", x: -8, y: 62, size: 20 },
+  { text: "</>", x: 120, y: 82, size: 18 },
+  { text: ";", x: 18, y: 24, size: 24 },
+];
 
 /** What's behind the cloud: the sun, or the moon and its stars. */
 const SKIES: Partial<Record<Mood, ComponentChildren>> = {
@@ -129,12 +117,11 @@ const SKIES: Partial<Record<Mood, ComponentChildren>> = {
 const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   working: (
     <>
-      <Layer name="gear">
-        <Gear x={7} y={38} r={11} />
-      </Layer>
-      <Layer name="gear aa-back">
-        <Gear x={20} y={13} r={8} />
-      </Layer>
+      {CODE_BITS.map(({ text, x, y, size }, index) => (
+        <Layer key={text} name="code" at={index * 0.6}>
+          <Words text={text} x={x} y={y} size={size} />
+        </Layer>
+      ))}
     </>
   ),
   thinking: (
@@ -333,7 +320,7 @@ type Look =
   | "up"
   | "surprised";
 
-const HELD: Partial<Record<Mood, Held>> = { working: "spanner", asking: "question", worried: "warning" };
+const HELD: Partial<Record<Mood, Held>> = { asking: "question", worried: "warning" };
 
 const LOOKS: Partial<Record<Mood, Look>> = {
   napping: "shut",
@@ -556,7 +543,7 @@ function Nightcap() {
   );
 }
 
-/** The hard hat Nim works in, kept at every size: it's what says it's at work. */
+/** The hard hat a small Nim works in, where there's no room for its laptop. */
 function HardHat() {
   return (
     <Layer name="hat">
@@ -622,7 +609,7 @@ function BaseballCap({ isSmall }: { isSmall: boolean }) {
 
 /** What's on Nim's head: a hat for its mood, else its cap. */
 function Headwear({ mood, isSmall }: { mood: Mood; isSmall: boolean }) {
-  if (mood === "working") return <HardHat />;
+  if (mood === "working" && isSmall) return <HardHat />;
   if (mood === "napping" && !isSmall) return <Nightcap />;
   return <BaseballCap isSmall={isSmall} />;
 }
@@ -689,6 +676,32 @@ function Face({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
   );
 }
 
+/** The laptop on Nim's lap, its lid towards us with the smile on it, and the keys' edge its hands reach round to. */
+function Laptop() {
+  return (
+    <Layer name="laptop">
+      <path
+        d="M34 124 H86 L89 129.5 Q89 131.5 86 131.5 H34 Q31 131.5 31 129.5Z"
+        fill="var(--nim-steel)"
+        stroke="var(--nim-suit-edge)"
+        stroke-width="2.6"
+        stroke-linejoin="round"
+      />
+      <rect
+        x="41"
+        y="103"
+        width="38"
+        height="23"
+        rx="4"
+        fill="var(--nim-lid)"
+        stroke="var(--nim-suit-edge)"
+        stroke-width="2.8"
+      />
+      <path d="M52 112.5 Q60 119.5 68 113 M64 111.5 L69 112 L67.5 117" stroke={GOLD} stroke-width="3.2" {...LINE} />
+    </Layer>
+  );
+}
+
 /** A portrait: the cloud, its face and its shoulders. */
 function Portrait({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
   return (
@@ -710,6 +723,7 @@ function Portrait({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
  */
 function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
   const { arm, grip, lensArm, legs } = stanceOf(mood, isPetted);
+  const isTyping = mood === "working";
   return (
     <span class="aa-nim-stance">
       <Layer name="shadow">
@@ -723,9 +737,8 @@ function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
           <span class="aa-nim-head">
             <Cloud hasBlush={isPetted || !SERIOUS.has(mood)} />
           </span>
-          <LensArm bend={lensArm}>
-            <Glass />
-          </LensArm>
+          {isTyping ? <Laptop /> : null}
+          <LensArm bend={lensArm}>{isTyping ? null : <Glass />}</LensArm>
           <span class="aa-nim-head">
             <Face mood={mood} isPetted={isPetted} />
             <Headwear mood={mood} isSmall={false} />

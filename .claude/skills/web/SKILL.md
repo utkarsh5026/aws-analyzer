@@ -718,7 +718,7 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **A service's scene** (`drawings.tsx`): it does the service's job. S3: it dives into a bucket for files. Lambda: it
   wakes functions. Step Functions: it hops the states. VPC: it bumps into the wall, then finds the route out.
 - **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
-  `working` a hard hat, a spanner and sweat, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a "?" sign, for a question to
+  `working` typing on a laptop, sweating, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a "?" sign, for a question to
   answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` holding up a warning sign (warnings: something to look at, never panic), `flopped`
   a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
@@ -736,7 +736,7 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
   rests at `--aa-at` and `aa-nim-bend` takes it `--aa-by` further. In Nim's CSS say `animation-name` and
   `animation-duration`, never the `animation` shorthand, which puts the rounds back to one.
 - **Cute in every mood**: big round eyes, small mouths, no bared teeth; a hand near the lips or crossed legs reads as flirting.
-- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but `working` (the hard hat) and `napping`
+- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but a small `working` (the hard hat) and `napping`
   (the nightcap, at full size). A small Nim's cap has only the smile, since letters don't read there. Weather that sits
   beside the head starts right of the cap, about 100 on the grid.
 - **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,

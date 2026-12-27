@@ -13,9 +13,9 @@
 .aa-dressed .aa-nim-lens { transform-origin: 66.7% 118.3%; }
 
 /* On the floor, legs out; the box hides them. */
-.aa-is-napping .aa-nim-stance, .aa-is-flopped .aa-nim-stance { translate: 0 13%; }
+:is(.aa-is-napping, .aa-is-flopped, .aa-is-working) .aa-nim-stance { translate: 0 13%; }
 .aa-is-empty .aa-nim-leg { display: none; }
-:is(.aa-is-napping, .aa-is-flopped) .aa-nim-shadow { translate: 0 -11%; scale: 1.4 1; }
+:is(.aa-is-napping, .aa-is-flopped, .aa-is-working) .aa-nim-shadow { translate: 0 -11%; scale: 1.4 1; }
 
 @media (prefers-reduced-motion: no-preference) {
   .aa-dressed .aa-nim-self { animation-name: none; }
@@ -27,21 +27,17 @@
   .aa-is-calm .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: 2.6s; --aa-by: 12deg; }
   .aa-is-calm .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 1.3s; }
 
-  /* Working: feet planted, it strains at the gear with a spanner, one hard pull after another, and sweats. */
-  .aa-is-working .aa-nim-torso { animation-name: aa-nim-strain; animation-duration: 1.4s; }
-  .aa-is-working .aa-nim-head { animation-name: aa-nim-shake-hard; animation-duration: 1.4s; }
-  .aa-is-working :is(.aa-nim-leg, .aa-nim-shin) { animation-name: aa-nim-pull; animation-duration: 1.4s; }
-  .aa-is-working .aa-nim-leg { --aa-by: 9deg; }
-  .aa-is-working .aa-nim-shin { --aa-by: -14deg; }
-  .aa-is-working :is(.aa-nim-arm, .aa-nim-forearm):not(.aa-right) { animation-name: aa-nim-pull; animation-duration: 1.4s; }
-  .aa-is-working .aa-nim-arm:not(.aa-right) { --aa-by: -26deg; }
-  .aa-is-working .aa-nim-forearm:not(.aa-right) { --aa-by: -30deg; }
-  .aa-is-working.aa-dressed .aa-nim-lens { animation-name: none; }
+  /* Working: typing hard on its laptop, then Enter, with feeling. */
+  .aa-is-working .aa-nim-torso { animation-name: aa-nim-type-on; animation-duration: 2.8s; }
+  .aa-is-working .aa-nim-head { animation-name: aa-nim-read; animation-duration: 2.8s; }
+  .aa-is-working .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: .2s; --aa-by: 15deg; }
+  .aa-is-working .aa-nim-forearm.aa-right { animation-name: aa-nim-type-enter; animation-duration: 2.8s; }
+  .aa-is-working .aa-nim-arm.aa-right { animation-name: aa-nim-enter; animation-duration: 2.8s; }
+  .aa-is-working .aa-nim-shin { animation-name: aa-nim-bend; animation-duration: .7s; --aa-by: -9deg; }
   .aa-is-working .aa-nim-hat { animation-name: none; }
-  .aa-is-working.aa-dressed .aa-nim-gear { animation-name: aa-nim-crank; animation-duration: 1.4s; animation-timing-function: ease-in-out; }
-  .aa-is-working.aa-dressed .aa-nim-gear.aa-back { --aa-crank: -1; }
-  .aa-nim-bead { animation-name: aa-nim-bead; animation-duration: 1.4s; }
-  .aa-nim-spray { animation-name: aa-nim-spray; animation-duration: 1.4s; }
+  .aa-nim-code { animation-name: aa-nim-code; animation-duration: 1.8s; }
+  .aa-nim-bead { animation-name: aa-nim-bead; animation-duration: 2.8s; }
+  .aa-nim-spray { animation-name: aa-nim-spray; animation-duration: 2.8s; }
 
   /* Thinking: chin on its fist, still but for a slow tilt and a foot. */
   .aa-is-thinking .aa-nim-torso { animation-name: none; }
@@ -164,19 +160,24 @@
 @keyframes aa-nim-watch-arm { 0%, 50%, 86% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 76% { rotate: calc(var(--aa-side) * 46deg); } }
 @keyframes aa-nim-watch-wrist { 0%, 50%, 86% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 76% { rotate: calc(var(--aa-side) * -138deg); } }
 
-/* A pull: slowly up to it, hard down, and a shaking hold at the end. */
-@keyframes aa-nim-pull {
-  0%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); }
-  45%, 72% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
-  58% { rotate: calc(var(--aa-side) * (var(--aa-at) + .85 * var(--aa-by))); }
+/* One hand's typing: quick keys, then up high and down on Enter. */
+@keyframes aa-nim-type-enter {
+  0%, 14%, 28%, 42%, 56%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); }
+  7%, 21%, 35%, 49% { rotate: calc(var(--aa-side) * (var(--aa-at) + 15deg)); }
+  72% { rotate: calc(var(--aa-side) * (var(--aa-at) + 150deg)); }
+  80%, 90% { rotate: calc(var(--aa-side) * (var(--aa-at) - 3deg)); }
+}
+@keyframes aa-nim-enter {
+  0%, 56%, 80%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); }
+  72% { rotate: calc(var(--aa-side) * (var(--aa-at) + 28deg)); }
 }
 
 /* The rest of the body's. */
-@keyframes aa-nim-strain { 0%, 100% { rotate: 3deg; translate: 0 0; } 45%, 72% { rotate: -7deg; translate: 0 2%; } 58% { rotate: -5.5deg; translate: 0 1.5%; } }
-@keyframes aa-nim-shake-hard { 0%, 40%, 76%, 100% { translate: 0 0; } 46%, 56%, 66% { translate: -.9% 0; } 51%, 61%, 71% { translate: .9% 0; } }
-@keyframes aa-nim-crank { 0%, 14% { rotate: 0deg; } 45%, 72% { rotate: calc(var(--aa-crank, 1) * -45deg); } 100% { rotate: calc(var(--aa-crank, 1) * -45deg); } }
+@keyframes aa-nim-type-on { 0%, 56%, 100% { translate: 0 0; } 7%, 21%, 35%, 49% { translate: 0 .8%; } 14%, 28%, 42% { translate: 0 0; } 72% { translate: 0 -2%; rotate: -2deg; } 80% { translate: 0 2.5%; rotate: 0deg; } 88% { translate: 0 0; } }
+@keyframes aa-nim-read { 0%, 100% { rotate: -2deg; } 25% { rotate: 2deg; } 50% { rotate: -2deg; } 72% { rotate: -4deg; } 80% { rotate: 1deg; translate: 0 2%; } }
+@keyframes aa-nim-code { 0% { translate: 0 14%; scale: .5; opacity: 0; } 30%, 60% { opacity: 1; scale: 1; } 100% { translate: 0 -14%; opacity: 0; } }
 @keyframes aa-nim-bead { 0%, 20% { translate: 0 -3%; scale: .5; opacity: 0; } 40% { translate: 0 0; scale: 1; opacity: 1; } 80% { translate: 0 20%; opacity: 1; } 100% { translate: 0 26%; opacity: 0; } }
-@keyframes aa-nim-spray { 0%, 38% { translate: -9% 5%; scale: .4; opacity: 0; } 48% { translate: 0 0; scale: 1; opacity: 1; } 75%, 100% { translate: 12% -5%; scale: .8; opacity: 0; } }
+@keyframes aa-nim-spray { 0%, 76% { translate: -9% 5%; scale: .4; opacity: 0; } 82% { translate: 0 0; scale: 1; opacity: 1; } 96%, 100% { translate: 12% -5%; scale: .8; opacity: 0; } }
 @keyframes aa-nim-lean-in { 0%, 100% { rotate: 0deg; } 25%, 70% { rotate: -5deg; translate: 0 1%; scale: 1.03; } }
 @keyframes aa-nim-cock { 0%, 12%, 100% { rotate: 0deg; } 30%, 75% { rotate: 7deg; } }
 @keyframes aa-nim-show { 0%, 100% { translate: 0 0; } 12%, 24% { translate: 0 -5%; } 18%, 32% { translate: 0 0; } }

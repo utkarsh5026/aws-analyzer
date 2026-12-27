@@ -29,6 +29,7 @@
   --nim-trousers: #2f4470;
   --nim-tie: #ff5b4d;
   --nim-glove: #fff;
+  --nim-lid: #dbe3ec;
   --nim-shoe: #1d2a4a;
   --nim-box: #7cc0f5;
   --nim-box-lid: #b8dfff;
@@ -89,8 +90,6 @@
 .aa-nim-hourglass { transform-origin: 95% 10%; }
 .aa-nim-sand { transform-origin: 95% 9.2%; }
 .aa-nim-sand.aa-below { transform-origin: 95% 25.8%; scale: 1 .45; }
-.aa-nim-gear { transform-origin: 5.8% 31.7%; }
-.aa-nim-gear.aa-back { transform-origin: 16.7% 10.8%; }
 .aa-nim-box { transform-origin: 45% 116%; }
 .aa-nim-wings { transform-origin: 10% 22%; }
 .aa-nim-hat, .aa-nim-ballcap { transform-origin: 53% 33%; }
@@ -139,8 +138,6 @@
 
   .aa-is-working .aa-nim-self { animation-name: aa-nim-hustle; animation-duration: .7s; }
   .aa-nim-hat { animation-name: aa-nim-hat; animation-duration: .7s; }
-  .aa-nim-gear { animation-name: aa-nim-turn; animation-duration: 2.4s; animation-timing-function: linear; }
-  .aa-nim-gear.aa-back { animation-name: aa-nim-turn-back; animation-duration: 1.75s; animation-timing-function: linear; }
   .aa-is-working .aa-nim-eyes { animation-name: aa-nim-scan; animation-duration: 2.4s; }
   .aa-is-working .aa-nim-lens { animation-name: aa-nim-search; animation-duration: 2.4s; }
 
@@ -233,7 +230,6 @@
 @keyframes aa-nim-thought { 0% { opacity: 0; scale: .3; } 25%, 70% { opacity: 1; scale: 1; } 85%, 100% { opacity: 0; scale: 1.1; } }
 @keyframes aa-nim-breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.035 .945; } }
 @keyframes aa-nim-turn { to { rotate: 360deg; } }
-@keyframes aa-nim-turn-back { to { rotate: -360deg; } }
 @keyframes aa-nim-hustle { 0%, 100% { translate: 0 0; scale: 1.04 .95; } 50% { translate: 0 -6%; scale: .97 1.04; } }
 @keyframes aa-nim-hat { 0%, 100% { translate: 0 1%; } 60% { translate: 0 -4%; rotate: 3deg; } }
 @keyframes aa-nim-nod-off { 0%, 100% { translate: 0 0; scale: 1 1; } 15%, 48% { translate: 3% -1%; scale: 1 1; } 60%, 74% { translate: 0 2%; scale: 1 .3; } 80% { translate: 0 0; scale: 1 1.1; } }

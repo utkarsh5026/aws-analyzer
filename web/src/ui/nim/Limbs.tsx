@@ -113,9 +113,8 @@ const ARM = {
   width: 8.5,
 };
 
-/** What the free hand has: a spanner when there's work to do, a sign when there's a question or a
- * warning. */
-export type Held = "spanner" | "question" | "warning" | "";
+/** What the free hand holds up: a sign with a question or a warning on it. */
+export type Held = "question" | "warning" | "";
 
 function QuestionBoard({ x, y }: { x: number; y: number }) {
   return (
@@ -183,20 +182,9 @@ export function FreeArm({ bend, grip, held }: { bend: Bend; grip: Grip; held: He
     <Limb {...ARM} side={1} bend={bend}>
       {held === "question" || held === "warning" ? <Sign bend={bend} held={held} /> : null}
       <Layer name="hand">
-        {held === "spanner" ? <Spanner x={SHOULDER.x} y={HAND_Y} /> : null}
         <Hand x={SHOULDER.x} y={HAND_Y} side={1} grip={grip} />
       </Layer>
     </Limb>
-  );
-}
-
-function Spanner({ x, y }: { x: number; y: number }) {
-  const shape = `M${x} ${y - 7} V${y + 17} M${x - 6} ${y + 25} Q${x - 6} ${y + 17} ${x} ${y + 17} Q${x + 6} ${y + 17} ${x + 6} ${y + 25}`;
-  return (
-    <>
-      <path d={shape} stroke={EDGE} stroke-width="9" {...LINE} />
-      <path d={shape} stroke="var(--nim-steel)" stroke-width="4.6" {...LINE} />
-    </>
   );
 }
 
@@ -207,7 +195,7 @@ function heldAtEye(): string {
   return `${elbow} rotate(${LENS_UP.root} ${x} ${SHOULDER.y})`;
 }
 
-/** The arm with the magnifying glass: `children` is the glass, drawn where it is over the eye. */
+/** The arm with the magnifying glass: `children` is the glass, drawn where it is over the eye, or null with it put away. */
 export function LensArm({ bend, children }: { bend: Bend; children: ComponentChildren }) {
   const x = across(SHOULDER.x, -1);
   return (

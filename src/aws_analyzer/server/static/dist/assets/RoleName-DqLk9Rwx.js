@@ -1,0 +1,1 @@
+import{G_ as e,Q_ as t,fi as n,xf as r}from"./main-XxPgyED7.js";t();function i({role:t}){return t?n(`a`,{href:r(t.split(`/`).at(-1)??t),children:n(`code`,{children:t})}):n(e,{children:`none`})}export{i as t};
