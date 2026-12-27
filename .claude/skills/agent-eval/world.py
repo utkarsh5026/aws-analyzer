@@ -26,7 +26,7 @@ REGION = "us-east-1"
 FAKE_AWS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
             "AWS_DEFAULT_REGION": REGION}
 SERVICES = ("s3", "dynamodb", "lambda", "bedrock_kb", "apigateway", "sagemaker", "stepfunctions", "opensearch",
-            "messaging", "cloudwatch")
+            "messaging", "vpc", "cloudwatch")
 _BEDROCK_SERVICES = ("bedrock-runtime", "bedrock")
 _SUMMARY_STATE = "_summarization_event"
 _PERCENTILE = re.compile(r"p\d")
@@ -139,6 +139,7 @@ def _core_makers(demo: Any) -> dict[str, Callable[[], Any]]:
     from aws_analyzer.opensearch import OpenSearchAnalyzer
     from aws_analyzer.sagemaker_env import SageMakerAnalyzer
     from aws_analyzer.stepfunctions import StepFunctionsAnalyzer
+    from aws_analyzer.vpc import VPCAnalyzer
 
     return {
         "bedrock_kb": lambda: BedrockKBAnalyzer(region=REGION, **demo.seed_bedrock_kb()),
@@ -147,6 +148,7 @@ def _core_makers(demo: Any) -> dict[str, Callable[[], Any]]:
         "stepfunctions": lambda: StepFunctionsAnalyzer(region=REGION, **demo.seed_stepfunctions()),
         "opensearch": lambda: OpenSearchAnalyzer(region=REGION, **demo.seed_opensearch()),
         "messaging": _messaging_core,
+        "vpc": lambda: VPCAnalyzer(region=REGION, **demo.seed_vpc()),
         "cloudwatch": _metric_reader,
     }
 

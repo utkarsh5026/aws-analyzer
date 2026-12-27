@@ -74,6 +74,7 @@ TARGET_KINDS: dict[str, str] = {
     "dynamodb": "table",
     "opensearch": "index",
     "messaging": "queue, topic or rule",
+    "vpc": "VPC",
 }
 SERVICE_WORDS: dict[str, str] = {
     "lambda": "Lambda functions",
@@ -85,6 +86,7 @@ SERVICE_WORDS: dict[str, str] = {
     "dynamodb": "DynamoDB tables",
     "opensearch": "OpenSearch vector indexes",
     "messaging": "SQS queues, SNS topics and EventBridge rules",
+    "vpc": "VPCs, their subnets, routes and security groups",
 }
 
 

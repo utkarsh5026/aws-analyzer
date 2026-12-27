@@ -22,8 +22,9 @@ _EVERYTHING = """\
 The user asked for all of it to be looked into. Take the problems together: find which share a cause, start with the one \
 that hurts most, and say in explains which problems your case explains."""
 _HEALTHY = """\
-Every check on the page passed. Look past what its rules can see: whether anything changed lately, runs that are slowly \
-getting longer or using more, errors that are handled but logged, events that never arrive, money spent for nothing. If \
+Every check on the page passed. Look past what its rules can see: whether anything changed lately, what's slowly getting \
+worse or closer to a limit, errors that are handled but logged, traffic or events that never arrive, money spent for \
+nothing. If \
 nothing needs doing, say so with status harmless and what you checked in ruled_out: that's a good answer."""
 
 

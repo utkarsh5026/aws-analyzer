@@ -181,7 +181,7 @@ const LOOKS: Record<string, ServiceLook> = {
   lambda: iconed("AWS Lambda", "lambda", "λ"),
   logs: drawn("CloudWatch Logs", "logs", MANAGEMENT, "LG"),
   cloudwatch: drawn("Amazon CloudWatch", "chart", MANAGEMENT, "CW"),
-  ec2: drawn("Amazon EC2", "chip", COMPUTE, "EC"),
+  ec2: iconed("Amazon VPC and EC2", "vpc", "VP"),
   elasticloadbalancing: drawn("Elastic Load Balancing", "network", NETWORKING, "EL"),
   sts: drawn("AWS STS", "key", SECURITY, "ST"),
   iam: drawn("AWS IAM", "key", SECURITY, "IM"),

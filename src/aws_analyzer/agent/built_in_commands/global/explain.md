@@ -2,7 +2,7 @@
 order: 2
 description: What it is, what it does, what it's wired to and how it's set up, in plain words.
 title: Explain it
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging vpc
 target: optional
 ---
 ## With a target
@@ -48,3 +48,7 @@ Use store_indexes and index_details: mappings, vector fields, dimensions and eng
 ## On messaging
 
 Use follow_message from it: what sends to it, every hop after it and what reads it in the end; then queue_details, topic_details or rule_details for its settings.
+
+## On vpc
+
+Use vpc_details and vpc_subnets: what runs in it, which subnets are public, how each private one gets out, and which endpoints keep traffic inside.

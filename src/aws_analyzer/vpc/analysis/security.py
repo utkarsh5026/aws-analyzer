@@ -29,6 +29,19 @@ class OpenDoor:
     used_by: list[Interface] = field(default_factory=list)
 
 
+def rule_words(rule: Rule, way: str) -> str:
+    """
+    A rule in words, `way` being 'from' for one that lets traffic in and 'to' for one that lets it out: 'tcp 22 from
+    0.0.0.0/0', 'every protocol to 0.0.0.0/0'.
+    """
+    protocol = "every protocol" if rule.protocol == ALL_PROTOCOLS else rule.protocol
+    ports = f" {rule.from_port}" if rule.from_port == rule.to_port else f" {rule.from_port}-{rule.to_port}"
+    if rule.protocol == ALL_PROTOCOLS:
+        ports = ""
+    ends = rule.cidrs + rule.ipv6_cidrs + rule.prefix_lists + rule.groups
+    return f"{protocol}{ports} {way} {', '.join(ends) or 'nowhere'}"
+
+
 def _from_world(rule: Rule) -> list[str]:
     return [cidr for cidr in rule.cidrs + rule.ipv6_cidrs if cidr in WORLD]
 

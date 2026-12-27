@@ -1,5 +1,5 @@
 """
-Investigate on a Lambda function's page, in Chromium over demo.py's data and its scripted agent: a click on a problem,
+Investigate on a Lambda function's page and a VPC's, in Chromium over demo.py's data and its scripted agent: a click on a problem,
 or on the button beside the verdict, has the agent look into it, its case filling in under the verdict; an error, a
 warning, a cost and a function with nothing wrong each end their own way.
 """
@@ -22,6 +22,7 @@ from test_web_page import (  # noqa: F401
 )
 
 ORDERS = "#/lambda_functions/@function/orders-etl"
+ACME_PROD = "#/vpc/@vpc/acme-prod"
 HEALTHY = "#/lambda_functions/@function/support-agent-actions"
 ANSWER_MS = 30_000
 HELD_SECONDS = 20
@@ -43,13 +44,13 @@ def held(monkeypatch):
     Keeps the model from its next move until the event is set.
     """
     gate = threading.Event()
-    read_page = fake_investigator._told
+    read_page = fake_investigator.told_in
 
     def told_later(messages):
         gate.wait(HELD_SECONDS)
         return read_page(messages)
 
-    monkeypatch.setattr(fake_investigator, "_told", told_later)
+    monkeypatch.setattr(fake_investigator, "told_in", told_later)
     yield gate
     gate.set()
 
@@ -179,3 +180,24 @@ def test_an_agent_that_cannot_start_says_why_and_where_to_set_it_up(page, served
 
     expect(page.locator(".aa-iv-problem")).to_contain_text("No model is set up")
     expect(page.locator(".aa-iv-problem a")).to_have_attribute("href", "#/agent")
+
+
+def test_a_vpcs_stranded_subnet_is_followed_to_its_route_table(page, served):  # noqa: F811
+    _open(page, served, ACME_PROD)
+    _investigate(page, "private-c has no way out")
+
+    expect(page.locator(".aa-iv-standing")).to_have_text("Cause found")
+    expect(page.locator(".aa-iv-step.aa-cause")).to_contain_text("private-c is on the public route table")
+    expect(page.locator(".aa-iv-fixes .aa-cc").first).to_contain_text("aws ec2 create-route-table")
+    expect(_fix(page, "private-c has no way out").locator(".aa-iv-explained")).to_be_visible()
+
+    page.locator(".aa-pagetabs a", has_text="Routes").click()
+    expect(page.locator(".aa-iv-line")).to_contain_text("Investigate acme-prod: private-c has no way out")
+
+
+def test_a_vpc_where_nothing_runs_is_looked_at_deeper(page, served):  # noqa: F811
+    _open(page, served, "#/vpc/@vpc/sandbox")
+    page.get_by_role("button", name="Look deeper").click()
+    page.locator(".aa-iv-ask").wait_for(timeout=ANSWER_MS)
+
+    expect(page.locator(".aa-iv-standing")).to_have_text("Nothing to fix")

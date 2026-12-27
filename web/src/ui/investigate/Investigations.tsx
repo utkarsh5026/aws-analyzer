@@ -173,7 +173,7 @@ export function InvestigateAll({ issues, verdict }: { issues: Issue[]; verdict: 
       type="button"
       class={`${TOP}${isPrimary ? " aa-primary" : ""}${isWorking ? ` ${SPINNING}` : ""}`}
       disabled={isWorking}
-      title="The agent reads the logs, metrics, code and settings behind this page. It changes nothing."
+      title="The agent reads what's behind this page in AWS and works out the cause. It changes nothing."
       onClick={() => page.investigate(issues, 0, verdict)}
     >
       <Icon of={isWorking ? LoaderCircle : ScanSearch} />

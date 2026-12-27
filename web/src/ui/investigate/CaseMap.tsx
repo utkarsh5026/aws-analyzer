@@ -44,7 +44,7 @@ const KINDS: Record<string, { label: string; icon: LucideIcon }> = {
   permission: { label: "A permission", icon: KeyRound },
   error: { label: "An error", icon: TriangleAlert },
   data: { label: "The data", icon: Database },
-  traffic: { label: "Its runs", icon: Activity },
+  traffic: { label: "How it runs", icon: Activity },
   resource: { label: "Another resource", icon: Box },
   cost: { label: "Cost", icon: CircleDollarSign },
   impact: { label: "What it does", icon: CircleAlert },

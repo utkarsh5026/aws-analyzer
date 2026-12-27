@@ -204,7 +204,7 @@ def test_an_investigation_is_a_session_to_ask_more_of(client):
 
 
 @pytest.mark.parametrize("asked, why", [
-    ({"service": "vpc", "name": "main"}, "can't investigate"), ({"service": "lambda_functions", "name": " "}, "no name"),
+    ({"service": "glue", "name": "main"}, "can't investigate"), ({"service": "lambda_functions", "name": " "}, "no name"),
     ({"service": "lambda_functions", "name": "etl", "clicked": 2}, "isn't on the page any more")])
 def test_what_cannot_be_investigated_says_why(client, asked, why):
     answer = client.post("/api/agent/investigations", headers=HEADERS, json=asked)

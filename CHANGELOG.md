@@ -12,9 +12,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Added
 
 - 🤖 **Browser: one click has the agent find the cause** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
-  - *Investigate* on a Lambda function's page, on every problem and beside the verdict, reads the logs, code, changes and limits behind it. On a healthy function it's *Look deeper*.
+  - *Investigate* on a Lambda function's page, on every problem and beside the verdict, reads the logs, code, changes and limits behind it. A VPC's page has it too, and a healthy page says *Look deeper*.
   - The case fills in on the page: how it happened step by step, what to do in order, what it ruled out and what it can't explain. Each claim opens the check behind it, and a guess says so.
-  - It only reads, counts towards the agent's daily limit, and can be asked more. Lambda first; other services follow.
+  - It only reads, counts towards the agent's daily limit, and can be asked more.
+- 🛜 **Agent: reads your VPCs** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
+  - Ask "why does orders-etl hang?" and it follows the function's subnets, routes, security groups and endpoints.
+  - It says what each subnet can reach, what's open to the internet, and what the NAT gateways cost, with the command to fix it.
+  - `/cant-connect` asks it for you; `toolkits=` without `"vpc"` leaves it out.
 - 🤖 **Browser: the agent starts helpers, and shows what's running**
   - A big question is split between helper agents working side by side, each a card with its task, its steps and what it reported.
   - *Running now*, over the question box, lists every helper, step and other session at work; stop a session from there.
@@ -47,6 +51,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🛜 **VPC: the command that moves a subnet to another route table works** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
+  - It replaces the route table the subnet has, where AWS refused the one shown before.
+- 📅 **Browser: the log groups' time picker no longer closes as you open it** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
+  - It stays off until CloudWatch's numbers are in.
 - 📨 **Browser: a name opens the right queue, topic or rule** ([#564](https://github.com/utkarsh5026/aws-analyzer/pull/564))
   - Opening something by its name alone from another thing's page no longer brings you back to that page.
   - On every service, a slow answer for a page you left no longer takes the place of the one you're on.

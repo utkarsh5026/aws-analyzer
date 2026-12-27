@@ -1197,7 +1197,10 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   embedded). `MessagingToolkit` (`messaging_tools.py`: `messaging_health`, `follow_message`, `dead_letters`,
   `queue_details`, `topic_details`, `rule_details`, over `MessagingAnalyzer`; never `ReceiveMessage`, so its prompt says
   it can't read a message; `private_text` hides subscribers' addresses, numbers and webhook paths, keeping AWS's own
-  URLs, which the commands need) names the Lambda functions whose errors say why a message failed. `CloudWatchToolkit` (`cloudwatch_tools.py`: `compare_metric`, `find_alarms`) is about every service's
+  URLs, which the commands need) names the Lambda functions whose errors say why a message failed. `VPCToolkit`
+  (`vpc_tools.py`: `find_vpcs`, `vpc_details`, `vpc_subnets`, `vpc_security`, `network_path`) reads through
+  `VPCAnalyzer`; `network_path` places a Lambda function by its own settings through `peer("lambda")`, since functions
+  share network interfaces and each names only one. `CloudWatchToolkit` (`cloudwatch_tools.py`: `compare_metric`, `find_alarms`) is about every service's
   numbers, so it reads through its own `MetricReader` (`cloudwatch_reads.py`: GetMetricData for the window and the
   same window a day and a week back, ListMetrics for a SageMaker endpoint's variants, a state machine's ARN or an HTTP
   API's stage, DescribeAlarmsForMetric, DescribeAlarms), not an analyzer; `baselines.py` (pure) holds
@@ -1205,7 +1208,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   the floor), `judge` (off when over `OFF_RATIO` times both baselines by the floor), `off_since` (the run of 5-minute
   points that were off) and `says`, the sentence the model copies. Their `summarize_*` are pure, and `results.py`'s `model_findings` / `clamp_count` and the base's
   `_region_text` / `_count_cloudwatch` are what they share. `TOOLKITS` names the built-in ones and `DEFAULT_TOOLKITS` what an
-  agent gets (all nine services); `AgentAnalyzer(toolkits=[...])` takes names, `Toolkit` subclasses or objects (a user's own too), and
+  agent gets (every service with one); `AgentAnalyzer(toolkits=[...])` takes names, `Toolkit` subclasses or objects (a user's own too), and
   `lambda_core=` / `lambda_clients=` / `prices=` go to the Lambda toolkit it makes, `s3_core=` to the S3 one, and
   `cores={name: analyzer}` to any (`_toolkit_settings`). Two toolkits can't share a tool
   name (`tools()` refuses). **A new service** is a `<service>_tools.py` here with its toolkit, its name in `TOOLKITS`
@@ -1299,7 +1302,9 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   a session (`server/agent_cases.py`, `POST /api/agent/investigations`). **Another service** is a line in `INVESTIGABLE`
   and `<Investigations service name tab>` round its page (`web/src/ui/investigate/`, pure side `lib/investigate.ts` and
   `lib/caseMap.ts`): `VerdictPanel` and `Fixes` then have the buttons and the panel by themselves.
-  `tests/fake_investigator.py` plays the model for the demo and the tests.
+  Lambda functions and VPCs have it; a tab without a verdict places `<InvestigationSlot />`.
+  `tests/fake_investigator.py` plays the model for the demo and the tests (`fake_vpc_investigator.py` for VPCs, on
+  `fake_case_parts.py`).
 - **The runtime** (`runtime.py`, `as_tool`) wraps every toolkit's tools alike: it records a `ToolCall` on the
   question's `_Run`, checks the `Budget` first (`budget.py`'s `check_budget`: tool calls, time, cost; a toolkit that
   reads logs checks `log_days` itself, as `LambdaToolkit._log_window` does), turns `_Refused` into a refusal the model
@@ -2601,7 +2606,7 @@ notebook cell and this page isn't opened from one.
   it's set, so a second run reuses them; skipped without Deno or the internet); `test_asking_through_azure_openai` runs `AzureChatOpenAI` itself over an `httpx.MockTransport` that answers as
   Azure does. `tests/test_agent_evals.py` checks the eval set
   (`.claude/skills/agent-eval`: `bank/`, over a hundred questions about demo.py's data, a module per service;
-  `grading.py`, pure; `world.py`, all ten toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
+  `grading.py`, pure; `world.py`, every toolkit's data seeded per run; `runner.py`, questions asked in parallel, a
   process each since moto's mock is process-wide; `report.py`): every case is played by `standin.py`'s `Follower`, which
   makes the case's own `route` of calls and gives its `right` answer, so a change to a tool's result or to demo.py that
   leaves a case unanswerable fails there; the evals themselves need a real model, so run `/agent-eval` before

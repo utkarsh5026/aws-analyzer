@@ -79,7 +79,8 @@ class Route:
 class RouteTable:
     """
     A route table: its Name tag, the subnets it's associated with, whether it's the VPC's main one (what a subnet with
-    no table of its own uses) and its routes.
+    no table of its own uses), its routes, and the ID of each subnet's association with it (`associations`, subnet ID ->
+    association ID), which moving the subnet to another table needs.
     """
 
     id: str
@@ -87,6 +88,7 @@ class RouteTable:
     subnets: list[str]
     is_main: bool
     routes: list[Route]
+    associations: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

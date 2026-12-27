@@ -98,7 +98,7 @@ _DATABASE, _MACHINE_LEARNING, _ANALYTICS = "#C925D1", "#01A88D", "#8C4FFF"
 _INTEGRATION, _NETWORKING = "#E7157B", "#8C4FFF"
 _SERVICES = {
     "lambda": _Service("AWS Lambda", "lambda", _COMPUTE, "lambda"),
-    "ec2": _Service("Amazon EC2", "ec2", _COMPUTE, "chip"),
+    "ec2": _Service("Amazon EC2 and VPC", "ec2", _COMPUTE, "chip"),
     "logs": _Service("Amazon CloudWatch Logs", "logs", _MANAGEMENT, "logs"),
     "cloudwatch": _Service("Amazon CloudWatch", "cloudwatch", _MANAGEMENT, "chart"),
     "s3": _Service("Amazon S3", "s3", _STORAGE, "bucket"),
@@ -183,6 +183,7 @@ _SUGGESTIONS = (
     _Suggestion(frozenset({"apigateway", "lambda"}), "Why is my API returning 5xx errors?",
                 ("apigateway", "lambda", "logs")),
     _Suggestion(frozenset({"messaging"}), "Which messages are stuck, and why?", ("sqs", "sns", "events")),
+    _Suggestion(frozenset({"vpc"}), "Can everything in my VPCs reach the internet?", ("ec2",)),
 )
 
 

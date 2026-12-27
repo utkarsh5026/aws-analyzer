@@ -2,7 +2,7 @@
 order: 3
 description: What it costs, what drives the cost, and the cheapest safe changes.
 title: Cost review
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging vpc
 target: optional
 ---
 ## With a target
@@ -48,3 +48,7 @@ Use find_vector_stores and index_details: instance types, replicas, OCUs and sto
 ## On messaging
 
 Use messaging_health and queue_details: empty receives without long polling, topics published to with no subscriptions, and request volume. EventBridge's events aren't in the estimate: say so.
+
+## On vpc
+
+Use vpc_details: NAT gateways' hours and GB, S3 or DynamoDB traffic paying a NAT gateway when a gateway endpoint is free, NAT gateways nothing uses, and interface endpoints.

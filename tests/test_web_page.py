@@ -128,7 +128,7 @@ def _demo_views() -> dict:
     demo.seed_dynamodb()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
-    SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
+    SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3", "vpc"],
                                      lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
     SERVED_AGENT["view"].core._clients["bedrock"] = bedrock_clients["clients"]["bedrock"]
     s3_core = S3Analyzer(region="us-east-1")

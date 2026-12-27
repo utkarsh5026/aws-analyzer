@@ -19,3 +19,18 @@ The VPC list on demo data, acme-prod first.
 A line per VPC: its name and range, its status in a word or two (Can't get out, Open to the internet, Low on addresses, Idle NAT gateway, Worth fixing, Empty or Healthy), what runs inside by kind, and a square per subnet, grouped by zone: green gets out through a NAT gateway, red has no way out, grey is public or reaches only endpoints, and an outline means nothing runs there. Then what its NAT gateways carried a day over the last 30 days, and what it costs a month.
 
 The views and the search narrow the list, a column header sorts it, and a click on a line opens the [VPC's page](../vpc.md#browser), with *Subnets*, *Routes*, *Security groups*, *Endpoints* and *Inside* as tabs.
+
+## What's behind a problem: Investigate { #investigate }
+
+**Investigate**, on any problem a VPC's page shows, has the agent look for its cause and tell you what to do, without leaving the page.
+{ .gist }
+
+![Investigate on acme-prod: Cause found, private-c uses the route table made for the public subnets; a map from the route table, through the internet gateway that carries only public addresses, to about 1 run in 3 of orders-etl stuck there; then the commands that give it a route table of its own, what was ruled out and what it can't explain](../images/browser-investigate-vpc-light.webp#only-light){ width="984" height="653" loading=lazy }
+![Investigate on acme-prod: Cause found, private-c uses the route table made for the public subnets; a map from the route table, through the internet gateway that carries only public addresses, to about 1 run in 3 of orders-etl stuck there; then the commands that give it a route table of its own, what was ruled out and what it can't explain](../images/browser-investigate-vpc-dark.webp#only-dark){ width="984" height="653" loading=lazy }
+
+Why orders-etl can't get out of one of its subnets, on demo data.
+{ .muted }
+
+It follows the subnet's routes, the security groups and the endpoints, and the errors of a Lambda function stuck there. The button beside the verdict takes every problem together, or reads *Look deeper* when nothing is wrong. It only reads: the commands are yours to run. [What a case shows](lambda.md#investigate) is in Lambda's guide.
+
+It can't see who changed a route or when, nor whether a packet arrived: AWS keeps those in CloudTrail and flow logs, and it says so.

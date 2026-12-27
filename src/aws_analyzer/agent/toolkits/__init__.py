@@ -1,7 +1,7 @@
 """
 The agent's toolkits: one module per AWS service (lambda_tools.py, s3_tools.py, bedrock_kb_tools.py,
 stepfunctions_tools.py, apigateway_tools.py, sagemaker_tools.py, dynamodb_tools.py, opensearch_tools.py,
-messaging_tools.py, cloudwatch_tools.py), each a Toolkit subclass (base.py) with the tools the agent can call about that
+messaging_tools.py, vpc_tools.py, cloudwatch_tools.py), each a Toolkit subclass (base.py) with the tools the agent can call about that
 service. TOOLKITS names the built-in ones;
 AgentAnalyzer(toolkits=[...]) picks which the agent gets, by name or as Toolkit objects (yours too), and
 DEFAULT_TOOLKITS is what it gets without that.
@@ -43,14 +43,15 @@ from .runbook_tools import RunbookToolkit
 from .s3_tools import S3Toolkit
 from .sagemaker_tools import SageMakerToolkit
 from .stepfunctions_tools import StepFunctionsToolkit
+from .vpc_tools import VPCToolkit
 
 TOOLKITS: dict[str, type[Toolkit]] = {"lambda": LambdaToolkit, "s3": S3Toolkit, "bedrock_kb": BedrockKBToolkit,
                                       "stepfunctions": StepFunctionsToolkit, "apigateway": APIGatewayToolkit,
                                       "sagemaker": SageMakerToolkit, "dynamodb": DynamoDBToolkit,
-                                      "opensearch": OpenSearchToolkit, "messaging": MessagingToolkit,
+                                      "opensearch": OpenSearchToolkit, "messaging": MessagingToolkit, "vpc": VPCToolkit,
                                       "cloudwatch": CloudWatchToolkit, "python": PythonToolkit}
 DEFAULT_TOOLKITS = ("lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker", "dynamodb",
-                    "opensearch", "messaging", "cloudwatch")
+                    "opensearch", "messaging", "vpc", "cloudwatch")
 
 
 def make_toolkit(spec: str | Toolkit | type[Toolkit], **settings: Any) -> Toolkit:
@@ -103,4 +104,4 @@ def make_toolkits(specs: Iterable[str | Toolkit | type[Toolkit]] | None,
 __all__ = ["DEFAULT_TOOLKITS", "TOOLKITS", "APIGatewayToolkit", "BedrockKBToolkit", "CaseToolkit",
            "CloudWatchToolkit", "DynamoDBToolkit", "InvestigatorToolkit", "LambdaToolkit", "MessagingToolkit",
            "OpenSearchToolkit", "PageToolkit", "PythonToolkit", "RunbookToolkit", "S3Toolkit", "SageMakerToolkit",
-           "StepFunctionsToolkit", "Toolkit", "default_toolkits", "make_toolkit", "make_toolkits"]
+           "StepFunctionsToolkit", "Toolkit", "VPCToolkit", "default_toolkits", "make_toolkit", "make_toolkits"]

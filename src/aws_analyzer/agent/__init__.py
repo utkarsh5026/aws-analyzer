@@ -74,7 +74,7 @@ One concern per module, so a new service's tools or a new agent capability goes 
                      Lambda's and s3_tools.py S3's, with s3_triggers, which joins the two when the agent has both;
                      bedrock_kb_tools.py is Bedrock Knowledge Bases'; stepfunctions_tools.py, apigateway_tools.py
                      (both reading the Lambda run behind a failed step or call), sagemaker_tools.py, dynamodb_tools.py,
-                     opensearch_tools.py and messaging_tools.py (SQS, SNS, EventBridge) the other services'. cloudwatch_tools.py is about every service's
+                     opensearch_tools.py, messaging_tools.py (SQS, SNS, EventBridge) and vpc_tools.py the other services'. cloudwatch_tools.py is about every service's
                      numbers: compare_metric holds one against the same hour yesterday and last week and reads the
                      alarms on it (baselines.py works it out, pure; cloudwatch_reads.py reads CloudWatch). TOOLKITS
                      (toolkits/__init__.py) names them.
@@ -258,6 +258,15 @@ from .toolkits.sagemaker_tools import (
     summarize_training_job,
     summarize_training_jobs,
 )
+from .toolkits.vpc_tools import (
+    VPC_TOOL_READS,
+    VPCToolkit,
+    summarize_path,
+    summarize_security,
+    summarize_subnets,
+    summarize_vpc,
+    summarize_vpcs,
+)
 from .toolkits.stepfunctions_tools import (
     STEPFUNCTIONS_TOOL_READS,
     StepFunctionsToolkit,
@@ -387,6 +396,8 @@ __all__ = [
     "SageMakerToolkit",
     "STEPFUNCTIONS_TOOL_READS",
     "StepFunctionsToolkit",
+    "VPCToolkit",
+    "VPC_TOOL_READS",
     "Arrivals",
     "TriggerLink",
     "PythonToolkit",
@@ -430,6 +441,11 @@ __all__ = [
     "clean_path",
     "summarize_run",
     "summarize_topic",
+    "summarize_path",
+    "summarize_security",
+    "summarize_subnets",
+    "summarize_vpc",
+    "summarize_vpcs",
     "summarize_workspace",
     "Chart",
     "CHARTS_FOLDER",

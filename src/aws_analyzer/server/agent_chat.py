@@ -73,6 +73,7 @@ TOOLKIT_OF: dict[str, str] = {
     "dynamodb": "dynamodb",
     "opensearch": "opensearch",
     "messaging": "messaging",
+    "vpc": "vpc",
 }
 
 

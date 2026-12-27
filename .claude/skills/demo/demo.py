@@ -879,7 +879,7 @@ def seed_bedrock_kb() -> dict:
                       reasons=["The knowledge base's role isn't allowed s3:GetObject on "
                                "s3://support-docs-bucket/policies/ (AccessDenied)."]),
                   job("SYNC000007", DOCS_S3, SUPPORT, 12, minutes=65, new=40, modified=0),
-                  job("SYNC000006", DOCS_S3, SUPPORT, 30, minutes=9, new=6, modified=3)],
+                  job("SYNC000006", DOCS_S3, SUPPORT, 29, minutes=9, new=6, modified=3)],
         HELP_WEB: [job("SYNC000105", HELP_WEB, SUPPORT, 1, minutes=41, scanned=212, metadata=0, new=5, modified=11),
                    job("SYNC000104", HELP_WEB, SUPPORT, 8, minutes=39, scanned=207, metadata=0, new=0, modified=3)],
         CRM_S3: [],

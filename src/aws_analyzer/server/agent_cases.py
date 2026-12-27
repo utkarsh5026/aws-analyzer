@@ -33,7 +33,7 @@ class Investigable:
     page: str
 
 
-INVESTIGABLE = {"lambda_functions": Investigable("Lambda function", "function")}
+INVESTIGABLE = {"lambda_functions": Investigable("Lambda function", "function"), "vpc": Investigable("VPC", "vpc")}
 
 
 class IssueRequest(BaseModel):
