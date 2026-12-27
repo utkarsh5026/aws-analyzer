@@ -20,6 +20,8 @@ from ..models import _EPOCH, DataSourceInfo, DocumentSummary, IngestionJob, Know
 from ..analysis.parsing import _with_errors, parse_data_source, parse_ingestion_job, parse_knowledge_base
 from ..analysis.deciding import summarize_documents
 
+_REASONS_MOST = 10
+
 
 class _KnowledgeBaseReads:
     """
@@ -354,9 +356,17 @@ class _KnowledgeBaseReads:
         for ds in self._pick_sources(kb_id, data_source):
             jobs += self._recent_jobs(kb_id, ds.id, n)
         jobs = sorted(jobs, key=lambda j: j.started or _EPOCH, reverse=True)[:n]
-        for job in [j for j in jobs if j.status == "FAILED" or j.failed][:10]:
-            self._add_reasons(kb_id, job)
+        self.add_sync_reasons(kb_id, jobs)
         return jobs
+
+    def add_sync_reasons(self, kb_id: str, jobs: list[IngestionJob]) -> None:
+        """
+        Fills in why the newest of these syncs failed, or left files out, where it isn't known yet.
+        """
+        failed = [job for job in jobs if job.status == "FAILED" or job.failed]
+        for job in failed[:_REASONS_MOST]:
+            if not job.failure_reasons:
+                self._add_reasons(kb_id, job)
 
     def documents(
         self,

@@ -6,6 +6,7 @@
 
 import { useState } from "preact/hooks";
 import type { HourUse, WarehousePage } from "../../api/redshift";
+import { daysWords, inDays } from "../../lib/dayWindow";
 import { dayTicks, momentWords, percentWords } from "../../lib/ecs";
 import { hourPath, idleStretches, isServerless, rpuTop, rpuWords, wasUsed } from "../../lib/redshift";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
@@ -145,7 +146,7 @@ function Pointed({ hour, x, onServerless }: { hour: HourUse; x: number; onServer
 
 function chartLabel(page: WarehousePage): string {
   const { cpu_peak: cpu, disk, rpu_hours: used } = page.numbers;
-  if (isServerless(page.warehouse.ref)) return `${rpuWords(used ?? 0)} RPU-hours used in ${page.days} days`;
+  if (isServerless(page.warehouse.ref)) return `${rpuWords(used ?? 0)} RPU-hours used ${inDays(page)}`;
   return `CPU reached ${percentWords(cpu)} in its busiest hour, and its disk is ${percentWords(disk)} full`;
 }
 
@@ -218,7 +219,7 @@ function Keys({ onServerless }: { onServerless: boolean }) {
 /** The chart, or why there's none. */
 export function UseChart({ page }: { page: WarehousePage }) {
   const [box, width] = useWidth<HTMLDivElement>();
-  const days = `${page.days} day${page.days === 1 ? "" : "s"}`;
+  const days = `${daysWords(page)}`;
   return (
     <section class={`${OV_PANEL} aa-rs-use ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="How hard it worked">
       <div class={OV_PANEL_HEAD}>

@@ -7,6 +7,7 @@
 import { Fragment } from "preact";
 import type { DeadLetterRow, MessagingPage, WaitingRow } from "../../api/messaging";
 import { Commands } from "../../blocks/Findings";
+import { type DayWindow, lastDays } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { deadLettersPage, durationWords, lifeUsed, QUEUE_KIND, thingPage } from "../../lib/messagingPage";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
@@ -28,7 +29,7 @@ function catchesWords(row: DeadLetterRow): string {
   return `kept ${durationWords(row.kept_s)} · catches ${row.catches.join(", ") || "nothing yet"}`;
 }
 
-function DeadRow({ row, days }: { row: DeadLetterRow; days: number }) {
+function DeadRow({ row, days }: { row: DeadLetterRow; days: DayWindow }) {
   const isHolding = row.messages > 0;
   return (
     <li class="aa-mx-dlq tw:py-2 tw:[&+&]:border-t tw:[&+&]:border-line">
@@ -58,7 +59,7 @@ function DeadRow({ row, days }: { row: DeadLetterRow; days: number }) {
   );
 }
 
-function DeadLetters({ rows, days }: { rows: DeadLetterRow[]; days: number }) {
+function DeadLetters({ rows, days }: { rows: DeadLetterRow[]; days: DayWindow }) {
   const holding = rows.find((row) => row.messages > 0);
   return (
     <section class={`${OV_PANEL} aa-mx-dead ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="Dead letters">
@@ -92,7 +93,7 @@ function waitingTone(row: WaitingRow): string {
   return row.has_reader ? "" : " aa-tone-warn";
 }
 
-function WaitingBar({ row, most, days }: { row: WaitingRow; most: number; days: number }) {
+function WaitingBar({ row, most, days }: { row: WaitingRow; most: number; days: DayWindow }) {
   return (
     <>
       <dt class="tw:font-mono tw:text-[.76rem] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">
@@ -115,7 +116,7 @@ function unreadNote(rows: WaitingRow[]): string {
   return `${unread.name} has nothing reading it${waited}.`;
 }
 
-function Waiting({ rows, days }: { rows: WaitingRow[]; days: number }) {
+function Waiting({ rows, days }: { rows: WaitingRow[]; days: DayWindow }) {
   const total = rows.reduce((sum, row) => sum + row.waiting, 0);
   const most = Math.max(1, ...rows.map((row) => row.waiting));
   const note = unreadNote(rows);
@@ -143,7 +144,7 @@ function costLead(page: MessagingPage): string {
   const [dearest] = page.cost;
   if (!dearest || !page.monthly) return "";
   const percent = Math.round((dearest.monthly / page.monthly) * PERCENT);
-  return `${dearest.label} is ${percent}% of it. At us-east-1 list prices, from the last ${page.days} days.`;
+  return `${dearest.label} is ${percent}% of it. At us-east-1 list prices, from ${lastDays(page)}.`;
 }
 
 function Cost({ page }: { page: MessagingPage }) {
@@ -180,8 +181,8 @@ function Cost({ page }: { page: MessagingPage }) {
 export function OverviewSide({ page }: { page: MessagingPage }) {
   return (
     <aside class="aa-mx-side tw:sticky tw:top-4 tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
-      <DeadLetters rows={page.dead_letters} days={page.days} />
-      <Waiting rows={page.waiting} days={page.days} />
+      <DeadLetters rows={page.dead_letters} days={page} />
+      <Waiting rows={page.waiting} days={page} />
       <Cost page={page} />
     </aside>
   );

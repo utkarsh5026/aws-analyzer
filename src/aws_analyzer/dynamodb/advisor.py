@@ -323,7 +323,7 @@ def _writes_cost(info: TableInfo, metrics: TableMetrics | None, share: float, pr
         return capacity_cost(info.read_capacity or 1, info.write_capacity or 1, prices)
     if metrics is None:
         return None
-    return request_cost(0.0, (metrics.write_units or 0.0) * share, prices) * HOURS_PER_MONTH / metrics.hours
+    return request_cost(0.0, (metrics.write_units or 0.0) * share, prices) * HOURS_PER_MONTH / metrics.hours_covered
 
 
 def _idea_notes(info: TableInfo, partition: str, seen: _Seen, sort: str) -> list[str]:

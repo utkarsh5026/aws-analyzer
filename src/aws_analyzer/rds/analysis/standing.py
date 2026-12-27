@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..._kit.days import over_days
 from ..._kit.fmt import _fmt_dt, _plural, human_money
 from ..models import DatabaseFacts
 from .cost import instances_cost, monthly_cost
@@ -104,7 +105,7 @@ def _unused(facts: DatabaseFacts, prices: dict[str, float]) -> Standing | None:
         return None
     cost = instances_cost(facts, prices)
     price = f", and it costs {human_money(cost)} a month" if cost else ""
-    window = _plural(facts.days, "day")
+    window = over_days(facts.days, facts.until)
     return Standing("Not used", "warn", f"nobody connected in {window}", f"Nobody connected in {window}{price}",
                     "A database is billed for its instances every hour, used or not, until it's stopped or deleted.")
 

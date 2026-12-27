@@ -7,12 +7,15 @@
 
 import type { FunctionList, ListedFunction, ListStep } from "../api/functions";
 import { changedAgo } from "./ago";
+import { type DayWindow, dayLimits, dayQuery, inDays, isOver, shortDays } from "./dayWindow";
 import { matchesTyped } from "./pasted";
 import { EVERY_REGION } from "./regions";
 import { routeFor } from "./route";
 
 export const LAMBDA = "lambda_functions";
 export const LIST_PAGE = "list";
+/** The days the list and a function's Overview can read. */
+export const LIST_DAY_LIMITS = dayLimits("calendar", 30, 90);
 export { EVERY_REGION };
 export const STEPS: ListStep[] = ["list", "numbers", "extras"];
 
@@ -223,9 +226,9 @@ export function savingLine(fn: ListedFunction): string {
 const DAY_MS = 86_400_000;
 
 /** When a function was last called, by UTC day as CloudWatch counts: 'today', 'yesterday', '3d ago', 'not in 30d'. */
-export function lastCalled(fn: ListedFunction, days: number, now = Date.now()): string {
+export function lastCalled(fn: ListedFunction, days: DayWindow, now = Date.now()): string {
   if (fn.calls === null) return "";
-  if (!fn.last_called) return `not in ${days}d`;
+  if (!fn.last_called) return isOver(days, new Date(now)) ? `not ${inDays(days)}` : `not in ${days.days}d`;
   const today = Math.floor(now / DAY_MS);
   const back = today - Math.floor(Date.parse(fn.last_called) / DAY_MS);
   if (back <= 0) return "today";
@@ -242,20 +245,21 @@ export interface GlanceFact {
  * The six facts a picked function shows before anything more is read, all from the list: its memory, timeout, when it
  * was last deployed, and over the list's days its calls, average run and cost a month.
  */
-export function glanceFacts(fn: ListedFunction, days: number, now = Date.now()): GlanceFact[] {
+export function glanceFacts(fn: ListedFunction, days: DayWindow, now = Date.now()): GlanceFact[] {
   return [
     { label: "Memory", value: `${fn.memory_mb.toLocaleString("en-US")} MB` },
     { label: "Timeout", value: `${fn.timeout_s} s` },
     { label: "Last deploy", value: changedAgo(fn.last_modified, now) || "—" },
-    { label: `Calls, ${days}d`, value: shortCount(fn.calls) },
+    { label: `Calls, ${shortDays(days)}`, value: shortCount(fn.calls) },
     { label: "Avg run", value: runTime(fn.avg_ms) },
     { label: "Cost / month", value: monthlyMoney(fn.monthly_cost) },
   ];
 }
 
 /** GET of a function's page, what Analyze reads: its settings, triggers, numbers and findings. */
-export function analyzeAddress(name: string): string {
-  return `api/${LAMBDA}/functions/${encodeURIComponent(name)}`;
+export function analyzeAddress(name: string, days: DayWindow): string {
+  const query = new URLSearchParams(dayQuery(days));
+  return `api/${LAMBDA}/functions/${encodeURIComponent(name)}?${query.toString()}`;
 }
 
 /** The step to read after the ones done, or null once every step is. */
@@ -271,16 +275,17 @@ export const READING_WORDS: Record<ListStep, string> = {
 };
 
 /** GET /api/lambda_functions/functions for a region and step ('' the server's own region). */
-export function listAddress(region: string, step: ListStep, refresh = false): string {
+export function listAddress(region: string, step: ListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (region) query.set("region", region);
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${LAMBDA}/functions?${query.toString()}`;
 }
 
-/** The list page's address, for a region ('' the server's own). */
-export function listPage(region = ""): string {
-  return routeFor(LAMBDA, LIST_PAGE, region ? { region } : {});
+/** The list page's address, for a region ('' the server's own), on the days written as `window`. */
+export function listPage(region = "", window: Record<string, string> = {}): string {
+  return routeFor(LAMBDA, LIST_PAGE, region ? { region, ...window } : window);
 }
 
 /**

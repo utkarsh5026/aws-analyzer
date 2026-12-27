@@ -153,9 +153,7 @@ describe("the calendar", () => {
   it("lays a month out in weeks from Monday, marking a range's ends and the days between", () => {
     const cells = monthCells(
       { year: 2026, month: 10 },
-      { kind: "span", from: "2026-11-25", to: "2026-12-01" },
-      null,
-      now,
+      { window: { kind: "span", from: "2026-11-25", to: "2026-12-01" }, pending: null, now },
     );
     expect(cells.length % 7).toBe(0);
     expect(cells[0]?.day).toBe("2026-10-26");
@@ -167,9 +165,15 @@ describe("the calendar", () => {
   });
 
   it("marks a stretch from the day it starts, and separate days one by one", () => {
-    const stretch = monthCells({ year: 2026, month: 10 }, { kind: "recent", since: "3d" }, null, now);
+    const stretch = monthCells(
+      { year: 2026, month: 10 },
+      { window: { kind: "recent", since: "3d" }, pending: null, now },
+    );
     expect(stretch.find((cell) => cell.day === "2026-11-28")?.mark).toBe("start");
-    const days = monthCells({ year: 2026, month: 10 }, { kind: "days", days: ["2026-11-09"] }, null, now);
+    const days = monthCells(
+      { year: 2026, month: 10 },
+      { window: { kind: "days", days: ["2026-11-09"] }, pending: null, now },
+    );
     expect(days.filter((cell) => cell.mark).map((cell) => cell.day)).toEqual(["2026-11-09"]);
   });
 

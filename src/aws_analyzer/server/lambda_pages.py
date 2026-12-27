@@ -28,13 +28,14 @@ the page shows a call as code to run or copy and never reads Python. Environment
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.answers import QuickAnswer
 from .._kit.blockjson import _prose_parts
+from .._kit.days import last_days
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 from .._kit.text import _clip
@@ -122,6 +123,7 @@ class FunctionPage:
     prices: str
     findings: list[PageFinding]
     days: int
+    until: date | None
     read_at: datetime
     verdict: Verdict
     change: dict[str, Any] | None
@@ -278,11 +280,13 @@ def _settings_json(settings: FunctionSettings) -> dict[str, Any]:
     return shown
 
 
-def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> FunctionPage:
+def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30,
+                  until: date | None = None) -> FunctionPage:
     """
-    A function's page, from describe() and the pure analysis function_info() draws.
+    A function's page, over the last `days` days (or those up to the day `until`), from describe() and the pure
+    analysis function_info() draws.
     """
-    detail = core.describe(ref.name, region=ref.region, days=days)
+    detail = core.describe(ref.name, region=ref.region, days=days, until=until)
     fn, metrics = detail.function, detail.metrics
     now = _utcnow()
     limits = connection_limits(detail, detail.queues)
@@ -301,8 +305,8 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
         limits=[asdict(limit) for limit in limits], metrics=None if metrics is None else asdict(metrics),
         monthly_cost=cost,
         cost_workings=workings,
-        prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days,
-        read_at=now, verdict=overview_verdict(detail, marks, warnings, now, window=f"{days} days"),
+        prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days, until=until,
+        read_at=now, verdict=overview_verdict(detail, marks, warnings, now, window=last_days(days, until)),
         change=_change_json(change),
         passing=passing_checks(detail, marks, status, limits),
         settings=_settings_json(function_settings(detail, status, marks)), cost_verdict=cost_verdict(workings),

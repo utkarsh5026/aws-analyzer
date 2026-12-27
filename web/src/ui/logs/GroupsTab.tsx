@@ -12,10 +12,13 @@ import { Commands } from "../../blocks/Findings";
 import { cliCommands } from "../../blocks/findingParts";
 import { readAgo } from "../../lib/ago";
 import { countWords } from "../../lib/apiPage";
-import { type GroupOrder, groupLinesPage, keptWords, listedGroups, toggleGroup } from "../../lib/logsPage";
+import { askedDays, type DayWindow, dayLimits, dayQuery, shortDays } from "../../lib/dayWindow";
+import { GROUPS_TAB, type GroupOrder, groupLinesPage, keptWords, listedGroups, toggleGroup } from "../../lib/logsPage";
 import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
+import { routeFor } from "../../lib/route";
 import { money } from "../../lib/s3Plans";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { FL_SEARCH } from "../listLook";
 import { B_NOTE, CHIP, GHOST, OV_ENTER, QUIET, RUN } from "../look";
@@ -42,6 +45,9 @@ const NAME = [
 const OPENER = "tw:p-0 tw:border-0 tw:[background:none] tw:text-muted tw:cursor-pointer tw:in-aria-expanded:rotate-180";
 const DASH = "—";
 const TREND_HEIGHT = 18;
+
+/** The days the groups' lines can be counted over. */
+const DAY_LIMITS = dayLimits("calendar", 7, 90);
 
 function Trend({ days }: { days: number[] }) {
   const most = Math.max(...days, 0);
@@ -170,7 +176,7 @@ function Strip({ page }: { page: GroupsPage }) {
 interface TableProps {
   groups: ListedGroup[];
   order: GroupOrder;
-  days: number;
+  days: DayWindow;
   picked: string[];
   onOrder: (order: GroupOrder) => void;
   onPick: (picked: string[]) => void;
@@ -196,7 +202,7 @@ function Table({ groups, order, days, picked, onOrder, onPick }: TableProps) {
           {sorter("name", "Log group", "tw:text-left")}
           <span>Keeps lines</span>
           {sorter("stored", "Stored", "tw:text-right")}
-          {sorter("lines", `Lines, ${days} days`, "tw:text-right")}
+          {sorter("lines", `Lines · ${shortDays(days)}`, "tw:text-right")}
           {sorter("cost", "A month", "tw:text-right")}
           <span />
         </div>
@@ -265,7 +271,7 @@ function Listing({ page }: { page: GroupsPage }) {
         ))}
       </div>
       {groups.length ? (
-        <Table groups={groups} order={order} days={page.days} picked={picked} onOrder={setOrder} onPick={setPicked} />
+        <Table groups={groups} order={order} days={page} picked={picked} onOrder={setOrder} onPick={setPicked} />
       ) : (
         <Nothing>No log group matches.</Nothing>
       )}
@@ -275,7 +281,7 @@ function Listing({ page }: { page: GroupsPage }) {
 }
 
 function readingWords(isListed: boolean): string {
-  return isListed ? "Reading a week of CloudWatch's numbers…" : "Listing the log groups…";
+  return isListed ? "Reading CloudWatch's numbers…" : "Listing the log groups…";
 }
 
 /** When it was read, and what CloudWatch bills for the numbers. */
@@ -284,12 +290,19 @@ function readWords(page: GroupsPage): string {
   return page.metrics_read ? `${read}, ${whole(page.metrics_read)} metrics for about ${money(page.read_cost)}` : read;
 }
 
-export function GroupsTab({ onRegion }: { onRegion: (region: string) => void }) {
+interface GroupsTabProps {
+  args: Record<string, string>;
+  onRegion: (region: string) => void;
+}
+
+export function GroupsTab({ args, onRegion }: GroupsTabProps) {
+  const days = askedDays(args, DAY_LIMITS);
+  const window = new URLSearchParams(dayQuery(days)).toString();
   const [readings, setReadings] = useState(0);
   const again = readings ? `&refresh=true&n=${readings}` : "";
-  const list = useRead<GroupsPage>(`api/cloudwatch_logs/groups?step=list${again}`);
+  const list = useRead<GroupsPage>(`api/cloudwatch_logs/groups?step=list&${window}${again}`);
   const activity = useRead<GroupsPage>(
-    list.data ? `api/cloudwatch_logs/groups?step=activity${readings ? `&n=${readings}` : ""}` : null,
+    list.data ? `api/cloudwatch_logs/groups?step=activity&${window}${readings ? `&n=${readings}` : ""}` : null,
   );
   const page = activity.data ?? list.data;
   const error = list.error || activity.error;
@@ -300,6 +313,13 @@ export function GroupsTab({ onRegion }: { onRegion: (region: string) => void }) 
   return (
     <>
       <div class="tw:flex tw:items-center tw:gap-3">
+        <DaysPicker
+          id="log-group-days"
+          days={days}
+          limits={DAY_LIMITS}
+          hrefFor={(picked) => routeFor("cloudwatch_logs", GROUPS_TAB, picked)}
+          disabled={isReading}
+        />
         <span class={QUIET} role="status">
           {isReading ? readingWords(Boolean(list.data)) : ""}
         </span>
@@ -310,6 +330,7 @@ export function GroupsTab({ onRegion }: { onRegion: (region: string) => void }) 
           Read again
         </button>
       </div>
+      <PastDays days={days} now="What they store and how long they keep it" />
       {error ? <Trouble>{`Couldn't read the log groups: ${error}`}</Trouble> : null}
       {!page && isReading ? <Waiting service="cloudwatch_logs">Listing the region's log groups…</Waiting> : null}
       {page ? (

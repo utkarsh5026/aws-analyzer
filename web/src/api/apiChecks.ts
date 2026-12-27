@@ -221,6 +221,7 @@ export interface ErrorDay {
 export interface ChangesPage {
   api: TabApi;
   days: number;
+  until?: string | null;
   verdict: TabVerdict;
   daily: ErrorDay[];
   /** The day errors began, null when they didn't jump. */

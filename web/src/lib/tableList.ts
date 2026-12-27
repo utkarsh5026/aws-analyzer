@@ -6,9 +6,10 @@
  */
 
 import type { ListedTable, TableListing, TableListStep } from "../api/tableList";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
-import { DYNAMODB, tablePage, tablePageForAction, unitsWords } from "./tablePage";
+import { DYNAMODB, drawnUnits, tablePage, tablePageForAction, unitsWords } from "./tablePage";
 
 export { monthlyMoney, tookWords };
 
@@ -151,8 +152,9 @@ export function billingWords(table: ListedTable): { label: string; detail: strin
 
 /** Each hour's bar, 0 to 1 of the busiest hour; [] when nothing was read or written. */
 export function hourHeights(trend: number[]): number[] {
-  const busiest = Math.max(0, ...trend);
-  return busiest ? trend.map((units) => units / busiest) : [];
+  const drawn = drawnUnits(trend);
+  const busiest = Math.max(0, ...drawn);
+  return busiest ? drawn.map((units) => units / busiest) : [];
 }
 
 /** The table the banner leads with: the first, in problems-first order, with a warning; undefined with none. */
@@ -173,9 +175,10 @@ export function nextStep(listing: TableListing): TableListStep | null {
 }
 
 /** GET /api/dynamodb/tables for a step. */
-export function listAddress(step: TableListStep, refresh = false): string {
+export function listAddress(step: TableListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${DYNAMODB}/tables?${query.toString()}`;
 }
 
@@ -191,7 +194,7 @@ const STEP_WORDS: Record<TableListStep, { label: string; title: string }> = {
   list: { label: "Tables and settings", title: "Reading every table's keys, indexes, billing and backups…" },
   numbers: {
     label: "Reads and writes",
-    title: "Reading the last 24 hours' reads, writes and throttles from CloudWatch…",
+    title: "Reading the reads, writes and throttles from CloudWatch…",
   },
 };
 

@@ -25,7 +25,8 @@ command to copy.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
+from .._kit.days import day_end, is_past
 from .._kit.fmt import _utcnow
 from ..apigateway.analysis import ApiVerdict, Backend, Cause, CostPart, RouteLine, api_overview, cost_parts
 from ..apigateway.analysis.answers import gate_answers
@@ -99,6 +100,7 @@ class ApiPage:
 
     api: PageApi
     days: int
+    until: date | None
     read_at: datetime
     verdict: ApiVerdict
     numbers: PageNumbers | None
@@ -137,12 +139,11 @@ def _page_numbers(api: Api, numbers: ApiNumbers | None) -> PageNumbers | None:
 
 def _days(numbers: ApiNumbers | None, read_at: datetime) -> list[ApiDay]:
     """
-    Each UTC day the numbers cover, the oldest first and today last, as CloudWatch's daily numbers are counted.
+    Each UTC day the numbers cover, the oldest first, as CloudWatch's daily numbers are counted.
     """
     if numbers is None:
         return []
-    today = read_at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    first = today - timedelta(days=numbers.days - 1)
+    first = day_end(numbers.until, read_at) - timedelta(days=numbers.days)
     return [ApiDay((first + timedelta(days=index)).date().isoformat(), requests, errors)
             for index, (requests, errors) in enumerate(zip(numbers.daily_requests, numbers.daily_5xx))]
 
@@ -177,7 +178,7 @@ def api_page(report: ApiReport, errors: ErrorReport | None, prices: dict[str, fl
     calls = errors.page.calls if errors is not None and errors.page is not None else []
     steps = gate_counts(calls, report.stage)
     return ApiPage(
-        api=_page_api(api, report), days=report.days, read_at=read_at, verdict=overview.verdict,
+        api=_page_api(api, report), days=report.days, until=report.until, read_at=read_at, verdict=overview.verdict,
         numbers=_page_numbers(api, report.numbers), daily=_days(report.numbers, read_at), routes=overview.routes,
         routes_from=overview.routes_from, backends=overview.backends, causes=overview.causes,
         causes_from=overview.causes_from, findings=page_findings(overview.findings), passing=overview.passing,
@@ -186,6 +187,16 @@ def api_page(report: ApiReport, errors: ErrorReport | None, prices: dict[str, fl
         answers=_answers(report, errors, read_at) + page_answers(gate_answers(steps, calls)),
         errors={**api.errors, **report.errors, **read_errors},
     )
+
+
+def log_window(until: date | None) -> dict[str, str]:
+    """
+    Which of the access log goes beside the numbers: the last ERRORS_SINCE, or the last day of a window that's over.
+    """
+    if not is_past(until):
+        return {"since": ERRORS_SINCE}
+    end = day_end(until)
+    return {"since": (end - timedelta(days=1)).isoformat(), "until": end.isoformat()}
 
 
 class ApiPages:
@@ -197,11 +208,12 @@ class ApiPages:
         self.runner = runner
         self.reads = reads or ApiReads(runner)
 
-    def page(self, name: str, *, stage: str = "", days: int = 7, refresh: bool = False) -> ApiPage:
+    def page(self, name: str, *, stage: str = "", days: int = 7, until: date | None = None,
+             refresh: bool = False) -> ApiPage:
         """
-        One API's page over the last `days` days (1 to MOST_DAYS) on a stage (its main one when ''), from what's
-        kept unless it's older than READ_KEPT or `refresh`.
+        One API's page over the last `days` days (1 to MOST_DAYS), or those up to the day `until`, on a stage (its
+        main one when ''), from what's kept unless it's older than READ_KEPT or `refresh`.
         """
-        report = self.reads.report(name, stage=stage, days=days, refresh=refresh)
-        log = self.reads.log(report, since=ERRORS_SINCE, refresh=refresh)
+        report = self.reads.report(name, stage=stage, days=days, until=until, refresh=refresh)
+        log = self.reads.log(report, **log_window(until), refresh=refresh)
         return api_page(report, log.report, self.reads.core().prices, _utcnow(), log.errors)

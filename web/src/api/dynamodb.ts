@@ -81,6 +81,9 @@ export interface TablePage {
   errors: Record<string, string>;
   /** What Nim answers when asked; empty when nothing's wrong. */
   answers: NimAnswer[];
+  /** The days its traffic is of, and the last of them when they're over. */
+  days: number;
+  until: string | null;
 }
 
 export interface ItemCell {

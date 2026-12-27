@@ -6,6 +6,7 @@
 
 import type { ApiPage, Backend, RouteLine } from "../api/apigateway";
 import type { Action } from "../blocks/types";
+import { askedDays, type DayWindow, dayArgs, dayLimits } from "./dayWindow";
 import { pageRoute, routeFor } from "./route";
 
 export const APIGATEWAY = "apigateway";
@@ -21,6 +22,9 @@ export const CHECKUP_TAB = "checkup";
 export const CHANGES_TAB = "changes";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 30;
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
+/** The days its pages can read. */
+export const DAY_LIMITS = dayLimits("calendar", DEFAULT_DAYS, MOST_DAYS);
 
 const PERCENT = 100;
 const MS_PER_SECOND = 1000;
@@ -144,19 +148,17 @@ export function apiTabOf(args: Record<string, string>): ApiTab {
   return API_TABS.find((tab) => tab.key === args.tab) ?? (API_TABS[0] as ApiTab);
 }
 
-/** The days an address asks for (days=), DEFAULT_DAYS when it asks for none or a number out of range. */
-export function daysOf(args: Record<string, string>): number {
-  const days = Number(args.days);
-  const isUsable = Number.isInteger(days) && days >= 1 && days <= MOST_DAYS;
-  return isUsable ? days : DEFAULT_DAYS;
+/** The days an address asks for: since= and until=, the usual ones when it asks for none. */
+export function daysOf(args: Record<string, string>): DayWindow {
+  return askedDays(args, DAY_LIMITS);
 }
 
 /** An API's page on a tab (the Overview when ''), on a stage (its main one when ''), for `days` days. */
-export function apiPage(name: string, tab = "", stage = "", days = DEFAULT_DAYS): string {
+export function apiPage(name: string, tab = "", stage = "", days: DayWindow = USUAL): string {
   const args: Record<string, string> = {};
   if (tab && tab !== OVERVIEW_TAB) args.tab = tab;
   if (stage) args.stage = stage;
-  if (days !== DEFAULT_DAYS) args.days = String(days);
+  Object.assign(args, dayArgs(days, DEFAULT_DAYS));
   return pageRoute(APIGATEWAY, API_KIND, name, args);
 }
 
@@ -183,7 +185,7 @@ export function apiPlaceOfCommand(command: string, args: Record<string, string>)
   const options: Record<string, string> = tab === OVERVIEW_TAB ? {} : { tab };
   if (args.stage) options.stage = args.stage;
   const days = daysOf(args);
-  if (days !== DEFAULT_DAYS) options.days = String(days);
+  Object.assign(options, dayArgs(days, DEFAULT_DAYS));
   for (const [key, value] of Object.entries(tabOptions(tab, args))) if (value) options[key] = value;
   return pageRoute(APIGATEWAY, API_KIND, args.name, options);
 }
@@ -229,7 +231,7 @@ export function apiLabelFor(action: Action): string {
 export function apiVerdictLinks(page: ApiPage): { label: string; href: string; isPrimary: boolean }[] {
   const name = page.api.name;
   const stage = page.api.stage;
-  const at = (tab: string) => apiPage(name, tab, stage, page.days);
+  const at = (tab: string) => apiPage(name, tab, stage, page);
   if (page.verdict.tone === "bad") {
     return [
       { label: "See why calls fail", href: at("errors"), isPrimary: true },

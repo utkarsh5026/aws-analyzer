@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import difflib
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import day_end
 from .._kit.errors import _error_code, _Hint
 from .._kit.fmt import _utcnow
 
@@ -34,13 +35,6 @@ _PERMISSIONS = {"subnets": "ec2:DescribeSubnets", "routes": "ec2:DescribeRouteTa
                 "endpoints": "ec2:DescribeVpcEndpoints", "groups": "ec2:DescribeSecurityGroups",
                 "interfaces": "ec2:DescribeNetworkInterfaces", "flow_logs": "ec2:DescribeFlowLogs",
                 "metrics": "cloudwatch:GetMetricData"}
-
-
-def _midnight_after(moment: datetime) -> datetime:
-    """
-    The UTC midnight that ends the day `moment` is in, so a window of whole days includes today.
-    """
-    return moment.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
 
 
 def _vpc_filter(vpc_id: str) -> list[dict[str, Any]]:
@@ -239,15 +233,15 @@ class VPCAnalyzer(_BaseAnalyzer):
                               Filter=[{"Name": "resource-id", "Values": [vpc_id]}]),
         }
 
-    def read(self, vpc: str, *, days: int = DEFAULT_DAYS, traffic: bool = True) -> VpcFacts:
+    def read(self, vpc: str, *, days: int = DEFAULT_DAYS, until: date | None = None, traffic: bool = True) -> VpcFacts:
         """
         Everything about one VPC: its subnets, route tables, gateways, endpoints, security groups, network interfaces
         and flow logs, and (unless traffic=False) how much its NAT gateways carried a day over the last `days` whole
-        UTC days, from CloudWatch.
+        UTC days (up to the day `until` when it's given), from CloudWatch.
         """
         found = self.find(vpc)
         errors: dict[str, str] = {}
-        facts = VpcFacts(self.region, found, **self._parts(found.id, errors), days=days, errors=errors)
+        facts = VpcFacts(self.region, found, **self._parts(found.id, errors), days=days, until=until, errors=errors)
         mark_own_interfaces(facts.interfaces, facts.nat_gateways, facts.endpoints)
         if traffic:
             self.add_traffic(facts)
@@ -262,16 +256,17 @@ class VPCAnalyzer(_BaseAnalyzer):
         if not running:
             return
         try:
-            facts.nat_bytes, facts.nat_daily = self.nat_traffic(running, days=facts.days)
+            facts.nat_bytes, facts.nat_daily = self.nat_traffic(running, days=facts.days, until=facts.until)
         except ClientError as error:
             facts.errors["metrics"] = _error_code(error)
         except BotoCoreError as error:
             facts.errors["metrics"] = type(error).__name__
 
-    def read_all(self, *, days: int = DEFAULT_DAYS) -> list[VpcFacts]:
+    def read_all(self, *, days: int = DEFAULT_DAYS, until: date | None = None) -> list[VpcFacts]:
         """
         Every VPC in the region with its parts, as read() gives one, from one Describe call per kind of part however
-        many VPCs there are. The NAT gateways' traffic isn't read: add_traffic() adds it to each.
+        many VPCs there are. The NAT gateways' traffic isn't read: add_traffic() adds it to each, over the last `days`
+        or those up to the day `until`.
         """
         vpcs = [parse_vpc(item) for item in self._describe("describe_vpcs", "Vpcs")]
         errors: dict[str, str] = {}
@@ -291,7 +286,7 @@ class VPCAnalyzer(_BaseAnalyzer):
         found = []
         for vpc in vpcs:
             facts = VpcFacts(
-                self.region, vpc, days=days, errors=dict(errors),
+                self.region, vpc, days=days, until=until, errors=dict(errors),
                 subnets=[parse_subnet(item) for item in subnets.get(vpc.id, [])],
                 route_tables=[parse_route_table(item) for item in tables.get(vpc.id, [])],
                 nat_gateways=_still_there([parse_nat_gateway(item) for item in nats.get(vpc.id, [])]),
@@ -304,13 +299,14 @@ class VPCAnalyzer(_BaseAnalyzer):
             found.append(facts)
         return found
 
-    def nat_traffic(self, nats: list[NatGateway], *, days: int = DEFAULT_DAYS) -> tuple[dict[str, float],
-                                                                                        list[DayBytes]]:
+    def nat_traffic(self, nats: list[NatGateway], *, days: int = DEFAULT_DAYS,
+                    until: date | None = None) -> tuple[dict[str, float], list[DayBytes]]:
         """
-        How many bytes each NAT gateway carried over the last `days` whole UTC days (out to the internet and back),
-        and every NAT added up a day at a time. CloudWatch bills a metric asked for, not its points.
+        How many bytes each NAT gateway carried over the last `days` whole UTC days, up to the day `until` when it's
+        given (out to the internet and back), and every NAT added up a day at a time. CloudWatch bills a metric asked
+        for, not its points.
         """
-        end = _midnight_after(_utcnow())
+        end = day_end(until, _utcnow())
         start = end - timedelta(days=days)
         queries = [{"Id": f"m{i}", "MetricStat": {"Metric": {"Namespace": "AWS/NATGateway", "MetricName": name,
                                                               "Dimensions": [{"Name": "NatGatewayId",

@@ -4,6 +4,7 @@
  */
 
 import type { HourUse, UsageLimit, WarehousePage } from "../api/redshift";
+import { askedDays, type DayWindow, dayArgs, dayLimits, dayQuery } from "./dayWindow";
 import { pageRoute } from "./route";
 
 export const REDSHIFT = "redshift";
@@ -16,6 +17,9 @@ export const EVENTS_TAB = "events";
 export const SETTINGS_TAB = "settings";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 14;
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
+/** The days its pages can read. */
+export const DAY_LIMITS = dayLimits("rolling", DEFAULT_DAYS, MOST_DAYS);
 const SERVERLESS = "serverless";
 const GB_PER_TB = 1024;
 const PERCENT = 100;
@@ -85,23 +89,22 @@ export function warehouseTabOf(args: Record<string, string>): WarehouseTab {
   return WAREHOUSE_TABS.find((tab) => tab.key === args.tab) ?? (WAREHOUSE_TABS[0] as WarehouseTab);
 }
 
-/** The days an address asks for (days=), DEFAULT_DAYS when it asks for none or a number out of range. */
-export function daysOf(args: Record<string, string>): number {
-  const days = Number(args.days);
-  return Number.isInteger(days) && days >= 1 && days <= MOST_DAYS ? days : DEFAULT_DAYS;
+/** The days an address asks for: since= and until=, the usual ones when it asks for none. */
+export function daysOf(args: Record<string, string>): DayWindow {
+  return askedDays(args, DAY_LIMITS);
 }
 
 /** A warehouse's page ('cluster/orders-dw'), on a tab (the Overview when ''). */
-export function warehousePage(ref: string, tab = "", days = DEFAULT_DAYS): string {
+export function warehousePage(ref: string, tab = "", days: DayWindow = USUAL): string {
   const args: Record<string, string> = {};
   if (tab && tab !== OVERVIEW_TAB) args.tab = tab;
-  if (days !== DEFAULT_DAYS) args.days = String(days);
+  Object.assign(args, dayArgs(days, DEFAULT_DAYS));
   return pageRoute(REDSHIFT, WAREHOUSE_KIND, ref, args);
 }
 
 /** GET /api/redshift/warehouse. */
-export function pageAddress(ref: string, days: number, refresh = false): string {
-  const query = new URLSearchParams({ ref, days: String(days) });
+export function pageAddress(ref: string, days: DayWindow, refresh = false): string {
+  const query = new URLSearchParams({ ref, ...dayQuery(days) });
   if (refresh) query.set("refresh", "true");
   return `api/${REDSHIFT}/warehouse?${query.toString()}`;
 }
@@ -110,13 +113,13 @@ export function pageAddress(ref: string, days: number, refresh = false): string 
 export function verdictLinks(page: WarehousePage): { label: string; href: string; isPrimary: boolean }[] {
   const { ref } = page.warehouse;
   if (page.verdict.label === "Down" && !isServerless(ref))
-    return [{ label: "Events", href: warehousePage(ref, EVENTS_TAB, page.days), isPrimary: true }];
+    return [{ label: "Events", href: warehousePage(ref, EVENTS_TAB, page), isPrimary: true }];
   if (!page.stages.length) return [];
   const isAboutQueries = page.verdict.label === "Queries wait";
   return [
     {
       label: isAboutQueries ? "Find the slow ones" : "Queries",
-      href: warehousePage(ref, QUERIES_TAB, page.days),
+      href: warehousePage(ref, QUERIES_TAB, page),
       isPrimary: isAboutQueries,
     },
   ];

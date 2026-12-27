@@ -203,6 +203,7 @@ describe("reading", () => {
     region: "us-east-1",
     steps: ["list"],
     days: 7,
+    until: null,
     apis: all,
     notes: [],
     metrics_read: 0,

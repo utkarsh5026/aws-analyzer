@@ -13,7 +13,9 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _error_code, _Hint
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -78,12 +80,14 @@ def add_ecs_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     lazy = _LazyEcs(runner)
 
     @app.get(f"/api/{SERVICE}/services", dependencies=[Depends(check_token)])
-    def service_listing(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh))
+    def service_listing(step: str = "list", days: int | None = None, until: str = "",
+                        refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh,
+                                                  **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/service", dependencies=[Depends(check_token)])
-    def service_page(ref: str, days: int = DAYS, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.pages().page(ref, days=days, refresh=refresh))
+    def service_page(ref: str, days: int = DAYS, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.pages().page(ref, days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/task-log", dependencies=[Depends(check_token)])
     def task_log(cluster: str, task: str, container: str = "") -> dict[str, Any]:

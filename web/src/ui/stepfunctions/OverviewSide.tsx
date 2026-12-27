@@ -6,6 +6,7 @@
 
 import type { MachineCallee, MachinePage, PageExecution } from "../../api/stepfunctions";
 import { readAgo } from "../../lib/ago";
+import { type DayWindow, lastDays } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { executionRoute, machinePage, secondsWords, statusTone, statusWords } from "../../lib/machinePage";
 import { watchableCallees } from "../../lib/watchSets";
@@ -57,7 +58,7 @@ function Recent({ page }: { page: MachinePage }) {
     <section class={`${OV_PANEL} aa-sfn-recent ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="Latest executions">
       <div class={OV_PANEL_HEAD}>
         <h2>Latest executions</h2>
-        <a href={machinePage(page.machine.name, "executions", page.days)} class="tw:text-[.78rem]">
+        <a href={machinePage(page.machine.name, "executions", page)} class="tw:text-[.78rem]">
           All of them
         </a>
       </div>
@@ -78,10 +79,10 @@ function Recent({ page }: { page: MachinePage }) {
 function recentMissing(page: MachinePage): string {
   if (page.errors.executions) return `Its executions couldn't be read (${page.errors.executions}).`;
   if (!page.machine.keeps_history) return "An Express workflow with logging off keeps no record of its executions.";
-  return `None started in the last ${page.days} days.`;
+  return `None started in ${lastDays(page)}.`;
 }
 
-function CalleeRow({ item, days }: { item: MachineCallee; days: number }) {
+function CalleeRow({ item, days }: { item: MachineCallee; days: DayWindow }) {
   return (
     <li class="tw:py-1.5 tw:border-t tw:border-line tw:first:border-t-0 tw:min-w-0">
       <CalleeName callee={item.callee} days={days} />
@@ -93,7 +94,7 @@ function CalleeRow({ item, days }: { item: MachineCallee; days: number }) {
 }
 
 function Callees({ page }: { page: MachinePage }) {
-  const { callees, days } = page;
+  const { callees } = page;
   if (!callees.length) return null;
   const rows = (items: MachineCallee[]) => (
     <ul class="tw:m-0 tw:p-0 tw:list-none">
@@ -101,13 +102,13 @@ function Callees({ page }: { page: MachinePage }) {
         <CalleeRow
           key={`${item.callee.kind}|${item.callee.reference}|${item.callee.chosen_by}|${item.states[0]}`}
           item={item}
-          days={days}
+          days={page}
         />
       ))}
     </ul>
   );
   const more = callees.slice(MOST_SHOWN);
-  const watchable = watchableCallees(callees, wall.value?.kinds ?? [], days);
+  const watchable = watchableCallees(callees, wall.value?.kinds ?? [], page);
   const itself = { kind: "state machine", name: page.machine.name };
   return (
     <section class={`${OV_PANEL} aa-sfn-calls ${OV_ENTER}`} style={{ "--aa-step": 7 }} aria-label="What it calls">

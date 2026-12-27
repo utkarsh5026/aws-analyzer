@@ -7,15 +7,18 @@
 
 import type { LucideIcon } from "lucide-preact";
 import { LayoutDashboard, ListTree, RotateCw, SlidersHorizontal, Timer } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { WarehousePage as Page } from "../../api/redshift";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { type DayWindow, inDays } from "../../lib/dayWindow";
 import { percentWords } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
 import { asksOf } from "../../lib/nimAnswers";
 import {
+  DAY_LIMITS,
   daysOf,
   EVENTS_TAB,
   isServerless,
@@ -24,19 +27,22 @@ import {
   OVERVIEW_TAB,
   pageAddress,
   QUERIES_TAB,
+  REDSHIFT,
   rpuWords,
   SETTINGS_TAB,
   shareWords,
   storedWords,
   tabsFor,
   verdictLinks,
+  WAREHOUSE_KIND,
   type WarehouseTab,
   warehousePage,
   warehouseTabOf,
 } from "../../lib/redshift";
 import { diskTone, waitingTone } from "../../lib/redshiftList";
-import type { Route } from "../../lib/route";
+import { pageRoute, type Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
@@ -59,7 +65,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   [SETTINGS_TAB]: SlidersHorizontal,
 };
 
-function TabLink({ name, tab, days, isOn }: { name: string; tab: WarehouseTab; days: number; isOn: boolean }) {
+function TabLink({ name, tab, days, isOn }: { name: string; tab: WarehouseTab; days: DayWindow; isOn: boolean }) {
   const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
   const card: TipCard = {
     title: tab.label,
@@ -87,7 +93,7 @@ function TabLink({ name, tab, days, isOn }: { name: string; tab: WarehouseTab; d
   );
 }
 
-function TabBar({ name, picked, days }: { name: string; picked: WarehouseTab; days: number }) {
+function TabBar({ name, picked, days }: { name: string; picked: WarehouseTab; days: DayWindow }) {
   const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
     <nav ref={bar} class={PAGETABS} aria-label={`${nameOfRef(name)}'s tabs`}>
@@ -145,7 +151,7 @@ function ServerlessStats({ page }: { page: Page }) {
       <Stat label="RPU-hours used">
         <dd>
           {used === null ? "—" : <Counted value={used} format={rpuWords} />}
-          <small>{most ? `at most ${whole(most)} RPUs at once` : `in ${page.days} days`}</small>
+          <small>{most ? `at most ${whole(most)} RPUs at once` : inDays(page)}</small>
         </dd>
       </Stat>
       <Stat label="Data">
@@ -210,12 +216,20 @@ function TabBody({ tab, page }: { tab: WarehouseTab; page: Page }) {
   return <OverviewBody page={page} />;
 }
 
-function Controls({ page, reading, onRead }: { page: Page | null; reading: boolean; onRead: () => void }) {
+interface ControlsProps {
+  page: Page | null;
+  picker: ComponentChildren;
+  reading: boolean;
+  onRead: () => void;
+}
+
+function Controls({ page, picker, reading, onRead }: ControlsProps) {
   const about = page
     ? [kindWords(page.warehouse.ref), page.warehouse.size, page.warehouse.database].filter(Boolean).join(" · ")
     : "";
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      {picker}
       <span class="tw:text-muted tw:text-[.86rem]">{about}</span>
       <span class="tw:ml-auto" />
       {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
@@ -252,6 +266,7 @@ export function WarehousePage({ service, route }: { service: Service; route: Rou
   const name = route.name;
   const tab = warehouseTabOf(route.args);
   const days = daysOf(route.args);
+  const readsDays = tab.key === OVERVIEW_TAB || tab.key === QUERIES_TAB;
   const [readings, setReadings] = useState(0);
   const address = pageAddress(name, days, readings > 0);
   const read = useRead<Page>(readings ? `${address}&n=${readings}` : address);
@@ -261,7 +276,24 @@ export function WarehousePage({ service, route }: { service: Service; route: Rou
       <Head service={service} name={name} page={page} />
       <TabBar name={name} picked={tab} days={days} />
       <div class={`${OV} aa-rs`}>
-        <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+        <Controls
+          page={page}
+          picker={
+            readsDays ? (
+              <DaysPicker
+                id="aa-rs-time"
+                days={days}
+                limits={DAY_LIMITS}
+                hrefFor={(args) =>
+                  pageRoute(REDSHIFT, WAREHOUSE_KIND, name, tab.key === OVERVIEW_TAB ? args : { tab: tab.key, ...args })
+                }
+                disabled={read.reading}
+              />
+            ) : null
+          }
+          reading={read.reading}
+          onRead={() => setReadings(readings + 1)}
+        />
         {read.error ? <Trouble>{`Couldn't read ${nameOfRef(name)}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="redshift">
@@ -275,6 +307,7 @@ export function WarehousePage({ service, route }: { service: Service; route: Rou
                 {note}
               </p>
             ))}
+            {readsDays ? <PastDays days={page} now="Its settings" /> : null}
             <TabBody tab={tab} page={page} />
           </>
         ) : null}

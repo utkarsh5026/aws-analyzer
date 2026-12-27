@@ -21,7 +21,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _error_code, _Hint
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -162,16 +164,16 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
         return reads[0]
 
     @app.get(f"/api/{SERVICE}/executions/{{machine:path}}", dependencies=[Depends(check_token)])
-    def execution_list(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: kept_reads().executions(machine, days=days, refresh=refresh))
+    def execution_list(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().executions(machine, days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/failures/{{machine:path}}", dependencies=[Depends(check_token)])
-    def failure_cases(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: kept_reads().failures(machine, days=days, refresh=refresh))
+    def failure_cases(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().failures(machine, days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/why/{{machine:path}}", dependencies=[Depends(check_token)])
-    def why_failing(machine: str, days: int = 7) -> dict[str, Any]:
-        return _answer(lambda: kept_reads().why(machine, days=days))
+    def why_failing(machine: str, days: int = 7, until: str = "") -> dict[str, Any]:
+        return _answer(lambda: kept_reads().why(machine, days=days, until=read_until(until)))
 
     @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
     def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
@@ -180,7 +182,7 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     @app.get(f"/api/{SERVICE}/compare", dependencies=[Depends(check_token)])
     def compared(request: Request, machine: str, ref: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
         texts = {key: request.query_params.get(key, "") for key in ("other", "started")}
-        asked = _sfn_compare().PairAsked(ref, days=days, **texts)
+        asked = _sfn_compare().PairAsked(ref, days=days, until=read_until(request.query_params.get("until", "")), **texts)
         return _answer(lambda: kept_reads().compare(machine, asked, refresh=refresh))
 
     _add_start_routes(app, runner, check_token, started=lambda: kept_reads().forget_lists())
@@ -201,15 +203,19 @@ def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
         return lister[0]
 
     @app.get(f"/api/{SERVICE}/machines", dependencies=[Depends(check_token)])
-    def machine_list(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
+    def machine_list(step: str = "list", days: int | None = None, until: str = "",
+                     refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh,
+                                                  **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/machines/{{machine:path}}", dependencies=[Depends(check_token)])
-    def machine_page(machine: str, days: int = 7, refresh: bool = False, by: str = "",
-                     execution: str = "") -> dict[str, Any]:
+    def machine_page(  # noqa: PLR0913
+        machine: str, days: int = 7, until: str = "", refresh: bool = False, by: str = "", execution: str = "",
+    ) -> dict[str, Any]:
         if machine.endswith(MARKS_SUFFIX):
             name = machine.removesuffix(MARKS_SUFFIX)
-            return _answer(lambda: pages.get().marks(name, by=by, execution=execution, days=days, refresh=refresh))
-        return _answer(lambda: pages.get().page(machine, days=days, refresh=refresh))
+            return _answer(lambda: pages.get().marks(name, by=by, execution=execution, days=days,
+                                                     until=read_until(until), refresh=refresh))
+        return _answer(lambda: pages.get().page(machine, days=days, until=read_until(until), refresh=refresh))
 
     _add_execution_routes(app, runner, check_token)

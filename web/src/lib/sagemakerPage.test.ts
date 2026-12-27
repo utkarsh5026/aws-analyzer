@@ -58,10 +58,15 @@ describe("where SageMaker's calls open", () => {
 
 describe("what a tab reads", () => {
   it("takes its days from the address, its own when they can't be read", () => {
-    expect(tabDays("training", {})).toBe(7);
-    expect(tabDays("training", { since: "30d" })).toBe(30);
-    expect(tabDays("access", { days: "999" })).toBe(30);
+    expect(tabDays("training", {})?.days).toEqual({ days: 7 });
+    expect(tabDays("training", { since: "30d" })?.days).toEqual({ days: 30 });
+    expect(tabDays("access", { days: "999" })?.days).toEqual({ days: 30 });
+    expect(tabDays("envs", {})).toBeNull();
     expect(tabAddress("training", { days: "1" })).toBe("api/sagemaker_env/training?since=1d");
+    const past = { since: "2026-11-03", until: "2026-11-09" };
+    const now = new Date("2026-12-01T15:20:00Z");
+    expect(tabAddress("endpoints", past, now)).toBe("api/sagemaker_env/endpoints?days=7&until=2026-11-09");
+    expect(tabAddress("training", past, now)).toContain("until=2026-11-10T00%3A00%3A00Z");
     expect(tabAddress("disk", {})).toBe("api/sagemaker_env/disk");
     expect(tabAddress("disk", { path: "data" })).toBe("api/sagemaker_env/disk?path=data");
   });
@@ -106,7 +111,13 @@ describe("the charts", () => {
   it("places moments in the window, kept inside it", () => {
     expect(placeBetween("2026-12-19T12:00:00Z", SINCE, UNTIL)).toBe(50);
     expect(placeBetween("2026-12-01T00:00:00Z", SINCE, UNTIL)).toBe(0);
-    expect(timeTicks(SINCE, UNTIL, 3).map((tick) => tick.label)).toEqual(["Dec 16", "Dec 19", "now"]);
+    expect(timeTicks(SINCE, UNTIL, 3, Date.parse(UNTIL)).map((tick) => tick.label)).toEqual([
+      "Dec 16",
+      "Dec 19",
+      "now",
+    ]);
+    const later = Date.parse(UNTIL) + 5 * 86_400_000;
+    expect(timeTicks(SINCE, UNTIL, 3, later).map((tick) => tick.label)).not.toContain("now");
   });
 
   it("draws a job that never started at its creation, and a running one up to now", () => {

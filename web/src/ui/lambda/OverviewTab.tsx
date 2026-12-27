@@ -13,11 +13,13 @@ import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
+import { askedDays, dayLimits, dayQuery, daysWords, lastDays } from "../../lib/dayWindow";
 import { monthlyMoney, runTime } from "../../lib/functionList";
 import { asksOf, type NimAsk } from "../../lib/nimAnswers";
 import { actionLabel, type ChartDay, chartDays, monthlyTotal, overviewActionRoute } from "../../lib/overview";
 import { hasFailures } from "../../lib/overviewCharts";
 import { CHANGES_TAB, functionPage, LAMBDA, PERFORMANCE_TAB, pageForAction } from "../../lib/pages";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
@@ -39,6 +41,7 @@ import { OverviewSide } from "./OverviewSide";
 
 const ERRORS_TAB = "errors";
 const PERCENT = 100;
+const DAY_LIMITS = dayLimits("calendar", 30, 90);
 
 function percentOf(part: number, whole_: number): string {
   if (!whole_ || !part) return "";
@@ -110,7 +113,7 @@ function Strip({ page }: { page: FunctionPage }) {
     return (
       <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
         {metrics ? (
-          <Stat label={`Calls, ${page.days} days`}>
+          <Stat label={`Calls, ${daysWords(page)}`}>
             <dd>0</dd>
           </Stat>
         ) : null}
@@ -126,7 +129,7 @@ function Strip({ page }: { page: FunctionPage }) {
   const timeoutMs = page.function.timeout * 1000;
   return (
     <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
-      <Stat label={`Calls, ${page.days} days`}>
+      <Stat label={`Calls, ${daysWords(page)}`}>
         <dd>
           <Counted value={metrics.invocations} format={whole} />
         </dd>
@@ -166,7 +169,7 @@ function ChartPanel({ page, days }: { page: FunctionPage; days: ChartDay[] }) {
     <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Calls a day">
       <div class={OV_PANEL_HEAD}>
         <h2>{failing ? "Share of calls that failed, a day" : "Calls a day"}</h2>
-        <span>{`last ${page.days} days`}</span>
+        <span>{lastDays(page)}</span>
       </div>
       {page.metrics.invocations ? (
         <>
@@ -175,7 +178,7 @@ function ChartPanel({ page, days }: { page: FunctionPage; days: ChartDay[] }) {
         </>
       ) : (
         <p class={`aa-ov-no-calls ${QUIET} tw:py-6 tw:text-center tw:m-0`}>
-          {`No calls in the last ${page.days} days, so there is nothing to chart.`}
+          {`No calls in ${lastDays(page)}, so there is nothing to chart.`}
         </p>
       )}
     </section>
@@ -187,7 +190,7 @@ function Fixes({ page, name, offered }: { page: FunctionPage; name: string; offe
     <SharedFixes
       findings={page.findings}
       passing={page.passing}
-      empty={`No problems found in its settings or its last ${page.days} days.`}
+      empty={`No problems found in its settings or its calls over ${lastDays(page)}.`}
       pageFor={(action) => pageForAction(name, action)}
       labelFor={(action) => actionLabel(name, action)}
       offered={offered}
@@ -218,9 +221,19 @@ function Body({ page, name, offered }: { page: FunctionPage; name: string; offer
   );
 }
 
+interface OverviewTabProps {
+  service: Service;
+  name: string;
+  /** The address's options: since= and until= are the days read. */
+  args: Record<string, string>;
+}
+
 /** The Overview tab of `name`'s page. */
-export function OverviewTab({ service, name }: { service: Service; name: string }) {
-  const read = useRead<FunctionPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}`);
+export function OverviewTab({ service, name, args }: OverviewTabProps) {
+  const days = askedDays(args, DAY_LIMITS);
+  const isUsual = !days.until && days.days === DAY_LIMITS.usualDays;
+  const query = isUsual ? "" : `?${new URLSearchParams(dayQuery(days))}`;
+  const read = useRead<FunctionPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}${query}`);
   const page = read.data;
   const offered = new Set(service.commands.map((command) => command.name));
   const actions = {
@@ -234,6 +247,13 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
     <ActionsContext.Provider value={actions}>
       <div class={OV}>
         <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:[&_a]:no-underline">
+          <DaysPicker
+            id="aa-ov-time"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(picked) => functionPage(name, "", picked)}
+            disabled={read.reading}
+          />
           {page ? <SetupLine page={page} /> : null}
           <span class="tw:ml-auto" />
           {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
@@ -250,10 +270,9 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
         </div>
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
-          <Waiting service="lambda_functions">
-            Reading its settings, what calls it and CloudWatch's last 30 days…
-          </Waiting>
+          <Waiting service="lambda_functions">Reading its settings, what calls it and CloudWatch's numbers…</Waiting>
         ) : null}
+        <PastDays days={days} now="Its settings, and what calls it," />
         {page ? <Body page={page} name={name} offered={offered} /> : null}
       </div>
     </ActionsContext.Provider>

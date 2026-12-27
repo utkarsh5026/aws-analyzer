@@ -1,8 +1,8 @@
 """
-The routes of SQS, SNS and EventBridge's pages: GET /api/messaging/overview[?days=7][&refresh=true] (messaging_pages.py)
-and GET /api/messaging/thing?kind=queue|topic|rule|any&name=[&days=7][&refresh=true] (messaging_things.py; the name is a
-parameter because a rule's has a slash). messaging_pages, and the messaging analyzer with it, is imported the first time it's asked for, so
-`aws_analyzer.server.app` alone loads no analyzer.
+The routes of SQS, SNS and EventBridge's pages: GET /api/messaging/overview[?days=7][&until=2026-11-09][&refresh=true]
+(messaging_pages.py) and GET /api/messaging/thing?kind=queue|topic|rule|any&name=[&days=7][&until=][&refresh=true]
+(messaging_things.py; the name is a parameter because a rule's has a slash). messaging_pages, and the messaging
+analyzer with it, is imported the first time it's asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _Hint
 from .page_parts import page_json
 from .runner import ReportRunner
@@ -68,9 +69,11 @@ def add_messaging_routes(app: FastAPI, runner: ReportRunner, check_token: Callab
     pages = _LazyPages(runner)
 
     @app.get(f"/api/{SERVICE}/overview", dependencies=[Depends(check_token)])
-    def overview(days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().overview_page(days=days, refresh=refresh))
+    def overview(days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().overview_page(days=days, until=read_until(until),
+                                                    refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/thing", dependencies=[Depends(check_token)])
-    def thing(kind: str, name: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().thing_page(kind=kind, name=name, days=days, refresh=refresh))
+    def thing(kind: str, name: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().thing_page(kind=kind, name=name, days=days, until=read_until(until),
+                                                    refresh=refresh))

@@ -6,6 +6,7 @@
 import type { MachineCallee } from "../api/stepfunctions";
 import type { Wall, WatchedKind, WatchSet } from "../api/watch";
 import { calleeLink } from "./callees";
+import type { DayWindow } from "./dayWindow";
 import { parseRoute } from "./route";
 import { thingOf, type Watchable } from "./watch";
 
@@ -37,7 +38,7 @@ export function lossWords(unsaved: string[]): string {
 }
 
 /** The things a state machine calls that can be watched, once each; found by the page each one opens. */
-export function watchableCallees(callees: MachineCallee[], kinds: WatchedKind[], days: number): Watchable[] {
+export function watchableCallees(callees: MachineCallee[], kinds: WatchedKind[], days: DayWindow): Watchable[] {
   const found = new Map<string, Watchable>();
   for (const { callee } of callees) {
     const link = calleeLink(callee, days);

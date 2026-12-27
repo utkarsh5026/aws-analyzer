@@ -10,12 +10,13 @@ from __future__ import annotations
 import threading
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Callable, Iterable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import hours_window
 from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
 from .analysis.formula import connections_allowed
@@ -281,14 +282,14 @@ class RDSAnalyzer(_BaseAnalyzer):
                 "describe_db_parameters", "Parameters", DBParameterGroupName=name, Filters=only), [])
         return next((each.get("ParameterValue", "") for each in raw if each.get("ParameterName") == _MAX_CONNECTIONS), "")
 
-    def add_usage(self, databases: Iterable[DatabaseFacts], *, days: int = USAGE_DAYS) -> None:
+    def add_usage(self, databases: Iterable[DatabaseFacts], *, days: int = USAGE_DAYS, until: date | None = None) -> None:
         """
-        Fills in each database's numbers from CloudWatch, an hour at a time over the last `days`: 8 to 12 metrics for
-        each instance, and 3 more for an Aurora volume. A refusal is noted in each one's errors.
+        Fills in each database's numbers from CloudWatch, an hour at a time over the last `days`, or whole UTC days up
+        to `until`: 8 to 12 metrics for each instance, and 3 more for an Aurora volume. A refusal is noted in each
+        one's errors.
         """
         days, databases = min(max(days, 1), LONGEST_DAYS), list(databases)
-        end = _utcnow().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-        start = end - timedelta(days=days)
+        start, end = hours_window(days, until, _utcnow())
         wanted = [(facts, metric) for facts in databases for metric in _metrics(facts.database)]
         queries = [metric.query(f"m{place}") for place, (_, metric) in enumerate(wanted)]
         errors: dict[str, str] = {}
@@ -300,7 +301,7 @@ class RDSAnalyzer(_BaseAnalyzer):
         for place, (facts, metric) in enumerate(wanted):
             read[facts.database.ref].append((metric, points.get(f"m{place}", {})))
         for facts in databases:
-            facts.days = days
+            facts.days, facts.until = days, until
             facts.errors.update(errors)
             _fill_usage(facts, read[facts.database.ref])
 
@@ -333,7 +334,7 @@ class RDSAnalyzer(_BaseAnalyzer):
             self._raise_refusal(errors)
         raise _Hint(f"There's no RDS {named.kind or 'database'} called {named.name} in {self.region}.")
 
-    def database(self, ref: str, *, days: int = USAGE_DAYS) -> DatabaseFacts:
+    def database(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None) -> DatabaseFacts:
         """
         One database ('instance/orders-db', 'cluster/checkout', its ARN, its endpoint or its name alone) with its numbers
         over the last `days` and what RDS wrote about it. Raises _Hint when there's no such database.
@@ -342,7 +343,7 @@ class RDSAnalyzer(_BaseAnalyzer):
         facts = DatabaseFacts(self._find(ref, errors), _utcnow(), errors=errors)
         self._add_settings([facts], errors)
         facts.events = self._try(errors, "events", lambda: self._events(facts.database), [])
-        self.add_usage([facts], days=days)
+        self.add_usage([facts], days=days, until=until)
         return facts
 
     def _events(self, database: Database) -> list[DatabaseEvent]:
@@ -356,10 +357,12 @@ class RDSAnalyzer(_BaseAnalyzer):
             Duration=EVENT_DAYS * _MINUTES_PER_DAY), sources)
         return sorted((parse_event(raw) for events in read for raw in events), key=lambda event: event.time, reverse=True)
 
-    def load(self, ref: str, *, member: str = "", hours: int = LOAD_HOURS) -> DatabaseLoad:
+    def load(self, ref: str, *, member: str = "", hours: int = LOAD_HOURS,
+             end: datetime | None = None) -> DatabaseLoad:
         """
-        The statements that kept a member (the writer unless named) busy over the last `hours`, the heaviest first, with
-        their values taken out by the engine. Raises _Hint when there's no such member or it doesn't record its load.
+        The statements that kept a member (the writer unless named) busy over the last `hours` (the `hours` up to
+        `end` when it's given), the heaviest first, with their values taken out by the engine. Raises _Hint when
+        there's no such member or it doesn't record its load.
         """
         database = self._find(ref, {})
         chosen = next((each for each in database.members if not member or each.name == member), None)
@@ -369,18 +372,19 @@ class RDSAnalyzer(_BaseAnalyzer):
         if not chosen.load_days:
             raise _Hint(f"{chosen.name} doesn't record which queries keep it busy (Performance Insights is off).")
         hours = min(max(hours, 1), LONGEST_LOAD_HOURS)
-        waits, keys, calls, latency = self._statements(database, chosen, hours)
+        window = self._load_window(chosen, hours, end)
+        waits, keys, calls, latency = self._statements(database, window)
         queries = [parse_query_load(raw, waits, calls, latency) for raw in keys]
-        load = DatabaseLoad(chosen.name, hours, self._total_load(chosen, hours), class_vcpus(chosen.instance_class),
-                            [query for query in queries if query.load > 0], database.engine)
+        load = DatabaseLoad(chosen.name, hours, self._total_load(window), class_vcpus(chosen.instance_class),
+                            [query for query in queries if query.load > 0], database.engine, end=end)
         try:
-            load.history = self._load_history(chosen, hours)
+            load.history = self._load_history(window, hours)
         except ClientError as exc:
             load.errors["history"] = _error_code(exc)
         return load
 
-    def _statements(self, database: Database, member: Member,
-                    hours: int) -> tuple[list[str], list[dict[str, Any]], str, str]:
+    def _statements(self, database: Database,
+                    window: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]], str, str]:
         """
         The heaviest statements split by what they waited for, the waits' names, and the two metrics that count calls:
         asked for without them when the instance doesn't keep them.
@@ -389,7 +393,7 @@ class RDSAnalyzer(_BaseAnalyzer):
         calls, latency = ((f"{about}.calls_per_sec.avg", f"{about}.avg_latency_per_call.avg")
                           if is_postgres(database.engine)
                           else (f"{about}.count_star_per_sec.avg", f"{about}.sum_timer_wait_per_call.avg"))
-        asked = {**self._load_window(member, hours), "GroupBy": {"Group": "db.sql_tokenized", "Limit": TOP_QUERIES},
+        asked = {**window, "GroupBy": {"Group": "db.sql_tokenized", "Limit": TOP_QUERIES},
                  "PartitionBy": {"Group": "db.wait_event", "Limit": TOP_QUERIES}}
         try:
             answer = self._insights().describe_dimension_keys(**asked, AdditionalMetrics=[calls, latency])
@@ -399,22 +403,21 @@ class RDSAnalyzer(_BaseAnalyzer):
             answer = self._insights().describe_dimension_keys(**asked)
         return parse_waits(answer.get("PartitionKeys") or []), answer.get("Keys") or [], calls, latency
 
-    def _total_load(self, member: Member, hours: int) -> float:
+    def _total_load(self, window: dict[str, Any]) -> float:
         """
         The average sessions at work in all, which the heaviest statements are a share of.
         """
         answer = self._insights().describe_dimension_keys(
-            **self._load_window(member, hours), GroupBy={"Group": "db.wait_event", "Limit": MOST_WAITS})
+            **window, GroupBy={"Group": "db.wait_event", "Limit": MOST_WAITS})
         return sum(each.get("Total") or 0.0 for each in answer.get("Keys") or [])
 
-    def _load_history(self, member: Member, hours: int) -> LoadHistory:
+    def _load_history(self, window: dict[str, Any], hours: int) -> LoadHistory:
         """
         The load over time, by what sessions waited for and by statement: a value for each 5 minutes of a day.
         """
         minutes = next(minutes for longest, minutes in _HISTORY_MINUTES if hours <= longest)
-        window = self._load_window(member, hours)
-        metric = window.pop("Metric")
-        asked = {**window, "PeriodInSeconds": minutes * 60, "MetricQueries": [
+        metric, times = window["Metric"], {key: value for key, value in window.items() if key != "Metric"}
+        asked = {**times, "PeriodInSeconds": minutes * 60, "MetricQueries": [
             {"Metric": metric, "GroupBy": {"Group": "db.wait_event", "Limit": MOST_WAITS}},
             {"Metric": metric, "GroupBy": {"Group": "db.sql_tokenized", "Limit": TOP_QUERIES}}]}
         series: list[dict[str, Any]] = []
@@ -426,7 +429,7 @@ class RDSAnalyzer(_BaseAnalyzer):
             asked["NextToken"] = answer["NextToken"]
 
     @staticmethod
-    def _load_window(member: Member, hours: int) -> dict[str, Any]:
-        end = _utcnow()
+    def _load_window(member: Member, hours: int, end: datetime | None) -> dict[str, Any]:
+        end = end or _utcnow()
         return {"ServiceType": "RDS", "Identifier": member.resource_id, "Metric": "db.load.avg",
                 "StartTime": end - timedelta(hours=hours), "EndTime": end}

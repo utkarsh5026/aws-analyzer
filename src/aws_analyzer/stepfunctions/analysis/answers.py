@@ -7,7 +7,10 @@ Standard one can be redriven from the state it stopped at for REDRIVE_DAYS, an E
 
 from __future__ import annotations
 
+from datetime import date
+
 from ..._kit.answers import SERIOUS, WHY, QuickAnswer
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural
 from ..._kit.text import _clip
 from ..models import FailureReport, StateMachine
@@ -36,14 +39,15 @@ def _share_point(case: FailureCase, read: int) -> str:
     return f"All {read:,} failures read are this, {newest}." if read > 1 else "It's the only failure read."
 
 
-def why_answer(report: FailureReport, cases: list[FailureCase], *, days: int) -> QuickAnswer:
+def why_answer(report: FailureReport, cases: list[FailureCase], *, days: int,
+               until: date | None = None) -> QuickAnswer:
     """
     Why a state machine's executions fail, from its first case (failure_cases: the last day's first, then the most
     common): the state and error, what the error said, how many of the failures it is and what to do first; or that
     nothing failed, or that nothing says why.
     """
     if not cases:
-        return _nothing_read(report, f"the last {_plural(days, 'day')}")
+        return _nothing_read(report, last_days(days, until))
     case, read = cases[0], sum(each.count for each in cases)
     points = [_share_point(case, read)]
     if case.cause:

@@ -6,10 +6,12 @@
 
 import { useState } from "preact/hooks";
 import type { DatabasePage, LoadPage, PageMember, PageQuery } from "../../api/rds";
+import { keptWindow } from "../../lib/dayWindow";
 import {
   databasePage,
   latencyWords,
   loadAddress,
+  loadWindowOf,
   QUERIES_TAB,
   rateWords,
   sessionsWords,
@@ -18,6 +20,7 @@ import {
   waitsOf,
 } from "../../lib/rds";
 import { shareWords } from "../../lib/redshift";
+import { describeWindow } from "../../lib/timeWindow";
 import { SqlBlock, SqlText } from "../athena/parts";
 import { CodeCard } from "../CodeCard";
 import { OV_H, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../look";
@@ -42,6 +45,8 @@ const MEMBER = [
   "tw:hover:bg-paper tw:[&.aa-on]:bg-paper-2 tw:[&.aa-on]:text-ink! tw:[&.aa-on]:font-semibold",
 ].join(" ");
 const SMALL_HEAD = "tw:m-0 tw:text-[.88rem] tw:font-semibold";
+type Args = Record<string, string>;
+
 const QUESTION = [
   "aa-db-question tw:block tw:w-full tw:py-2.5 tw:px-4.5 tw:border-0 tw:border-l-2 tw:border-transparent tw:bg-transparent",
   "tw:text-left tw:font-sans tw:text-[.88rem] tw:text-ink tw:cursor-pointer tw:hover:bg-paper",
@@ -49,7 +54,7 @@ const QUESTION = [
 ].join(" ");
 
 /** Which instance's statements are shown, when there's more than one. */
-function MemberPicker({ page, picked }: { page: DatabasePage; picked: PageMember }) {
+function MemberPicker({ page, picked, args }: { page: DatabasePage; picked: PageMember; args: Args }) {
   if (page.members.length < 2) return null;
   return (
     <nav class={`${SEG} aa-db-members-pick tw:w-fit`} aria-label="Whose queries">
@@ -58,7 +63,7 @@ function MemberPicker({ page, picked }: { page: DatabasePage; picked: PageMember
           key={member.name}
           class={`${MEMBER}${member.name === picked.name ? " aa-on" : ""}`}
           aria-current={member.name === picked.name ? "true" : undefined}
-          href={databasePage(page.database.ref, QUERIES_TAB, { member: member.name })}
+          href={databasePage(page.database.ref, QUERIES_TAB, { member: member.name, ...keptWindow(args) })}
         >
           {`${member.name} · ${member.is_writer ? "writer" : "reader"}`}
         </a>
@@ -72,17 +77,22 @@ interface LineProps {
   load: LoadPage;
   query: PageQuery;
   isOn: boolean;
+  args: Args;
 }
 
 /** One statement: its share, its text and a bar of what it waited for, on the scale of the heaviest. */
-function QueryLine({ page, load, query, isOn }: LineProps) {
+function QueryLine({ page, load, query, isOn, args }: LineProps) {
   const widest = Math.max(...load.queries.map((each) => each.share));
   return (
     <li>
       <a
         class={`${LINE}${isOn ? " aa-on" : ""}`}
         aria-current={isOn ? "true" : undefined}
-        href={databasePage(page.database.ref, QUERIES_TAB, { member: load.member, query: query.id })}
+        href={databasePage(page.database.ref, QUERIES_TAB, {
+          member: load.member,
+          query: query.id,
+          ...keptWindow(args),
+        })}
       >
         <span class="tw:text-[1.15rem] tw:leading-tight tw:font-semibold tw:[font-variant-numeric:tabular-nums]">
           {shareWords(query.share)}
@@ -162,7 +172,7 @@ function StatementPanel({ load, query }: { load: LoadPage; query: PageQuery }) {
   );
 }
 
-function Statements({ page, load, picked }: { page: DatabasePage; load: LoadPage; picked: PageQuery }) {
+function Statements({ page, load, picked, args }: Omit<LineProps, "query" | "isOn"> & { picked: PageQuery }) {
   return (
     <div class="tw:grid tw:grid-cols-[minmax(0,1fr)_400px] tw:items-start tw:gap-4.5">
       <section
@@ -175,7 +185,7 @@ function Statements({ page, load, picked }: { page: DatabasePage; load: LoadPage
         </div>
         <ol class="tw:m-0 tw:p-0 tw:list-none">
           {load.queries.map((query) => (
-            <QueryLine key={query.id} page={page} load={load} query={query} isOn={query.id === picked.id} />
+            <QueryLine key={query.id} page={page} load={load} query={query} args={args} isOn={query.id === picked.id} />
           ))}
         </ol>
       </section>
@@ -201,13 +211,16 @@ function NotRecorded({ member }: { member: PageMember }) {
   );
 }
 
-function Load({ page, member, statement }: { page: DatabasePage; member: PageMember; statement: string }) {
-  const read = useRead<LoadPage>(member.load_days ? loadAddress(page.database.ref, member.name) : null);
+function Load({ page, member, args }: { page: DatabasePage; member: PageMember; args: Args }) {
+  const now = new Date();
+  const window = loadWindowOf(args, now);
+  const words = describeWindow(window, now).label;
+  const read = useRead<LoadPage>(member.load_days ? loadAddress(page.database.ref, member.name, window, now) : null);
   if (!member.load_days) return <NotRecorded member={member} />;
   if (read.error) return <Trouble>{`Couldn't read what keeps ${member.name} busy: ${read.error}`}</Trouble>;
   if (!read.data) return <Waiting service="rds">Reading the statements behind its load…</Waiting>;
   const load = read.data;
-  const picked = load.queries.find((query) => query.id === statement) ?? load.queries[0];
+  const picked = load.queries.find((query) => query.id === args.query) ?? load.queries[0];
   return (
     <>
       <VerdictPanel verdict={load.verdict} links={[]} />
@@ -216,8 +229,8 @@ function Load({ page, member, statement }: { page: DatabasePage; member: PageMem
           {note}
         </p>
       ))}
-      {picked && load.history ? <LoadChart load={load} history={load.history} picked={picked} /> : null}
-      {picked ? <Statements page={page} load={load} picked={picked} /> : null}
+      {picked && load.history ? <LoadChart load={load} history={load.history} picked={picked} when={words} /> : null}
+      {picked ? <Statements page={page} load={load} picked={picked} args={args} /> : null}
     </>
   );
 }
@@ -256,13 +269,13 @@ function Questions({ page }: { page: DatabasePage }) {
   );
 }
 
-export function QueriesTab({ page, asked, statement }: { page: DatabasePage; asked: string; statement: string }) {
-  const member = page.members.find((each) => each.name === asked) ?? page.members[0];
+export function QueriesTab({ page, args }: { page: DatabasePage; args: Args }) {
+  const member = page.members.find((each) => each.name === args.member) ?? page.members[0];
   return (
     <>
-      {member ? <MemberPicker page={page} picked={member} /> : null}
+      {member ? <MemberPicker page={page} picked={member} args={args} /> : null}
       {member && !page.database.is_stopped ? (
-        <Load key={member.name} page={page} member={member} statement={statement} />
+        <Load key={member.name} page={page} member={member} args={args} />
       ) : (
         <Nothing>
           {member ? "It's stopped, so nothing runs on it." : "It has no instances, so nothing runs on it."}

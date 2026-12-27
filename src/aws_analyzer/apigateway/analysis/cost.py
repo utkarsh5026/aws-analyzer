@@ -47,7 +47,7 @@ def monthly_requests(numbers: ApiNumbers) -> float:
     """
     Requests a month at the rate of the days read.
     """
-    return numbers.requests / max(1, numbers.days) * DAYS_PER_MONTH
+    return numbers.requests / numbers.covered_days * DAYS_PER_MONTH
 
 
 def monthly_cost(api: Api, numbers: ApiNumbers | None, prices: dict[str, float]) -> float | None:

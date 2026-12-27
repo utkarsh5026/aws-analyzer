@@ -7,10 +7,12 @@
 
 import { useState } from "preact/hooks";
 import type { DatabasePage, Limit } from "../../api/rds";
+import { dayArgs, daysWords, lastDays } from "../../lib/dayWindow";
 import { dayTicks, momentWords } from "../../lib/ecs";
 import {
   amountWords,
   ceilingOf,
+  DEFAULT_DAYS,
   databasePage,
   dayAfter,
   EVENTS_TAB,
@@ -86,7 +88,7 @@ function Pick({ page, limit, isOn }: { page: DatabasePage; limit: Limit; isOn: b
   return (
     <a
       class={`${PICK}${isOn ? " aa-on" : ""}`}
-      href={databasePage(page.database.ref, "", { look: limit.key })}
+      href={databasePage(page.database.ref, "", { look: limit.key, ...dayArgs(page, DEFAULT_DAYS) })}
       aria-current={isOn ? "true" : undefined}
       title={page.members.length > 1 ? `${limit.member}: ${limit.says}` : limit.says}
     >
@@ -246,7 +248,7 @@ function Plot(props: PlotProps) {
         height={HEIGHT}
         class="tw:block tw:overflow-visible"
         role="img"
-        aria-label={`${limit.label}, each hour over ${page.days} days: ${limit.says}`}
+        aria-label={`${limit.label}, each hour over ${daysWords(page)}: ${limit.says}`}
         onPointerMove={pointAt}
         onPointerLeave={() => setPointed(null)}
       >
@@ -349,12 +351,15 @@ function Legend({ page, lines, hasMarks }: { page: DatabasePage; lines: Line[]; 
           ))
         : null}
       {hasMarks ? (
-        <a class="tw:inline-flex tw:items-center tw:gap-1.5" href={databasePage(page.database.ref, EVENTS_TAB)}>
+        <a
+          class="tw:inline-flex tw:items-center tw:gap-1.5"
+          href={databasePage(page.database.ref, EVENTS_TAB, dayArgs(page, DEFAULT_DAYS))}
+        >
           <i class="tw:w-2 tw:h-2 tw:rounded-full tw:bg-warn" />
           what RDS wrote about it
         </a>
       ) : null}
-      <span class="tw:ml-auto">{`each hour, the last ${page.days} days`}</span>
+      <span class="tw:ml-auto">{`each hour, ${lastDays(page)}`}</span>
     </p>
   );
 }
@@ -379,7 +384,7 @@ export function LimitPanel({ page, shown }: { page: DatabasePage; shown: Limit |
           <Pick key={limit.key} page={page} limit={limit} isOn={limit.key === shown.key} />
         ))}
         <p class="tw:mt-auto tw:mb-0 tw:pt-3 tw:px-4.5 tw:text-[.76rem] tw:leading-normal tw:text-muted">
-          How much of each it uses when it's busiest, and its week against the most it may use.
+          How much of each it uses when it's busiest, and its days against the most it may use.
         </p>
       </nav>
       <div class="aa-db-chart tw:py-3.5 tw:px-5 tw:min-w-0">

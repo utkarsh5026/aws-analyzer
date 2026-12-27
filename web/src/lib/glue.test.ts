@@ -83,7 +83,9 @@ describe("a job's addresses", () => {
     const link = "https://us-east-1.console.aws.amazon.com/gluestudio/home?region=us-east-1#/editor/job/etl/runs";
     expect(readPasted(link)).toEqual({ service: "glue", name: "etl", region: "us-east-1" });
     const callee = { service: "glue", kind: "job", name: "etl", elsewhere: "", console: "https://x", reference: "etl" };
-    expect(calleeLink(callee as unknown as Parameters<typeof calleeLink>[0], 7)?.href).toBe("#/glue/@job/etl");
+    expect(calleeLink(callee as unknown as Parameters<typeof calleeLink>[0], { days: 7 })?.href).toBe(
+      "#/glue/@job/etl",
+    );
   });
 });
 

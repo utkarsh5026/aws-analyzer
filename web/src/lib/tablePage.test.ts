@@ -172,9 +172,9 @@ describe("the page's words", () => {
   };
 
   it("say what each key was used for, when CloudWatch was read", () => {
-    expect(pathUseWords(path, 24)).toBe("");
-    expect(pathUseWords({ ...path, read_units: 0, write_units: 0 }, 24)).toBe("not used in 24 h");
-    expect(pathUseWords({ ...path, read_units: 1204, write_units: 80 }, 24)).toBe(
+    expect(pathUseWords(path, { days: 1 })).toBe("");
+    expect(pathUseWords({ ...path, read_units: 0, write_units: 0 }, { days: 1 })).toBe("not used in 24 h");
+    expect(pathUseWords({ ...path, read_units: 1204, write_units: 80 }, { days: 1 })).toBe(
       "1,204 read and 80 write units in 24 h",
     );
   });

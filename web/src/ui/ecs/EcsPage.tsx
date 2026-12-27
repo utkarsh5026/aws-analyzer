@@ -7,13 +7,17 @@
 
 import type { LucideIcon } from "lucide-preact";
 import { Boxes, LayoutDashboard, ListTree, RotateCw, SlidersHorizontal } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { EcsPage as Page } from "../../api/ecs";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { type DayWindow, inDays } from "../../lib/dayWindow";
 import {
+  DAY_LIMITS,
   daysOf,
+  ECS,
   ECS_TABS,
   type EcsTab,
   EVENTS_TAB,
@@ -22,6 +26,7 @@ import {
   OVERVIEW_TAB,
   pageAddress,
   percentWords,
+  SERVICE_KIND,
   SETTINGS_TAB,
   servicePage,
   TASKS_TAB,
@@ -29,8 +34,9 @@ import {
 } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
 import { asksOf } from "../../lib/nimAnswers";
-import type { Route } from "../../lib/route";
+import { pageRoute, type Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
@@ -56,7 +62,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   [SETTINGS_TAB]: SlidersHorizontal,
 };
 
-function TabLink({ name, tab, days, isOn }: { name: string; tab: EcsTab; days: number; isOn: boolean }) {
+function TabLink({ name, tab, days, isOn }: { name: string; tab: EcsTab; days: DayWindow; isOn: boolean }) {
   const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
   const card: TipCard = {
     title: tab.label,
@@ -84,7 +90,7 @@ function TabLink({ name, tab, days, isOn }: { name: string; tab: EcsTab; days: n
   );
 }
 
-function TabBar({ name, picked, days }: { name: string; picked: EcsTab; days: number }) {
+function TabBar({ name, picked, days }: { name: string; picked: EcsTab; days: DayWindow }) {
   const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
     <nav ref={bar} class={PAGETABS} aria-label={`${name}'s tabs`}>
@@ -124,14 +130,14 @@ function ShareStat({
 }: {
   label: string;
   percent: number | null;
-  days: number;
+  days: DayWindow;
   tone: string;
 }) {
   return (
     <Stat label={label} tone={tone}>
       <dd>
         {percent === null ? "—" : <Counted value={percent} format={percentWords} />}
-        <small>{percent === null ? "no numbers" : `in ${days} day${days === 1 ? "" : "s"}`}</small>
+        <small>{percent === null ? "no numbers" : inDays(days)}</small>
       </dd>
     </Stat>
   );
@@ -151,10 +157,10 @@ function Strip({ page }: { page: Page }) {
       <ShareStat
         label="Memory, highest"
         percent={memory}
-        days={page.days}
+        days={page}
         tone={memory !== null && memory >= HIGH_MEMORY ? "bad" : ""}
       />
-      <ShareStat label="CPU, highest" percent={cpu} days={page.days} tone="" />
+      <ShareStat label="CPU, highest" percent={cpu} days={page} tone="" />
       <Stat label="Cost a month">
         <dd>
           {monthly === null ? "—" : <Counted value={monthly} format={monthlyMoney} />}
@@ -198,12 +204,20 @@ function TabBody({ tab, page, task }: { tab: EcsTab; page: Page; task: string })
   return <OverviewBody page={page} />;
 }
 
-function Controls({ page, reading, onRead }: { page: Page | null; reading: boolean; onRead: () => void }) {
+interface ControlsProps {
+  page: Page | null;
+  picker: ComponentChildren;
+  reading: boolean;
+  onRead: () => void;
+}
+
+function Controls({ page, picker, reading, onRead }: ControlsProps) {
   const about = page
     ? [page.service.launch, page.service.size, page.service.arch, page.service.definition].filter(Boolean).join(" · ")
     : "";
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      {picker}
       <span class="tw:text-muted tw:text-[.86rem]">{about}</span>
       <span class="tw:ml-auto" />
       {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
@@ -241,6 +255,7 @@ export function EcsPage({ service, route }: { service: Service; route: Route }) 
   const name = route.name;
   const tab = ecsTabOf(route.args);
   const days = daysOf(route.args);
+  const readsDays = tab.key === OVERVIEW_TAB;
   const [readings, setReadings] = useState(0);
   const address = pageAddress(name, days, readings > 0);
   const read = useRead<Page>(readings ? `${address}&n=${readings}` : address);
@@ -250,7 +265,22 @@ export function EcsPage({ service, route }: { service: Service; route: Route }) 
       <Head service={service} name={name} page={page} />
       <TabBar name={name} picked={tab} days={days} />
       <div class={`${OV} aa-ecs`}>
-        <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+        <Controls
+          page={page}
+          picker={
+            readsDays ? (
+              <DaysPicker
+                id="aa-ecs-time"
+                days={days}
+                limits={DAY_LIMITS}
+                hrefFor={(args) => pageRoute(ECS, SERVICE_KIND, name, args)}
+                disabled={read.reading}
+              />
+            ) : null
+          }
+          reading={read.reading}
+          onRead={() => setReadings(readings + 1)}
+        />
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="ecs">Reading its tasks, deployments, task definition and what they use…</Waiting>
@@ -262,6 +292,7 @@ export function EcsPage({ service, route }: { service: Service; route: Route }) 
                 {note}
               </p>
             ))}
+            {readsDays ? <PastDays days={page} now="Its tasks, deployments and settings" /> : null}
             <TabBody tab={tab} page={page} task={route.args.task ?? ""} />
           </>
         ) : null}

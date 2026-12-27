@@ -7,6 +7,7 @@
 import { ExternalLink } from "lucide-preact";
 import type { Callee } from "../../api/stepfunctions";
 import { calleeLink, serviceLink } from "../../lib/callees";
+import type { DayWindow } from "../../lib/dayWindow";
 import { ServiceBadge } from "../agent/parts";
 import { Icon } from "../Icon";
 
@@ -14,7 +15,7 @@ const LINE = "aa-sfn-callee tw:inline-flex tw:items-center tw:gap-1.5 tw:min-w-0
 const NAME = "tw:font-mono tw:text-[.78rem] tw:[overflow-wrap:anywhere]";
 const NOTE = "tw:text-[.76rem] tw:text-muted";
 
-function Named({ callee, days }: { callee: Callee; days: number }) {
+function Named({ callee, days }: { callee: Callee; days: DayWindow }) {
   const link = calleeLink(callee, days);
   if (!link) return <code class={NAME}>{callee.name}</code>;
   if (!link.isConsole) {
@@ -62,7 +63,7 @@ function Unnamed({ callee }: { callee: Callee }) {
 }
 
 /** A callee by its badge and name. */
-export function CalleeName({ callee, days }: { callee: Callee; days: number }) {
+export function CalleeName({ callee, days }: { callee: Callee; days: DayWindow }) {
   return (
     <span class={LINE}>
       <ServiceBadge code={callee.service} size={16} />

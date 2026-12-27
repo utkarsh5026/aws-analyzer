@@ -6,6 +6,7 @@
 
 import type { JobLine, TrainingPage } from "../../api/sagemaker";
 import { changedAgo } from "../../lib/ago";
+import { keptWindow } from "../../lib/dayWindow";
 import { asksOf } from "../../lib/nimAnswers";
 import {
   dollars,
@@ -29,7 +30,7 @@ const LANE = "tw:grid tw:grid-cols-[190px_minmax(0,1fr)] tw:gap-3 tw:items-cente
 const BAR_COLOURS: Record<string, string> = { bad: "tw:bg-bad", live: "tw:bg-accent", ok: "tw:bg-ok" };
 
 function pick(name: string, args: Record<string, string>) {
-  location.replace(sagemakerPage(TRAINING_TAB, { since: args.since ?? "", days: args.days ?? "", job: name }));
+  location.replace(sagemakerPage(TRAINING_TAB, { ...keptWindow(args), job: name }));
 }
 
 function tookWords(job: JobLine): string {

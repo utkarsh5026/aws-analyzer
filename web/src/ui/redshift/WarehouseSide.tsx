@@ -24,7 +24,7 @@ function Time({ page }: { page: WarehousePage }) {
     >
       <div class={OV_PANEL_HEAD}>
         <h2>{`${shareWords(page.numbers.waiting)} of queries' time is waiting`}</h2>
-        <a href={warehousePage(page.warehouse.ref, QUERIES_TAB, page.days)}>Queries</a>
+        <a href={warehousePage(page.warehouse.ref, QUERIES_TAB, page)}>Queries</a>
       </div>
       <StageBar page={page} />
       <StageRows page={page} most={4} />

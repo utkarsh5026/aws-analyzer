@@ -5,6 +5,7 @@ for ever.
 
 from __future__ import annotations
 
+from ..._kit.days import days_covered
 from ..._kit.fmt import _plural, human_money, human_size
 
 from ..models import STANDARD, LogGroup
@@ -55,7 +56,8 @@ def ingestion_cost(group: LogGroup, prices: dict[str, float] | None = None) -> f
     if not group.daily:
         return None
     price = prices["ingestion_gb"] if group.log_class == STANDARD else prices["essentials_ingestion_gb"]
-    return (group.bytes or 0.0) / GB / len(group.daily) * DAYS_PER_MONTH * price
+    days = days_covered(len(group.daily), group.daily[-1].day.date())
+    return (group.bytes or 0.0) / GB / days * DAYS_PER_MONTH * price
 
 
 def storage_cost(group: LogGroup, prices: dict[str, float] | None = None) -> float:

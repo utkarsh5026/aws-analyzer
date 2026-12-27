@@ -7,12 +7,14 @@ window's Functions tab and the web page's function list both draw from it.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import NamedTuple
 
+from ..._kit.days import day_end, over_days
 from ..._kit.fmt import _plural
-from ..helpers import ENDING_SOON_DAYS, _midnight
+from ..helpers import ENDING_SOON_DAYS
 from ..models import Function, FunctionMetrics, RuntimeStatus
 from .findings import _errors_level, _runtime_findings
 
@@ -23,16 +25,17 @@ _TONE_RANKS = {"bad": 3, "warn": 2}
 
 def trend_days(m: FunctionMetrics | None, now: datetime) -> list[tuple[float, float]]:
     """
-    (calls, failed calls) for each of the last TREND_DAYS UTC days, oldest first, 0 for a day without calls; [] when
-    CloudWatch's numbers aren't daily ones.
+    (calls, failed calls) for each UTC day of the window, its last TREND_DAYS at most, oldest first, 0 for a day without
+    calls; [] when CloudWatch's numbers aren't daily ones.
     """
     if m is None or m.period < SECONDS_A_DAY:
         return []
     by_day = {usage.start.astimezone(timezone.utc).date(): usage for usage in m.daily}
-    today = _midnight(now)
+    last = day_end(m.until, now) - timedelta(days=1)
+    count = min(TREND_DAYS, max(1, math.ceil(m.days - 1e-6)))
     days = []
-    for back in range(TREND_DAYS - 1, -1, -1):
-        usage = by_day.get((today - timedelta(days=back)).date())
+    for back in range(count - 1, -1, -1):
+        usage = by_day.get((last - timedelta(days=back)).date())
         days.append((usage.invocations, usage.errors) if usage is not None else (0.0, 0.0))
     return days
 
@@ -146,7 +149,7 @@ def _busiest(old: list[RuntimeLine]) -> RuntimeLine | None:
     return max(called, key=lambda line: line.calls or 0.0, default=None)
 
 
-def _notice_detail(notice: RuntimeNotice, days: int) -> str:
+def _notice_detail(notice: RuntimeNotice, window: str) -> str:
     """
     The sentences under the headline: the ones ending soon besides the ended, the ones Lambda already won't update,
     when it stops updating the rest, and the busiest one with the runtime to move it to.
@@ -161,12 +164,13 @@ def _notice_detail(notice: RuntimeNotice, days: int) -> str:
         sentences.append(f"Lambda blocks updates to them from {notice.blocks_updates.isoformat()}.")
     if notice.busiest:
         target = notice.move_to or "a supported runtime"
-        sentences.append(f"Start with {notice.busiest}, the busiest ({notice.busiest_calls or 0:,.0f} calls in {days} "
-                         f"days): move it to {target}.")
+        sentences.append(f"Start with {notice.busiest}, the busiest ({notice.busiest_calls or 0:,.0f} calls in "
+                         f"{window}): move it to {target}.")
     return " ".join(sentences)
 
 
-def runtime_notice(lines: list[RuntimeLine], *, today: date, days: int) -> RuntimeNotice | None:
+def runtime_notice(lines: list[RuntimeLine], *, today: date, days: int,
+                   until: date | None = None) -> RuntimeNotice | None:
     """
     What a list of functions says about their runtimes as a whole: how many are past or near end of support, when
     Lambda stops updating them, and which to move first. None when none is.
@@ -187,5 +191,5 @@ def runtime_notice(lines: list[RuntimeLine], *, today: date, days: int) -> Runti
         busiest=busiest.name if busiest else "", busiest_calls=busiest.calls if busiest else None,
         move_to=(busiest.status.upgrade or "") if busiest else "",
     )
-    notice.detail = _notice_detail(notice, days)
+    notice.detail = _notice_detail(notice, over_days(days, until))
     return notice

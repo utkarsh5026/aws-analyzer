@@ -6,6 +6,7 @@
 
 import { Fragment } from "preact";
 import type { DayGb, PageThing, VpcPage } from "../../api/vpc";
+import { inDays, lastDays } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { residentRoute } from "../../lib/links";
 import { gbWords } from "../../lib/vpcPage";
@@ -41,7 +42,7 @@ function NatTraffic({ page }: { page: VpcPage }) {
     <section class={`${OV_PANEL} aa-vpc-nat ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="NAT traffic">
       <div class={OV_PANEL_HEAD}>
         <h2>Through the NAT</h2>
-        <span>{days.length ? `${gbWords(total)} in ${page.days} days` : "not read"}</span>
+        <span>{days.length ? `${gbWords(total)} ${inDays(page)}` : "not read"}</span>
       </div>
       {days.length ? (
         <div class={DAY_BARS} role="img" aria-label={`GB a day through the NAT gateways, ${gbWords(total)} in all`}>
@@ -109,7 +110,7 @@ function costLead(page: VpcPage): string {
   const [dearest] = page.cost;
   if (!dearest || !page.monthly) return "";
   const percent = Math.round((dearest.monthly / page.monthly) * PERCENT);
-  return `${dearest.label} is ${percent}% of it. At us-east-1 list prices, from the last ${page.days} days.`;
+  return `${dearest.label} is ${percent}% of it. At us-east-1 list prices, from ${lastDays(page)}.`;
 }
 
 function Cost({ page }: { page: VpcPage }) {

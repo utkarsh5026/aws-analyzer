@@ -20,7 +20,7 @@ An ECS **service** keeps a number of copies of your container running, each copy
 
 - **Status** says it in a word or two, with the reason under it: *Down, no room for its tasks*, *Short of tasks, ran out of memory*, *Deployment failed, couldn't pull the image*.
 - **Tasks** draws each one as a square: filled is running, dashed is starting, red is missing.
-- **CPU and memory, highest** are the most any hour of the last 7 days reached, as a share of what a task has. Memory at 100% gets a task killed.
+- **CPU and memory, highest** are the most any hour of the last 7 days, or of the [days you pick](around.md#time), reached, as a share of what a task has. Memory at 100% gets a task killed.
 - **$ / month** is Fargate's price for the tasks it wants now, running all month. A service on your own EC2 instances has none: it costs what the instances do.
 - **Tasks run on their own**, under the list, are the ones no service keeps: a scheduled job, a migration. Click one to see how it ended and what it logged.
 

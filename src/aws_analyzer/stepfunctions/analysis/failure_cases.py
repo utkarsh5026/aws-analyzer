@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural, human_age
 from ..models import Execution, FailureGroup, FailureReport
 from .express import logging_gaps
@@ -198,7 +199,8 @@ def window_changes(report: FailureReport) -> list[ChangeMark]:
             suspects.setdefault((verdict.before.when, verdict.before.name), case_key(group))
     return [ChangeMark(change.when, change_text(change, report.machine.name), change.kind, change.name,
                        suspects.get((change.when, change.name), ""))
-            for change in report.changes if change.when >= report.since]
+            for change in report.changes if change.when >= report.since
+            and (report.until is None or change.when < report.until)]
 
 
 def unsuccessful_of(report: FailureReport) -> int:
@@ -242,12 +244,14 @@ def _count_words(cases: list[FailureCase], read: int, unsuccessful: int, window:
     return f"{said}, from {causes}{ago}." if len(cases) > 1 else f"{said}{ago}."
 
 
-def failures_verdict(report: FailureReport, cases: list[FailureCase], *, days: int, now: datetime) -> MachineVerdict:
+def failures_verdict(report: FailureReport, cases: list[FailureCase], *, days: int, now: datetime,
+                     until: date | None = None) -> MachineVerdict:
     """
-    The case to start with in one sentence, how many causes and failures there are under it, and its tone: 'bad' when
-    something failed in the last day, 'warn' when the failures are older, 'ok' when nothing failed.
+    The case to start with over `days` days (up to `until`) in one sentence, how many causes and failures there are
+    under it, and its tone: 'bad' when something failed in the last day, 'warn' when the failures are older, 'ok' when
+    nothing failed.
     """
-    window = f"the last {_plural(days, 'day')}"
+    window = last_days(days, until)
     if not cases:
         return _no_cases_verdict(report, window)
     first, read = cases[0], sum(case.count for case in cases)

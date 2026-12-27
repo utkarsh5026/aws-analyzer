@@ -6,11 +6,12 @@ Never starts, stops or deletes anything.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from .._kit.days import day_end
 from .._kit.errors import _Hint, _error_code, _error_name
 from .._kit.fmt import _utcnow, parse_time
 
@@ -55,11 +56,13 @@ class _JobReads:
     _map: Callable[..., list[Any]]
     _endpoint_billables: Callable[[RunningReport], list[Billable]]
 
-    def _training_summaries(self, since: datetime | None, status: str,
+    def _training_summaries(self, since: datetime | None, until: datetime | None, status: str,
                             limit: int) -> tuple[list[dict[str, Any]], bool]:
         params: dict[str, Any] = {"SortBy": "CreationTime", "SortOrder": "Descending", "MaxResults": _PAGE}
         if since is not None:
             params["CreationTimeAfter"] = since
+        if until is not None:
+            params["CreationTimeBefore"] = until
         if status:
             params["StatusEquals"] = status
         found: list[dict[str, Any]] = []
@@ -70,17 +73,19 @@ class _JobReads:
                 found.append(summary)
         return found, False
 
-    def training_jobs(self, *, since: str | datetime | None = "7d", status: str = "", limit: int = TRAINING_LIMIT,
+    def training_jobs(self, *, since: str | datetime | None = "7d", until: str | datetime | None = None,
+                      status: str = "", limit: int = TRAINING_LIMIT,
                       progress: Callable[..., None] | None = None) -> TrainingList:
         """
-        The region's training jobs made since `since` ('7d', '2024-05-01', None for all), newest first, each
-        described (instances, billable time, failure reason), at most `limit`. status= keeps one status
+        The region's training jobs made since `since` ('7d', '2024-05-01', None for all) and before `until`, newest
+        first, each described (instances, billable time, failure reason), at most `limit`. status= keeps one status
         ('Failed', 'InProgress', 'Completed', 'Stopped'). progress is called with (done, total) jobs described.
         """
         start = parse_time(since) if since is not None else None
-        report = TrainingList(self.region, since=start, status=status, limit=limit)
+        end = parse_time(until)
+        report = TrainingList(self.region, since=start, status=status, limit=limit, until=end)
         try:
-            summaries, report.cut_short = self._training_summaries(start, status, limit)
+            summaries, report.cut_short = self._training_summaries(start, end, status, limit)
         except (ClientError, BotoCoreError) as exc:
             report.errors["training jobs"] = _error_name(exc)
             return report
@@ -170,18 +175,17 @@ class _JobReads:
                     owners.append((use, metric))
         return queries, owners
 
-    def endpoint_traffic(self, uses: list[EndpointUse], days: int = 30) -> None:
+    def endpoint_traffic(self, uses: list[EndpointUse], days: int = 30, until: date | None = None) -> None:
         """
-        Fill each endpoint's requests per UTC day, total requests and 5xx errors over the last `days` days, from
-        CloudWatch (AWS/SageMaker, every variant). Needs cloudwatch:GetMetricData.
+        Fill each endpoint's requests per UTC day, total requests and 5xx errors over the last `days` days (or those
+        up to `until`), from CloudWatch (AWS/SageMaker, every variant). Needs cloudwatch:GetMetricData.
         """
         queries, owners = self._endpoint_queries(uses, days)
         for use in uses:
             use.requests, use.server_errors = (0.0, 0.0) if use.endpoint.variants else (None, None)
         if not queries:
             return
-        now = _utcnow()
-        end = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        end = day_end(until, _utcnow())
         cloudwatch = self._service("cloudwatch")
         for begin in range(0, len(queries), _METRIC_QUERIES):
             pages = cloudwatch.get_paginator("get_metric_data").paginate(
@@ -200,15 +204,15 @@ class _JobReads:
         for use in uses:
             use.endpoint.invocations = use.requests
 
-    def endpoints(self, *, days: int = 30, metrics: bool = True,
+    def endpoints(self, *, days: int = 30, until: date | None = None, metrics: bool = True,
                   progress: Callable[..., None] | None = None) -> EndpointReport:
         """
-        Every endpoint in the region that's in service (or updating), with its instances and, with metrics=True,
-        its requests per day and 5xx errors over the last `days` days from CloudWatch. Sections that couldn't be
-        read are in `errors`.
+        Every endpoint in the region that's in service (or updating), with its instances and, with metrics=True, its
+        requests per day and 5xx errors over the last `days` days (or those up to the day `until`) from CloudWatch.
+        Sections that couldn't be read are in `errors`.
         """
         self.client  # noqa: B018 - made before any threads start (boto3 sessions aren't thread-safe)
-        report = EndpointReport(self.region, days=days)
+        report = EndpointReport(self.region, days=days, until=until)
         scratch = RunningReport(self.region, days=days)
         try:
             billables = self._endpoint_billables(scratch)
@@ -222,7 +226,7 @@ class _JobReads:
         on_instances = [use for use in report.endpoints if not use.endpoint.serverless]
         if metrics and on_instances:
             try:
-                self.endpoint_traffic(on_instances, days)
+                self.endpoint_traffic(on_instances, days, until)
             except (ClientError, BotoCoreError) as exc:
                 report.errors["metrics"] = _error_name(exc)
                 for use in on_instances:

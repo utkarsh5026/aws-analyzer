@@ -9,12 +9,13 @@ from __future__ import annotations
 import threading
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime
 from typing import Any, Callable, Iterable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import hours_window
 from .._kit.errors import _error_name, _Hint
 from .._kit.fmt import _utcnow
 from .analysis.parsing import parse_advice, parse_cluster, parse_event, parse_limits, parse_workgroup
@@ -230,14 +231,13 @@ class RedshiftAnalyzer(_BaseAnalyzer):
         ]
         return region
 
-    def add_usage(self, warehouses: Iterable[WarehouseFacts], *, days: int = USAGE_DAYS) -> None:
+    def add_usage(self, warehouses: Iterable[WarehouseFacts], *, days: int = USAGE_DAYS, until: date | None = None) -> None:
         """
-        Fills in each warehouse's numbers from CloudWatch, an hour at a time over the last `days`: about 17 metrics for
-        a cluster and 30 for a workgroup. A refusal is noted in each one's errors.
+        Fills in each warehouse's numbers from CloudWatch, an hour at a time over the last `days`, or whole UTC days
+        up to `until`: about 17 metrics for a cluster and 30 for a workgroup. A refusal is noted in each one's errors.
         """
         days, warehouses = min(max(days, 1), LONGEST_DAYS), list(warehouses)
-        end = _utcnow().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-        start = end - timedelta(days=days)
+        start, end = hours_window(days, until, _utcnow())
         wanted = [(facts, metric) for facts in warehouses
                   for metric in (_cluster_metrics if facts.warehouse.is_cluster else _workgroup_metrics)(facts.warehouse)]
         queries = [metric.query(f"m{place}") for place, (_, metric) in enumerate(wanted)]
@@ -250,7 +250,7 @@ class RedshiftAnalyzer(_BaseAnalyzer):
         for place, (facts, metric) in enumerate(wanted):
             read[facts.warehouse.ref].append((metric, points.get(f"m{place}", {})))
         for facts in warehouses:
-            facts.days = days
+            facts.days, facts.until = days, until
             facts.errors.update(errors)
             _fill_usage(facts, read[facts.warehouse.ref])
 
@@ -273,7 +273,7 @@ class RedshiftAnalyzer(_BaseAnalyzer):
         what = {CLUSTER: "cluster", SERVERLESS: "Serverless workgroup"}.get(named.kind, "cluster or workgroup")
         raise _Hint(f"There's no Redshift {what} called {named.name} in {self.region}.")
 
-    def warehouse(self, ref: str, *, days: int = USAGE_DAYS) -> WarehouseFacts:
+    def warehouse(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None) -> WarehouseFacts:
         """
         One warehouse ('cluster/orders-dw', 'serverless/analytics', its ARN, its endpoint or its name alone) with its
         numbers over the last `days`, and for a cluster its events and what Redshift's Advisor suggests. Raises _Hint
@@ -283,7 +283,7 @@ class RedshiftAnalyzer(_BaseAnalyzer):
         facts = WarehouseFacts(self._find(ref, errors), errors=errors)
         if facts.warehouse.is_cluster:
             self._add_cluster_details(facts)
-        self.add_usage([facts], days=days)
+        self.add_usage([facts], days=days, until=until)
         return facts
 
     def _add_cluster_details(self, facts: WarehouseFacts) -> None:

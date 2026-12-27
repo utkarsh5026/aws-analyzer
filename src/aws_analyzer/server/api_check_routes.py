@@ -9,7 +9,7 @@ The routes of an API's Why, Test, Check-up and What changed tabs (api_checks.py)
     GET  trace/<api>?request=[&stage=]               what a test left in the logs
     GET  checkup/<api>[?stage=]                      every route at every check
     POST checkup/<api>                               the check-up's safe tests: the routes that only read, called once
-    GET  changes/<api>[?stage=][&other=][&days=7]    what changed
+    GET  changes/<api>[?stage=][&other=][&days=7][&until=]    what changed
 
 What's pasted and the token of a test come in a POST's body, so they're in no address and no log.
 """
@@ -21,6 +21,8 @@ from typing import Any, Callable
 
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel, Field
+
+from .._kit.days import read_until
 
 PASTE_MOST = 20_000
 TOKEN_MOST = 12_000
@@ -111,5 +113,8 @@ def add_check_routes(app: FastAPI, checks: Callable[[], Any], answer: Callable[.
         return answer(lambda: module.SafeTests(checks().safe_tests(api, stage=asked.stage)))
 
     @app.get(f"{base}/changes/{{api:path}}", dependencies=guarded)
-    def changes(api: str, stage: str = "", other: str = "", days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return answer(lambda: checks().changes(api, stage=stage, other=other, days=days, refresh=refresh))
+    def changes(  # noqa: PLR0913
+        api: str, stage: str = "", other: str = "", days: int = 7, until: str = "", refresh: bool = False,
+    ) -> dict[str, Any]:
+        return answer(lambda: checks().changes(api, stage=stage, other=other, days=days, until=read_until(until),
+                                               refresh=refresh))

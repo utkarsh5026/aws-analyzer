@@ -243,8 +243,16 @@ def test_a_group_that_keeps_every_line_is_told_how_to_stop():
     assert "Delivery" in group_findings(LogGroup("/x", retention_days=2, log_class="DELIVERY"))[0][1]
 
 
+def test_a_day_that_isnt_over_is_scaled_from_what_has_gone_by():
+    today = datetime.now(timezone.utc)
+    midnight = today.replace(hour=0, minute=0, second=0, microsecond=0)
+    gone_by = max((today - midnight) / timedelta(days=1), 1 / 24)
+    group = LogGroup("x", daily=[DayLogs(midnight, 1, GB)])
+    assert monthly_cost(group) == pytest.approx(30 * 0.5 / gone_by, rel=0.01)
+
+
 def test_what_logs_cost():
-    group = LogGroup("x", stored_bytes=10 * GB, daily=[DayLogs(NOW, 1, GB)] * 7)
+    group = LogGroup("x", stored_bytes=10 * GB, daily=[DayLogs(NOW - timedelta(days=1), 1, GB)] * 7)
     assert monthly_cost(group) == pytest.approx(30 * 0.5 + 0.3)
     assert monthly_cost(group, {"ingestion_gb": 1.0}) == pytest.approx(30.3)
     assert monthly_cost(LogGroup("x")) is None

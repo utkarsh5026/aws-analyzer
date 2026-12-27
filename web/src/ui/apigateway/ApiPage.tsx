@@ -39,6 +39,7 @@ import {
   CHANGES_TAB,
   CHECKUP_TAB,
   countWords,
+  DAY_LIMITS,
   daysOf,
   isSlow,
   msWords,
@@ -48,12 +49,14 @@ import {
   WHY_TAB,
 } from "../../lib/apiPage";
 import { apiTabPage } from "../../lib/apiTabs";
+import { dayQuery, daysWords, keptWindow, lastDays } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { asksOf } from "../../lib/nimAnswers";
 import type { ChartDay } from "../../lib/overview";
 import type { Route } from "../../lib/route";
 import { parseRoute } from "../../lib/route";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
 import {
@@ -110,7 +113,8 @@ const TAB_ICONS: Record<string, LucideIcon> = {
 interface Place {
   name: string;
   stage: string;
-  days: number;
+  /** The window the address asks for, kept from tab to tab. */
+  window: Record<string, string>;
 }
 
 function TabLink({ place, tab, isOn }: { place: Place; tab: ApiTab; isOn: boolean }) {
@@ -129,7 +133,7 @@ function TabLink({ place, tab, isOn }: { place: Place; tab: ApiTab; isOn: boolea
         <a
           {...pointerHandlers(target)}
           aria-describedby={target.describedBy}
-          href={apiPage(place.name, tab.key, place.stage, place.days)}
+          href={apiTabPage(place.name, tab.key === OVERVIEW_TAB ? "" : tab.key, place.stage, place.window)}
           class={isOn ? "aa-on" : ""}
           aria-current={isOn ? "page" : undefined}
         >
@@ -155,7 +159,7 @@ function TabBar({ place, picked }: { place: Place; picked: ApiTab }) {
 function CallsStat({ page }: { page: Page }) {
   const numbers = page.numbers;
   return (
-    <Stat label={`${numbers?.unit === "messages" ? "Messages" : "Calls"}, ${page.days} days`}>
+    <Stat label={`${numbers?.unit === "messages" ? "Messages" : "Calls"}, ${daysWords(page)}`}>
       <dd>
         {numbers ? <Counted value={numbers.requests} format={countWords} /> : "—"}
         <small>{numbers ? `${countWords(numbers.requests / page.days)} a day` : "not read"}</small>
@@ -268,7 +272,7 @@ function CallsChart({ page }: { page: Page }) {
     <section class={`${OV_PANEL} aa-api-chart ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label={`${unit} a day`}>
       <div class={OV_PANEL_HEAD}>
         <h2>{failing ? `Server errors, % of ${unit} a day` : `${unit[0]?.toUpperCase()}${unit.slice(1)} a day`}</h2>
-        <span>{`the last ${page.days} days`}</span>
+        <span>{lastDays(page)}</span>
       </div>
       <RateChart page={{ change: null }} days={days} />
       <RateLegend
@@ -371,7 +375,7 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
       <Notes page={page} />
       {page.daily.some((day) => day.requests > 0) ? <CallsChart page={page} /> : null}
       <WhereCallsStop page={page} />
-      <RouteMap page={page} more={apiPage(page.api.name, "routes", stage, page.days)} />
+      <RouteMap page={page} more={apiPage(page.api.name, "routes", stage, page)} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
         <Fixes
           findings={page.findings}
@@ -417,7 +421,7 @@ function TabBody(props: {
   return <OverviewBody page={page} names={names} offered={offered} />;
 }
 
-function StagePick({ page, tab }: { page: Page; tab: ApiTab }) {
+function StagePick({ page, tab, window }: { page: Page; tab: ApiTab; window: Record<string, string> }) {
   const { stages, stage, name } = page.api;
   if (stages.length < 2) {
     return stage ? <span class="tw:text-muted tw:text-[.86rem]">{`stage ${stage}`}</span> : null;
@@ -428,7 +432,7 @@ function StagePick({ page, tab }: { page: Page; tab: ApiTab }) {
       {stages.map((each) => (
         <a
           key={each}
-          href={apiPage(name, tab.key, each, page.days)}
+          href={apiTabPage(name, tab.key === OVERVIEW_TAB ? "" : tab.key, each, window)}
           class={`tw:py-0.5 tw:px-2 tw:rounded-md tw:font-mono tw:no-underline tw:text-[.8rem] ${each === stage ? "tw:bg-paper-2 tw:text-ink! tw:font-semibold" : "tw:text-muted!"}`}
           aria-current={each === stage ? "true" : undefined}
         >
@@ -445,12 +449,21 @@ function kindWords(page: Page): string {
   return [api.kind_label, api.endpoint_type, routes].filter(Boolean).join(" · ");
 }
 
-function Controls(props: { page: Page | null; tab: ApiTab; reading: boolean; onRead: () => void }) {
-  const { page, tab, reading, onRead } = props;
+interface ControlsProps {
+  page: Page | null;
+  tab: ApiTab;
+  window: Record<string, string>;
+  picker: preact.ComponentChildren;
+  reading: boolean;
+  onRead: () => void;
+}
+
+function Controls({ page, tab, window, picker, reading, onRead }: ControlsProps) {
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+      {picker}
       {page ? <span class="tw:text-muted tw:text-[.86rem]">{kindWords(page)}</span> : null}
-      {page ? <StagePick page={page} tab={tab} /> : null}
+      {page ? <StagePick page={page} tab={tab} window={window} /> : null}
       <span class="tw:ml-auto" />
       {page && tab.key === OVERVIEW_TAB ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
       {tab.key === OVERVIEW_TAB ? <ReadAgain reading={reading} onRead={onRead} /> : null}
@@ -503,7 +516,7 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
   const days = daysOf(route.args);
   const asked = route.args.stage ?? "";
   const [readings, setReadings] = useState(0);
-  const base = `api/${APIGATEWAY}/apis/${encodeURIComponent(name)}?days=${days}&stage=${encodeURIComponent(asked)}`;
+  const base = `api/${APIGATEWAY}/apis/${encodeURIComponent(name)}?${new URLSearchParams({ ...dayQuery(days), stage: asked })}`;
   const read = useRead<Page>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const page = read.data;
   const names = page ? [name, page.api.name, page.api.id].filter(Boolean) : [name];
@@ -511,9 +524,27 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
   return (
     <ActionsContext.Provider value={actions}>
       <Head service={service} name={name} page={page} />
-      <TabBar place={{ name, stage: asked, days }} picked={tab} />
+      <TabBar place={{ name, stage: asked, window: keptWindow(route.args) }} picked={tab} />
       <div class={`${OV} aa-api tw:[:where(&_button,&_select,&_small)]:font-sans`}>
-        <Controls page={page} tab={tab} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+        <Controls
+          page={page}
+          tab={tab}
+          window={keptWindow(route.args)}
+          picker={
+            tab.key === OVERVIEW_TAB ? (
+              <DaysPicker
+                id="aa-api-time"
+                days={days}
+                limits={DAY_LIMITS}
+                hrefFor={(args) => apiTabPage(name, "", asked, args)}
+                disabled={read.reading}
+              />
+            ) : null
+          }
+          reading={read.reading}
+          onRead={() => setReadings(readings + 1)}
+        />
+        {tab.key === OVERVIEW_TAB ? <PastDays days={days} now="Its routes, stages and settings" /> : null}
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="apigateway">

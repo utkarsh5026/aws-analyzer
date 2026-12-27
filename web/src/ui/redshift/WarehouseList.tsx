@@ -12,7 +12,16 @@ import type { ListedWarehouse, WarehouseListing as Listing, WarehouseListStep } 
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
-import { kindWords, shareWords, storedWords, warehousePage } from "../../lib/redshift";
+import { askedDays, type DayWindow, lastDays, windowKey } from "../../lib/dayWindow";
+import {
+  DAY_LIMITS,
+  kindWords,
+  REDSHIFT,
+  shareWords,
+  storedWords,
+  WAREHOUSE_LIST_PAGE,
+  warehousePage,
+} from "../../lib/redshift";
 import {
   chipCounts,
   diskTone,
@@ -34,10 +43,12 @@ import {
   type WarehouseSorting,
   waitingTone,
 } from "../../lib/redshiftList";
+import { routeFor } from "../../lib/route";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useInWindow } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -63,8 +74,8 @@ import { Trouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's six columns: the warehouse, its status, how much it's used, waiting, what it stores and the cost. */
 const RL_GRID =
@@ -102,7 +113,7 @@ const COLUMNS: { column: WarehouseSortColumn; label: string; title: string; alig
   {
     column: "used",
     label: "In use",
-    title: "The share of the week's hours in which someone was connected",
+    title: "The share of the hours in which someone was connected",
     align: LEFT,
   },
   { column: "waiting", label: "Queries wait", title: "The share of queries' time spent waiting in line", align: LEFT },
@@ -119,27 +130,33 @@ interface Reading {
 }
 
 /** The list, read step by step: each answer replaces the one before, and is kept for the session. */
-function useWarehouses(refreshed: number): Reading {
-  const [reading, setReading] = useState<Reading>({ listing: kept, step: "list", error: "", took: {} });
+function useWarehouses(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const [reading, setReading] = useState<Reading>({
+    listing: kept.get(key) ?? null,
+    step: "list",
+    error: "",
+    took: {},
+  });
   useEffect(() => {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      let listing = kept;
+      let listing = kept.get(key) ?? null;
       let step: WarehouseListStep | null = listing && !refresh ? nextStep(listing) : "list";
       let took: Partial<Record<WarehouseListStep, number>> = {};
       setReading({ listing, step, error: "", took });
       while (step && isCurrent) {
         const started = Date.now();
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           const error = problem instanceof Error ? problem.message : String(problem);
           if (isCurrent) setReading({ listing, step, error, took });
           return;
         }
         if (!isCurrent) return;
-        kept = listing;
+        kept.set(key, listing);
         took = { ...took, [step]: Date.now() - started };
         step = nextStep(listing);
         setReading({ listing, step, error: "", took });
@@ -149,7 +166,7 @@ function useWarehouses(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
   return reading;
 }
 
@@ -204,6 +221,7 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 /** The worst problem in the region in a sentence, and the button to its warehouse. */
 function Banner({ warehouses }: { warehouses: ListedWarehouse[] }) {
+  const inWindow = useInWindow();
   const leading = leadingWarehouse(warehouses);
   const warning = leading?.findings.find((finding) => finding.level === "warn");
   if (!leading || !warning) return null;
@@ -219,7 +237,7 @@ function Banner({ warehouses }: { warehouses: ListedWarehouse[] }) {
         {". "}
         {meaning ? <Prose parts={meaning} /> : null}
       </p>
-      <a class={GHOST} href={warehousePage(leading.ref)}>
+      <a class={GHOST} href={inWindow(warehousePage(leading.ref))}>
         {`Open ${leading.name}`}
       </a>
     </div>
@@ -392,13 +410,14 @@ interface RowProps {
 }
 
 function Row({ item, hasUsage, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
       class={`${RL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={warehousePage(item.ref)}>
+      <a class={FL_OPEN} href={inWindow(warehousePage(item.ref))}>
         <span class={SR}>{`${item.ref}: ${item.status}`}</span>
       </a>
       <Who item={item} />
@@ -464,35 +483,45 @@ function WarehouseTable({ listing }: { listing: Listing }) {
       )}
       <p class={RL_FOOT}>
         <span>{`Read ${readAgo(listing.read_at)}. A click opens the warehouse's page · ${listing.region}`}</span>
-        <span>In use: hours someone was connected, of the last 7 days</span>
+        <span>{`In use: hours someone was connected, of ${lastDays(listing)}`}</span>
       </p>
     </>
   );
 }
 
-export function WarehouseList({ service }: { service: Service; args: Record<string, string> }) {
+export function WarehouseList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useWarehouses(refreshed);
+  const reading = useWarehouses(days, refreshed);
   const { listing, error } = reading;
   const isReading = Boolean(reading.step) && !error;
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="Warehouses" />
           <h1>Redshift</h1>
           <StatusLine reading={reading} />
         </div>
-        <button
-          type="button"
-          class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
-          disabled={isReading}
-          onClick={() => setRefreshed(refreshed + 1)}
-        >
-          <Icon of={RotateCw} />
-          {isReading ? "Reading" : "Read again"}
-        </button>
+        <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="redshift-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(REDSHIFT, WAREHOUSE_LIST_PAGE, window)}
+          />
+          <button
+            type="button"
+            class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
+            disabled={isReading}
+            onClick={() => setRefreshed(refreshed + 1)}
+          >
+            <Icon of={RotateCw} />
+            {isReading ? "Reading" : "Read again"}
+          </button>
+        </div>
       </div>
+      <PastDays days={days} />
       {error ? <Trouble>{`Couldn't read ${listing ? "all of it" : "the warehouses"}: ${error}`}</Trouble> : null}
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
@@ -502,6 +531,6 @@ export function WarehouseList({ service }: { service: Service; args: Record<stri
           <WarehouseTable listing={listing} />
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

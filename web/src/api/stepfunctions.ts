@@ -189,6 +189,7 @@ export interface PageExecution {
 export interface MachinePage {
   machine: PageMachine;
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: MachineVerdict;
   numbers: MachineNumbers | null;
@@ -297,6 +298,7 @@ export interface StatusCount {
 export interface ExecutionsTab {
   machine: { name: string; arn: string; type: string; keeps_history: boolean };
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: MachineVerdict;
   /** Worst first, only the outcomes seen. */
@@ -460,6 +462,7 @@ export interface FailureCase {
 export interface FailuresTab {
   machine: string;
   days: number;
+  until?: string | null;
   since: string;
   read_at: string;
   verdict: MachineVerdict;

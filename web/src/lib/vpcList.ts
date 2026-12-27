@@ -6,6 +6,7 @@
  */
 
 import type { ListedSubnet, ListedVpc, VpcListing, VpcListStep } from "../api/vpcList";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
 import { gbWords, VPC, vpcPage, vpcPageForAction } from "./vpcPage";
@@ -210,9 +211,10 @@ export function nextStep(listing: VpcListing): VpcListStep | null {
 }
 
 /** GET /api/vpc/vpcs for a step. */
-export function listAddress(step: VpcListStep, refresh = false): string {
+export function listAddress(step: VpcListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${VPC}/vpcs?${query.toString()}`;
 }
 

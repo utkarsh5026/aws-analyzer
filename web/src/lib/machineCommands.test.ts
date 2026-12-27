@@ -16,7 +16,7 @@ describe("placeOfCommand", () => {
     expect(placeOfCommand("graph", { name: "orders", execution: "ord-1" })).toBe(
       `${PAGE}?by=execution&execution=ord-1`,
     );
-    expect(placeOfCommand("failures", { name: "orders", since: "30d" })).toBe(`${PAGE}?tab=failures&days=30`);
+    expect(placeOfCommand("failures", { name: "orders", since: "30d" })).toBe(`${PAGE}?tab=failures&since=30d`);
     expect(placeOfCommand("executions", { name: "orders", status: "timed_out" })).toBe(
       `${PAGE}?tab=executions&status=failed`,
     );
@@ -48,7 +48,7 @@ describe("placeOfCall", () => {
       args: ["orders"],
       kwargs: { since: "14d" },
     };
-    expect(placeOfCall(call)).toBe(`${PAGE}?tab=failures&days=14`);
+    expect(placeOfCall(call)).toBe(`${PAGE}?tab=failures&since=14d`);
     expect(placeOfCall({ call: "aws stepfunctions list-executions", cli: true })).toBeNull();
     expect(placeOfCall({ call: "help()", command: "help" })).toBeNull();
   });

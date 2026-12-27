@@ -7,7 +7,7 @@ Environment variables are kept by name only, never their values.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 from .helpers import SERVICE_GROUP, last_part, size_words
 
@@ -234,6 +234,7 @@ class ServiceFacts:
     stopped: list[EcsTask] = field(default_factory=list)
     usage: list[UsagePoint] = field(default_factory=list)
     days: int = 7
+    until: date | None = None
     errors: dict[str, str] = field(default_factory=dict)
 
 

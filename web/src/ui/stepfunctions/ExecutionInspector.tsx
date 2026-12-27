@@ -26,6 +26,7 @@ import { useState } from "preact/hooks";
 import type { ExecutionView, FlowLayout, PageExecution } from "../../api/stepfunctions";
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
+import type { DayWindow } from "../../lib/dayWindow";
 import { COMPARE_VIEW, canTellEnd, executionPage, logsOf } from "../../lib/executionPage";
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
 import { executionRoute, secondsWords } from "../../lib/machinePage";
@@ -51,7 +52,7 @@ const FACTS = [
 ].join(" ");
 interface Picks {
   /** The page's days, which its links to other pages keep. */
-  days: number;
+  days: DayWindow;
   view: string;
   step: string;
   /** What the Compare view puts beside it, '' for the last that succeeded. */

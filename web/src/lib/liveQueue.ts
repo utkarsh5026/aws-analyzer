@@ -5,6 +5,7 @@
  */
 
 import type { QueueLook, QueueSample, StripNumber } from "../api/messaging";
+import type { DayWindow } from "./dayWindow";
 import { deadLettersPage, MESSAGING, type MessagingLink } from "./messagingPage";
 import { niceTop } from "./overviewCharts";
 import { ERRORS_TAB, functionPage, LOGS_TAB } from "./pages";
@@ -77,7 +78,7 @@ export function nearestLook(looks: QueueLook[], moment: number): QueueLook | nul
  * Where to look next: a function that reads the queue, its errors when messages just failed, else its log; and the
  * failed messages themselves.
  */
-export function liveLinks(sample: QueueSample, days: number): MessagingLink[] {
+export function liveLinks(sample: QueueSample, days: DayWindow): MessagingLink[] {
   const hasFailed = sample.story.failed > 0;
   const links = sample.readers.slice(0, MOST_READERS).map((reader) => ({
     label: hasFailed ? `Why ${reader} failed` : `${reader}'s log`,

@@ -21,7 +21,7 @@ DynamoDB opens on one list of every table in the region, the ones in trouble fir
 The table list on demo data, the throttled one first.
 { .muted }
 
-It reads in two steps, so the names show at once: first each table's settings, then its last 24 hours from CloudWatch. No item is read. The server keeps what it read for 5 minutes; *Read again* reads it afresh.
+It reads in two steps, so the names show at once: first each table's settings, then its last 24 hours from CloudWatch, or the days you pick with the [time picker](around.md#time). No item is read. The server keeps what it read for 5 minutes; *Read again* reads it afresh.
 
 - **The status** is the worst thing about the table: Throttled, Near its limit, No backups, Worth fixing, Unused or Healthy.
 - **The views and the search** narrow the list, by name, key or index, and a column header sorts it.

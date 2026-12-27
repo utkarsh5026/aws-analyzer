@@ -16,9 +16,10 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from statistics import median
 
+from .._kit.days import day_end
 from .._kit.errors import _Hint
 from .._kit.fmt import _utcnow
 from .._kit.preflight import JobAccess
@@ -194,6 +195,7 @@ class ChangesPage:
 
     api: TabApi
     days: int
+    until: date | None
     verdict: changes.ChangesVerdict
     daily: list[changes.ErrorDay]
     began: datetime | None
@@ -414,18 +416,21 @@ class ApiChecks:
         with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
             return list(pool.map(check, sendable))
 
-    def changes(self, name: str, *, stage: str = "", other: str = "", days: int = 7, refresh: bool = False) -> ChangesPage:
+    def changes(self, name: str, *, stage: str = "", other: str = "", days: int = 7,  # noqa: PLR0913
+                until: date | None = None, refresh: bool = False) -> ChangesPage:
         """
-        What changed around a stage over the last `days` days, and with `other` how that stage's routes differ from it.
+        What changed around a stage over the last `days` days (or those up to the day `until`), and with `other` how
+        that stage's routes differ from it.
         """
-        report = self.reads.report(name, stage=stage, days=days, refresh=refresh)
+        report = self.reads.report(name, stage=stage, days=days, until=until, refresh=refresh)
         setup, now = self.reads.setup(report, refresh=refresh), _utcnow()
         daily = changes.error_days(report.numbers, now)
         began, waiting = changes.errors_began(daily), changes.waiting_changes(setup)
-        since = daily[0].day if daily else now - timedelta(days=days)
-        events = changes.change_events(setup, since, began)
+        since = daily[0].day if daily else day_end(until, now) - timedelta(days=days)
+        events = changes.change_events(setup, since, began, day_end(until, now))
         return ChangesPage(
-            api=_tab_api(report, None), days=days, verdict=changes.changes_verdict(daily, events, began, waiting),
+            api=_tab_api(report, None), days=days, until=until,
+            verdict=changes.changes_verdict(daily, events, began, waiting),
             daily=daily, began=began, events=events, waiting=waiting,
             knows_waiting=setup.deployed is not None or setup.is_always_live, is_always_live=setup.is_always_live,
             deploy=deploy_command(report.api, report.stage.name) if report.stage is not None else "", other=other,

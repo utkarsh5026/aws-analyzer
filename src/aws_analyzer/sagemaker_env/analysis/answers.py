@@ -7,8 +7,10 @@ the question, then the facts it rests on. A tab with nothing wrong has none.
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 
 from ..._kit.answers import SERIOUS, QuickAnswer
+from ..._kit.days import over_days
 from ..._kit.fmt import human_money, human_size
 from ..models import DiskReport, TrainingJob
 from .billing_story import BilledThing, BillingStory
@@ -146,7 +148,7 @@ def _deleting_answer(idle: list[EndpointLine], days: int) -> QuickAnswer:
                        "ok")
 
 
-def endpoint_answers(story: EndpointStory, days: int) -> list[QuickAnswer | None]:
+def endpoint_answers(story: EndpointStory, days: int, until: date | None = None) -> list[QuickAnswer | None]:
     """
     What Nim can say on the Endpoints tab: whether failing requests are serious, and whether idle endpoints can go.
     """
@@ -157,8 +159,8 @@ def endpoint_answers(story: EndpointStory, days: int) -> list[QuickAnswer | None
         worst = max(failing, key=lambda line: line.failed_share)
         found.append(QuickAnswer(
             SERIOUS, f"Yes, for {worst.failed_share:.1%} of the requests to {worst.name}: each got an error, not an answer.",
-            [f"{worst.failed or 0:,.0f} of {worst.requests or 0:,.0f} in {days} days. A 5xx is the container's own fault, "
-             "not the caller's.",
+            [f"{worst.failed or 0:,.0f} of {worst.requests or 0:,.0f} in {over_days(days, until)}. A 5xx is the "
+             "container's own fault, not the caller's.",
              "SageMaker doesn't try a request again by itself. Whether it was answered in the end depends on the "
              "caller."], "bad"))
     if idle:

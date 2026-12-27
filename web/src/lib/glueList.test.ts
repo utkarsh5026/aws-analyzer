@@ -85,8 +85,8 @@ describe("the job list", () => {
 
   it("adds up the window", () => {
     expect(listTotals(JOBS)).toEqual({ runs: 14, failed: 3, cost: 2, failedCost: 0.5 });
-    expect(runsWords(FAILING)).toBe("7 runs, 3 failed");
-    expect(runsWords(IDLE)).toBe("none in 7 days");
+    expect(runsWords(FAILING, { days: 7 })).toBe("7 runs, 3 failed");
+    expect(runsWords(IDLE, { days: 7 })).toBe("none in 7 days");
   });
 
   it("draws the shortest run too", () => {

@@ -1744,6 +1744,66 @@ def test_the_logs_tab_reads_separate_days(page, served):
     expect(page.locator(".aa-run-row").first).to_be_visible()
 
 
+WINDOWED_PAGES = [
+    "#/vpc/@vpc/acme-prod",
+    "#/messaging/overview",
+    "#/apigateway/@api/orders-api",
+    "#/apigateway/@api/orders-api?tab=changes",
+    "#/stepfunctions/@machine/order-fulfilment",
+    "#/stepfunctions/@machine/order-fulfilment?tab=executions",
+    "#/sagemaker_env/endpoints",
+    "#/lambda_functions/@function/orders-etl",
+    "#/lambda_functions/@function/orders-etl?tab=cost",
+    "#/lambda_functions/list",
+    "#/stepfunctions/machines",
+    "#/apigateway/apis",
+    "#/vpc/vpcs",
+    "#/dynamodb/tables",
+    "#/ecs/services",
+    "#/redshift/warehouses",
+    "#/rds/databases",
+    "#/glue/jobs",
+    "#/cloudwatch_logs/groups",
+    "#/bedrock_kb/@kb/support-docs?tab=syncs",
+]
+
+
+def test_a_line_of_a_list_opens_its_page_on_the_lists_days(page, served):
+    page.goto(f"{served}/?token={TOKEN}#/vpc/vpcs?since=14d")
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
+    page.get_by_role("link", name=re.compile("^acme-prod: ")).click()
+    expect(page).to_have_url(re.compile(r"@vpc/acme-prod\?since=14d"))
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
+
+
+@pytest.mark.parametrize("address", WINDOWED_PAGES)
+def test_every_service_picks_its_time_the_same_way(page, served, address):
+    ending = datetime.now(timezone.utc).date() - timedelta(days=3)
+    page.goto(f"{served}/?token={TOKEN}{address}")
+    page.locator(".aa-tp-field").click()
+    page.fill(".aa-tp-type", f"{ending - timedelta(days=4)} to {ending}")
+    page.locator(".aa-tp-type").press("Enter")
+    expect(page).to_have_url(re.compile(f"since={ending - timedelta(days=4)}&until={ending}"))
+    expect(page.locator(".aa-tp-detail")).to_contain_text("23:59")
+    page.locator(".aa-tp-field").click()
+    page.locator(".aa-tp-preset", has_text="Last 14 days").click()
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
+    page.go_back()
+    expect(page.locator(".aa-tp-detail")).to_contain_text("23:59")
+
+
+def test_a_window_stays_from_tab_to_tab_and_the_picker_refuses_one_too_long(page, served):
+    page.goto(f"{served}/?token={TOKEN}#/stepfunctions/@machine/order-fulfilment?since=14d")
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
+    page.locator(".aa-tp-field").click()
+    expect(page.locator(".aa-tp-preset", has_text="Last hour")).to_have_count(0)
+    page.fill(".aa-tp-type", "90d")
+    expect(page.locator(".aa-tp-said")).to_contain_text("30 days")
+    page.keyboard.press("Escape")
+    page.get_by_role("link", name="Executions", exact=True).first.click()
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
+
+
 def test_a_runs_log_marks_its_failing_line_and_keeps_the_lines_asked_for(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     expect(page.locator(".aa-run-row").first).to_be_visible()

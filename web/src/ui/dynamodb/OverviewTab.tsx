@@ -7,11 +7,14 @@
 import { ArrowRight, KeyRound } from "lucide-preact";
 import type { AccessPath, TablePage, TableUsage } from "../../api/dynamodb";
 import { countWords } from "../../lib/apiPage";
+import { type DayWindow, isUsual, lastDays } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import {
   capacityUsed,
+  DAY_LIMITS,
+  drawnUnits,
   itemsRoute,
   NO_QUERY,
   pathName,
@@ -50,7 +53,7 @@ function UnitsStat({ label, units, hourly }: { label: string; units: number; hou
         <Counted value={units} format={unitsWords} />
         <small>units</small>
       </dd>
-      {hourly.length > 1 ? <Sparkline values={hourly} /> : null}
+      {hourly.length > 1 ? <Sparkline values={drawnUnits(hourly)} /> : null}
     </Stat>
   );
 }
@@ -72,13 +75,13 @@ function CapacityStat({ usage }: { usage: TableUsage }) {
   );
 }
 
-function UsageStats({ usage }: { usage: TableUsage | null }) {
+function UsageStats({ usage, during }: { usage: TableUsage | null; during: string }) {
   if (!usage) return null;
   const throttled = usage.read_throttles + usage.write_throttles;
   return (
     <>
-      <UnitsStat label={`Read, last ${usage.hours} h`} units={usage.read_units} hourly={usage.hourly_reads} />
-      <UnitsStat label={`Written, last ${usage.hours} h`} units={usage.write_units} hourly={usage.hourly_writes} />
+      <UnitsStat label={`Read, ${during}`} units={usage.read_units} hourly={usage.hourly_reads} />
+      <UnitsStat label={`Written, ${during}`} units={usage.write_units} hourly={usage.hourly_writes} />
       <CapacityStat usage={usage} />
       <Stat label="Throttled requests" tone={throttled ? "bad" : ""}>
         <dd>
@@ -100,7 +103,10 @@ function Strip({ page }: { page: TablePage }) {
         </dd>
         {average ? <span class="tw:text-muted tw:text-[.76rem]">{`${humanSize(average)} each`}</span> : null}
       </Stat>
-      <UsageStats usage={page.usage} />
+      <UsageStats
+        usage={page.usage}
+        during={isUsual(page, DAY_LIMITS) ? "last 24 h" : lastDays(page).replace(/^the /, "")}
+      />
       <Stat label="Cost a month">
         <dd>
           <Counted value={page.monthly} format={monthlyMoney} />
@@ -111,13 +117,13 @@ function Strip({ page }: { page: TablePage }) {
   );
 }
 
-function pathFacts(path: AccessPath, hours: number): string {
+function pathFacts(path: AccessPath, days: DayWindow): string {
   const held = path.items === null ? "" : `about ${countWords(path.items)} item${path.items === 1 ? "" : "s"}`;
   const size = path.size_bytes ? humanSize(path.size_bytes) : "";
-  return [path.kind, path.projection, held, size, path.capacity, pathUseWords(path, hours)].filter(Boolean).join(" · ");
+  return [path.kind, path.projection, held, size, path.capacity, pathUseWords(path, days)].filter(Boolean).join(" · ");
 }
 
-function PathRow({ table, path, hours }: { table: string; path: AccessPath; hours: number }) {
+function PathRow({ table, path, days }: { table: string; path: AccessPath; days: DayWindow }) {
   return (
     <li class={PATH}>
       <div class="tw:min-w-0">
@@ -128,7 +134,7 @@ function PathRow({ table, path, hours }: { table: string; path: AccessPath; hour
             <span class={`${PILL} aa-tone-bad tw:ml-2`}>{`${countWords(path.throttles)} throttled`}</span>
           ) : null}
         </strong>
-        <span class="tw:text-muted tw:text-[.78rem]">{pathFacts(path, hours)}</span>
+        <span class="tw:text-muted tw:text-[.78rem]">{pathFacts(path, days)}</span>
       </div>
       <div class="tw:min-w-0">
         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
@@ -169,7 +175,7 @@ function Paths({ page }: { page: TablePage }) {
       </div>
       <ul class="tw:m-0 tw:p-0 tw:list-none">
         {page.paths.map((path) => (
-          <PathRow key={path.index} table={page.table.name} path={path} hours={page.usage?.hours ?? 0} />
+          <PathRow key={path.index} table={page.table.name} path={path} days={page} />
         ))}
       </ul>
     </section>

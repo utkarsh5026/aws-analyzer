@@ -30,7 +30,7 @@ describe("compareAddress", () => {
   it("names what's beside it only when one is picked", () => {
     const ask = { machine: "orders", execution: { name: "ord-1", arn: "" }, other: "" };
     expect(compareAddress(ask)).toBe("api/stepfunctions/compare?machine=orders&ref=ord-1&days=7");
-    expect(compareAddress({ ...ask, other: "ord-2", days: 30 })).toBe(
+    expect(compareAddress({ ...ask, other: "ord-2", days: { days: 30 } })).toBe(
       "api/stepfunctions/compare?machine=orders&ref=ord-1&days=30&other=ord-2",
     );
   });

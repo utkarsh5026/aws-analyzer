@@ -8,12 +8,13 @@ from __future__ import annotations
 import base64
 import difflib
 import os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import listed_window
 from .._kit.errors import _error_code, _error_name
 from .._kit.fmt import _utcnow
 
@@ -669,22 +670,23 @@ class SageMakerAnalyzer(_MachineReads, _JupyterReads, _FileReads, _EnvReads, _En
         name: str | None = None,
         *,
         days: int = 30,
+        until: date | None = None,
         limit: int = LOOKUP_LIMIT,
         progress: Callable[..., None] | None = None,
     ) -> AccessReport:
         """
         Who opened, started or stopped notebooks in the region over the last `days` days (at most 90, what
-        CloudTrail's event history keeps), from CloudTrail: notebook instances' sign-in links, starts and stops,
-        and Studio's sign-in links and apps made and deleted, including the tries AWS refused. `name` keeps one
-        notebook instance or Studio space. The read stops at `limit` events (`cut_short`); progress is called
-        with (done, total) kinds of event.
+        CloudTrail's event history keeps), or those up to the day `until`, from CloudTrail: notebook instances'
+        sign-in links, starts and stops, and Studio's sign-in links and apps made and deleted, including the tries AWS
+        refused. `name` keeps one notebook instance or Studio space. The read stops at `limit` events (`cut_short`);
+        progress is called with (done, total) kinds of event.
         """
         if days < 1:
             raise ValueError(f"days must be at least 1, not {days}.")
         covered = min(days, HISTORY_DAYS)
-        end = _utcnow()
-        start = end - timedelta(days=covered)
-        report = AccessReport(self.region, covered, name=name or "", limit=limit, asked_days=days)
+        start, ended = listed_window(covered, until, _utcnow())
+        end = ended or _utcnow()
+        report = AccessReport(self.region, covered, name=name or "", limit=limit, asked_days=days, until=until)
         names = list(EVENT_ACTIONS)
         for done, event_name in enumerate(names, start=1):
             room = limit - len(report.events)

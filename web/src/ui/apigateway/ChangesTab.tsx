@@ -6,19 +6,19 @@
 
 import { Rocket, SquareFunction } from "lucide-preact";
 import type { ChangeEvent, ChangesPage, RouteChange } from "../../api/apiChecks";
-import { changeDays, checksAddress, daysBack, errorJump } from "../../lib/apiChecks";
-import { CHANGES_TAB, DEFAULT_DAYS, daysOf } from "../../lib/apiPage";
+import { changeDays, checksAddress, errorJump } from "../../lib/apiChecks";
+import { CHANGES_TAB, DAY_LIMITS, DEFAULT_DAYS, daysOf } from "../../lib/apiPage";
 import { apiTabPage } from "../../lib/apiTabs";
+import { dayArgs, dayQuery, lastDays } from "../../lib/dayWindow";
 import { asksOf } from "../../lib/nimAnswers";
 import { pageRoute } from "../../lib/route";
-import { type TimeWindow, windowFromArgs } from "../../lib/timeWindow";
 import { CodeCard } from "../CodeCard";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend } from "../lambda/OverviewCharts";
 import { GHOST, OV_ENTER, PILL, QUIET, SEG } from "../look";
 import { Nothing } from "../nim/Said";
 import { VerdictPanel } from "../overview/Parts";
-import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
 import { MONO, PANEL, PANEL_HEAD, ReadAgain, type TabPlace, TabState, Unread, useReadings } from "./TabParts";
 
@@ -42,7 +42,7 @@ function DaysChart({ page }: { page: ChangesPage }) {
     <section class={`${PANEL} ${OV_ENTER}`} style={{ "--aa-step": 1 }} aria-label="Server errors and what changed">
       <div class={PANEL_HEAD}>
         <h2>{isFailing ? "Server errors, % of calls a day, and what changed" : "Calls a day, and what changed"}</h2>
-        <span>{`the last ${page.days} days`}</span>
+        <span>{lastDays(page)}</span>
       </div>
       <RateChart page={{ change: errorJump(page.daily, page.began) }} days={days} />
       <RateLegend
@@ -91,7 +91,7 @@ function Events({ page }: { page: ChangesPage }) {
           ))}
         </ul>
       ) : (
-        <Nothing mood="napping">{`Nothing was deployed, and no function behind it changed, in ${page.days} days.`}</Nothing>
+        <Nothing mood="napping">{`Nothing was deployed, and no function behind it changed, in ${lastDays(page)}.`}</Nothing>
       )}
     </section>
   );
@@ -154,7 +154,7 @@ function Compared({ page, place }: { page: ChangesPage; place: TabPlace }) {
     ...others.map((key) => ({ key, label: `Compare with ${key}` })),
   ];
   const pick = (other: string) => {
-    location.hash = apiTabPage(place.name, CHANGES_TAB, place.stage, { ...keptDays(page.days), other });
+    location.hash = apiTabPage(place.name, CHANGES_TAB, place.stage, { ...dayArgs(page, DEFAULT_DAYS), other });
   };
   return (
     <section class={`${PANEL} ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="Edits and stages">
@@ -179,21 +179,6 @@ function Compared({ page, place }: { page: ChangesPage; place: TabPlace }) {
   );
 }
 
-function keptDays(days: number): Record<string, string> {
-  return days === DEFAULT_DAYS ? {} : { days: String(days) };
-}
-
-/** How far back it looks, picked with the TimePicker: whole days up to today, so what's picked reads from its start. */
-function Days({ days, place }: { days: number; place: TabPlace }) {
-  const now = new Date();
-  const value = windowFromArgs({ since: `${days}d` }, now, `${DEFAULT_DAYS}d`, { allowDays: false });
-  const pick = (picked: TimeWindow) => {
-    const options = { ...keptDays(daysBack(picked, now)), other: place.args.other ?? "" };
-    location.hash = apiTabPage(place.name, CHANGES_TAB, place.stage, options);
-  };
-  return <TimePicker id="aa-ag-changes-time" value={value} onPick={pick} />;
-}
-
 function links(page: ChangesPage) {
   const suspect = page.events.find((event) => event.is_suspect && event.function);
   if (!suspect) return [];
@@ -204,7 +189,7 @@ function links(page: ChangesPage) {
 export function ChangesTab({ place }: { place: TabPlace }) {
   const [readings, again] = useReadings();
   const days = daysOf(place.args);
-  const options = { stage: place.stage, other: place.args.other ?? "", days: String(days) };
+  const options = { stage: place.stage, other: place.args.other ?? "", ...dayQuery(days) };
   const read = useRead<ChangesPage>(
     checksAddress(CHANGES_TAB, place.name, readings ? { ...options, refresh: "true", n: String(readings) } : options),
   );
@@ -212,10 +197,19 @@ export function ChangesTab({ place }: { place: TabPlace }) {
   return (
     <>
       <div class="tw:flex tw:items-center tw:gap-2">
-        <Days days={days} place={place} />
+        <DaysPicker
+          id="aa-ag-changes-time"
+          days={days}
+          limits={DAY_LIMITS}
+          hrefFor={(args) =>
+            apiTabPage(place.name, CHANGES_TAB, place.stage, { ...args, other: place.args.other ?? "" })
+          }
+          disabled={read.reading}
+        />
         <span class="tw:ml-auto" />
         <ReadAgain reading={read.reading} onRead={again} />
       </div>
+      <PastDays days={days} now="Edits waiting to be deployed" />
       <TabState name={place.name} read={read} what="what changed" />
       {page ? (
         <>

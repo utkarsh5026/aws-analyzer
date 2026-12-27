@@ -100,23 +100,23 @@ function action(command: string, args: unknown[] = [], kwargs: Record<string, un
 describe("the API page's address", () => {
   it("leaves out what's the default", () => {
     expect(apiPage("orders-api")).toBe("#/apigateway/@api/orders-api");
-    expect(apiPage("orders-api", "errors", "dev", 14)).toContain("tab=errors");
-    expect(apiPage("orders-api", "errors", "dev", 14)).toContain("stage=dev");
-    expect(apiPage("orders-api", "errors", "dev", 14)).toContain("days=14");
+    expect(apiPage("orders-api", "errors", "dev", { days: 14 })).toContain("tab=errors");
+    expect(apiPage("orders-api", "errors", "dev", { days: 14 })).toContain("stage=dev");
+    expect(apiPage("orders-api", "errors", "dev", { days: 14 })).toContain("since=14d");
   });
 
   it("reads the tab and days, falling back on the Overview and a week", () => {
     expect(apiTabOf({ tab: "routes" }).key).toBe("routes");
     expect(apiTabOf({ tab: "nonsense" }).key).toBe("overview");
-    expect(daysOf({ days: "14" })).toBe(14);
-    expect(daysOf({ days: "400" })).toBe(7);
+    expect(daysOf({ days: "14" })).toEqual({ days: 14 });
+    expect(daysOf({ days: "400" })).toEqual({ days: 7 });
   });
 });
 
 describe("where API Gateway's commands went", () => {
   it("opens each command's tab, with the stage, days and window it was given", () => {
     expect(apiPlaceOfCommand("api_info", { name: "orders-api", days: "14" })).toBe(
-      "#/apigateway/@api/orders-api?days=14",
+      "#/apigateway/@api/orders-api?since=14d",
     );
     expect(apiPlaceOfCommand("errors", { name: "orders-api", stage: "dev", since: "7d", run: "1" })).toBe(
       "#/apigateway/@api/orders-api?tab=errors&stage=dev&since=7d",

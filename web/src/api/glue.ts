@@ -56,6 +56,7 @@ export interface JobListing {
   region: string;
   steps: JobListStep[];
   days: number;
+  until: string | null;
   jobs: ListedJob[];
   notes: { level: string; message: string; parts: Part[] }[];
   read_at: string;

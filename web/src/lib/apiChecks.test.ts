@@ -5,7 +5,6 @@ import {
   cellArg,
   changeDays,
   checksAddress,
-  daysBack,
   draftUrl,
   EMPTY_DRAFT,
   errorJump,
@@ -18,7 +17,6 @@ import {
   tellingGate,
   tokenWords,
 } from "./apiChecks";
-import { windowFromArgs } from "./timeWindow";
 
 const NOW = Date.UTC(2026, 11, 26, 12);
 const KEYS = ["address", "firewall", "signin", "limits", "backend", "answer"];
@@ -179,12 +177,6 @@ describe("what changed", () => {
   it("flags each change on its day", () => {
     const events = [event("2026-12-21T09:12:00Z", ""), event("2026-12-22T16:20:00Z", "orders-etl")];
     expect(changeDays(daily, events).map((each) => each.deploys)).toEqual([["deployed"], ["orders-etl changed"], []]);
-  });
-
-  it("looks back whole days from where a picked window starts", () => {
-    const now = new Date(NOW);
-    const back = (since: string) => daysBack(windowFromArgs({ since }, now, "7d", { allowDays: false }), now);
-    expect(["24h", "14d", "3h", "90d"].map(back)).toEqual([1, 14, 1, 30]);
   });
 
   it("shades from the day errors began, with the rates on both sides", () => {

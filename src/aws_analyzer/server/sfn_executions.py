@@ -17,9 +17,10 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Callable
 
+from .._kit.days import listed_window
 from .._kit.fmt import _utcnow, parse_time
 from ..stepfunctions.analysis import flow_layout
 from ..stepfunctions.analysis.inspection import (
@@ -65,6 +66,7 @@ class ExecutionsTab:
 
     machine: ListedMachine
     days: int
+    until: date | None
     read_at: datetime
     verdict: MachineVerdict
     counts: list[StatusCount]
@@ -123,7 +125,7 @@ class ExecutionView:
     graph: FlowLayout | None = None
 
 
-def executions_tab(page: ExecutionPage, *, days: int, now: datetime) -> ExecutionsTab:
+def executions_tab(page: ExecutionPage, *, days: int, until: date | None = None, now: datetime) -> ExecutionsTab:
     """
     The tab from the executions read (pure).
     """
@@ -132,8 +134,8 @@ def executions_tab(page: ExecutionPage, *, days: int, now: datetime) -> Executio
     truncated = page.truncated and not page.with_failures
     ordered = sorted(page.executions, key=lambda execution: execution.start or now, reverse=True)
     return ExecutionsTab(
-        machine=ListedMachine(machine.name, machine.arn, machine.type, machine.has_executions), days=days,
-        read_at=now, verdict=executions_verdict(summary, days=days, truncated=page.truncated, now=now),
+        machine=ListedMachine(machine.name, machine.arn, machine.type, machine.has_executions), days=days, until=until,
+        read_at=now, verdict=executions_verdict(summary, days=days, until=until, truncated=page.truncated, now=now),
         counts=summary.counts, total=summary.total, unsuccessful=summary.unsuccessful, running=summary.running,
         median=summary.median, p95=summary.p95, longest=summary.longest,
         executions=[page_execution(execution) for execution in ordered], truncated=truncated, source=page.source,
@@ -221,36 +223,39 @@ class ExecutionReads:
         with self._lock:
             self._kept = {key: kept for key, kept in self._kept.items() if key[0] != "list"}
 
-    def executions(self, name: str, *, days: int = 7, refresh: bool = False) -> ExecutionsTab:
+    def executions(self, name: str, *, days: int = 7, until: date | None = None, refresh: bool = False) -> ExecutionsTab:
         """
-        The state machine's executions over the last `days` days (1 to MOST_DAYS).
+        The state machine's executions over the last `days` days (1 to MOST_DAYS), or those up to the day `until`.
         """
         _check_days(days)
 
         def read() -> ExecutionsTab:
             core = self.runner.core(SERVICE)
-            page = core.executions_with_failures(name, since=f"{days}d", limit=LIST_MOST)
-            return executions_tab(page, days=days, now=_utcnow())
+            since, before = listed_window(days, until)
+            page = core.executions_with_failures(name, since=since, until=before, limit=LIST_MOST)
+            return executions_tab(page, days=days, until=until, now=_utcnow())
 
-        return self._kept_or_read(("list", name, days), refresh, read)
+        return self._kept_or_read(("list", name, days, until), refresh, read)
 
-    def failures(self, name: str, *, days: int = 7, refresh: bool = False) -> FailuresTab:
+    def failures(self, name: str, *, days: int = 7, until: date | None = None, refresh: bool = False) -> FailuresTab:
         """
-        Why the state machine's executions failed over the last `days` days (1 to MOST_DAYS).
+        Why the state machine's executions failed over the last `days` days (1 to MOST_DAYS), or those up to the day
+        `until`.
         """
         _check_days(days)
 
         def read() -> FailuresTab:
-            report = self.runner.core(SERVICE).failures(name, since=f"{days}d", limit=FAILURES_READ)
-            return failures_tab(report, days=days, now=_utcnow())
+            since, before = listed_window(days, until)
+            report = self.runner.core(SERVICE).failures(name, since=since, until=before, limit=FAILURES_READ)
+            return failures_tab(report, days=days, until=until, now=_utcnow())
 
-        return self._kept_or_read(("failures", name, days), refresh, read)
+        return self._kept_or_read(("failures", name, days, until), refresh, read)
 
-    def why(self, name: str, *, days: int = 7) -> PageAnswer:
+    def why(self, name: str, *, days: int = 7, until: date | None = None) -> PageAnswer:
         """
         Why the state machine's executions fail, as Nim says it: the Failures tab's own read, kept for both.
         """
-        return self.failures(name, days=days).answers[0]
+        return self.failures(name, days=days, until=until).answers[0]
 
     def execution(self, machine: str, ref: str, *, started: str = "", refresh: bool = False) -> ExecutionView:
         """
@@ -264,11 +269,11 @@ class ExecutionReads:
     def compare(self, machine: str, asked: PairAsked, *, refresh: bool = False) -> ComparisonView:
         """
         One execution of the state machine `machine` beside another, by default the newest that succeeded before it,
-        with the executions of the last `asked.days` days to pick another from.
+        with the executions of the days asked for to pick another from.
         """
         if not asked.ref:
             raise ValueError("Name the execution: ?ref=<name or ARN>.")
-        listed = self.executions(machine, days=asked.days).executions
+        listed = self.executions(machine, days=asked.days, until=asked.until).executions
         return self._kept_or_read(("compare", machine, asked), refresh,
                                   lambda: self._read_pair(machine, asked, listed))
 

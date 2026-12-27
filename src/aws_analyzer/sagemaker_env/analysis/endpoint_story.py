@@ -6,8 +6,9 @@ and the verdict.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
+from ..._kit.days import day_end, is_past, last_days
 from ..._kit.fmt import _plural, _utcnow, human_money
 
 from ..models import EndpointReport, EndpointUse
@@ -79,37 +80,46 @@ class EndpointStory:
     totals: EndpointTotals | None = None
 
 
-def _state(use: EndpointUse, now: datetime) -> tuple[str, str]:
+def _state(use: EndpointUse, now: datetime, until: date | None) -> tuple[str, str]:
+    """
+    How an endpoint stands and its tone. A window that's over says what happened then: whether it can go now is only
+    known from one that reaches today.
+    """
     if use.endpoint.serverless:
         return "Serverless", ""
     if use.requests is None:
         return "Traffic unknown", ""
-    if is_idle(use, now):
+    is_over = is_past(until, now)
+    if not is_over and is_idle(use, now):
         return "Idle", "warn"
-    if is_stale(use, now):
+    if not is_over and is_stale(use, now):
         return "Quiet lately", "warn"
     if use.requests and (use.server_errors or 0) / use.requests >= SERVER_ERROR_SHARE:
         return "Failing", "bad"
-    return ("In use", "ok") if use.requests else ("New", "")
+    if use.requests:
+        return ("Was in use" if is_over else "In use"), "ok"
+    return ("Not called then" if is_over else "New"), ""
 
 
-def _daily(use: EndpointUse, days: int, now: datetime) -> list[DayCount]:
+def _daily(use: EndpointUse, days: int, until: date | None, now: datetime) -> list[DayCount]:
     if use.requests is None or use.endpoint.serverless:
         return []
     counts: dict[str, float] = {}
     for moment, count in use.daily.items():
         day = moment.strftime("%Y-%m-%d")
         counts[day] = counts.get(day, 0.0) + count
-    window = [(now - timedelta(days=back)).strftime("%Y-%m-%d") for back in range(days - 1, -1, -1)]
+    end = day_end(until, now)
+    window = [(end - timedelta(days=back)).strftime("%Y-%m-%d") for back in range(days, 0, -1)]
     return [DayCount(day, counts.get(day, 0.0)) for day in window]
 
 
-def endpoint_line(use: EndpointUse, days: int, prices: dict[str, float], now: datetime) -> EndpointLine:
+def endpoint_line(use: EndpointUse, days: int, prices: dict[str, float], now: datetime,
+                  until: date | None = None) -> EndpointLine:
     """
-    One endpoint on a line.
+    One endpoint on a line, over `days` days up to `until` (today when None).
     """
     b = use.endpoint
-    state, tone = _state(use, now)
+    state, tone = _state(use, now, until)
     bring_back = (f"aws sagemaker create-endpoint --endpoint-name {b.name} --endpoint-config-name {b.config}"
                   if b.config else "")
     return EndpointLine(
@@ -117,7 +127,7 @@ def endpoint_line(use: EndpointUse, days: int, prices: dict[str, float], now: da
         monthly=endpoint_monthly(use, prices), is_serverless=b.serverless,
         requests=None if b.serverless else use.requests, failed=None if b.serverless else use.server_errors,
         failed_share=(use.server_errors or 0) / use.requests if use.requests else 0.0, last_called=use.last_called,
-        daily=_daily(use, days, now), can_go=tone == "warn", delete=stop_command(b), bring_back=bring_back)
+        daily=_daily(use, days, until, now), can_go=tone == "warn", delete=stop_command(b), bring_back=bring_back)
 
 
 def _endpoint_totals(lines: list[EndpointLine]) -> EndpointTotals:
@@ -153,6 +163,11 @@ def _endpoint_verdict(report: EndpointReport, lines: list[EndpointLine], totals:
         first = failing[0]
         return TabVerdict(f"{first.failed_share:.1%} of {first.name}'s requests fail.",
                           f"{first.failed:,.0f} answered with a 5xx error · its container log says why", "bad")
+    if is_past(report.until):
+        called = sum(bool(line.requests) for line in lines)
+        return TabVerdict(f"{_plural(called, 'endpoint')} got {totals.requests:,.0f} requests in "
+                          f"{last_days(report.days, report.until)}.", "Pick a window up to today to see what can go",
+                          "ok" if called else "")
     if not idle:
         used = "is in use" if len(lines) == 1 else "are all in use"
         return TabVerdict(f"{_plural(len(lines), 'endpoint')} {used}.", f"{human_money(totals.monthly)} a month", "ok")
@@ -167,7 +182,7 @@ def endpoint_story(report: EndpointReport, prices: dict[str, float] | None = Non
     """
     prices = SAGEMAKER_PRICES if prices is None else prices
     now = now or _utcnow()
-    lines = [endpoint_line(use, report.days, prices, now) for use in report.endpoints]
+    lines = [endpoint_line(use, report.days, prices, now, report.until) for use in report.endpoints]
     place = {"bad": 0, "warn": 1}
     lines.sort(key=lambda line: (place.get(line.tone, 2), -(line.monthly or 0), line.name))
     totals = _endpoint_totals(lines)

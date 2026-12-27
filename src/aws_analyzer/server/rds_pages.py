@@ -17,14 +17,15 @@ command to copy.
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 from .._kit.errors import _why
-from .._kit.fmt import _utcnow
+from .._kit.fmt import _utcnow, parse_time
 from ..rds.analysis.answers import database_answers
 from ..rds.analysis import (
     CostPart, Limit, LoadPeak, LoadVerdict, SqlQuestion, StatementHelp, database_overview, iops_allowed, load_peak,
@@ -126,6 +127,7 @@ class DatabasePage:
 
     database: PageDatabase
     days: int
+    until: date | None
     read_at: datetime
     verdict: PageVerdict
     limits: list[Limit]
@@ -257,7 +259,7 @@ def database_page(facts: DatabaseFacts, prices: dict[str, float]) -> DatabasePag
     overview = database_overview(facts, prices)
     stands = overview.standing
     return DatabasePage(
-        database=_page_database(facts), days=facts.days, read_at=facts.read_at,
+        database=_page_database(facts), days=facts.days, until=facts.until, read_at=facts.read_at,
         verdict=PageVerdict(stands.headline, stands.detail, stands.tone, stands.label), limits=overview.limits,
         members=[_page_member(facts, member) for member in facts.database.members],
         findings=page_findings(overview.findings), answers=page_answers(database_answers(overview, prices)),
@@ -299,6 +301,20 @@ def load_page(load: DatabaseLoad, read_at: datetime) -> LoadPage:
                     [_page_query(load, query, whole) for query in load.queries], _page_history(load), notes, read_at)
 
 
+def load_window(since: str, until: str) -> tuple[int, datetime | None]:
+    """
+    How many hours an address asks for, and when they end (None for now): since= '24h' or a time (LOAD_HOURS when ''),
+    until= a time. Raises ValueError for a window that's empty, or longer than LONGEST_LOAD_HOURS.
+    """
+    now = _utcnow()
+    end = parse_time(until, now) if until else None
+    start = parse_time(since, now) if since else (end or now) - timedelta(hours=LOAD_HOURS)
+    hours = math.ceil(((end or now) - start) / timedelta(hours=1)) if start is not None else 0
+    if not 1 <= hours <= LONGEST_LOAD_HOURS:
+        raise ValueError(f"The queries are read for at most {LONGEST_LOAD_HOURS // 24} days at a time: pick fewer.")
+    return hours, end
+
+
 class RDSPages:
     """
     The databases' pages and their load, each kept for PAGE_KEPT seconds.
@@ -321,21 +337,22 @@ class RDSPages:
             self._kept[key] = (time.monotonic(), page)
             return page
 
-    def page(self, ref: str, *, days: int = USAGE_DAYS, refresh: bool = False) -> DatabasePage:
+    def page(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None, refresh: bool = False) -> DatabasePage:
         """
-        The page of the database `ref` ('instance/orders-db') over the last `days`. Raises ValueError for a window it
-        can't read, and _Hint when there's no such database.
+        The page of the database `ref` ('instance/orders-db') over the last `days` (up to the day `until` when given).
+        Raises ValueError for a window it can't read, and _Hint when there's no such database.
         """
         if not 1 <= days <= LONGEST_DAYS:
             raise ValueError(f"days= is 1 to {LONGEST_DAYS}; got {days}")
-        return self._keep(("page", ref, days), refresh,
-                          lambda core: database_page(core.database(ref, days=days), core.prices))
+        return self._keep(("page", ref, days, until), refresh,
+                          lambda core: database_page(core.database(ref, days=days, until=until), core.prices))
 
-    def load(self, ref: str, *, member: str = "", hours: int = LOAD_HOURS, refresh: bool = False) -> LoadPage:
+    def load(self, ref: str, *, member: str = "", since: str = "", until: str = "",
+             refresh: bool = False) -> LoadPage:
         """
-        The statements that kept `member` (the writer unless named) busy over the last `hours`.
+        The statements that kept `member` (the writer unless named) busy from `since` (the last LOAD_HOURS when '') to
+        `until` (now when '').
         """
-        if not 1 <= hours <= LONGEST_LOAD_HOURS:
-            raise ValueError(f"hours= is 1 to {LONGEST_LOAD_HOURS}; got {hours}")
-        return self._keep(("load", ref, member, hours), refresh,
-                          lambda core: load_page(core.load(ref, member=member, hours=hours), _utcnow()))
+        hours, end = load_window(since, until)
+        return self._keep(("load", ref, member, hours, end), refresh,
+                          lambda core: load_page(core.load(ref, member=member, hours=hours, end=end), _utcnow()))

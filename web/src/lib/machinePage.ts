@@ -6,9 +6,11 @@
 import type { FlowLayout, MachinePage, PageExecution, StateLine, StateMark } from "../api/stepfunctions";
 import type { Action } from "../blocks/types";
 import { DEFAULT_DAYS } from "./apiPage";
+import { type DayWindow, dayArgs, dayQuery } from "./dayWindow";
 import { asksOf, type NimAsk } from "./nimAnswers";
 import { pageRoute } from "./route";
 
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
 export const STEPFUNCTIONS = "stepfunctions";
 export const MACHINE_KIND = "machine";
 /** The State machines list's address part. */
@@ -147,17 +149,22 @@ export function colouringOf(args: Record<string, string>, fallback: string): str
 }
 
 /** A state machine's page on a tab (the Overview when ''), for `days` days, with what else its address keeps. */
-export function machinePage(name: string, tab = "", days = DEFAULT_DAYS, options: Record<string, string> = {}): string {
+export function machinePage(
+  name: string,
+  tab = "",
+  days: DayWindow = USUAL,
+  options: Record<string, string> = {},
+): string {
   const args: Record<string, string> = {};
   if (tab && tab !== OVERVIEW_TAB) args.tab = tab;
-  if (days !== DEFAULT_DAYS) args.days = String(days);
+  Object.assign(args, dayArgs(days, DEFAULT_DAYS));
   return pageRoute(STEPFUNCTIONS, MACHINE_KIND, name, { ...args, ...options });
 }
 
 /** Where the graph's colours are read: the page's address with /marks, by what, over which days. */
-export function marksAddress(name: string, by: string, days: number, execution = ""): string | null {
+export function marksAddress(name: string, by: string, days: DayWindow, execution = ""): string | null {
   if (by === PLAIN || (by === BY_EXECUTION && !execution)) return null;
-  const query = new URLSearchParams({ by, days: String(days) });
+  const query = new URLSearchParams({ by, ...dayQuery(days) });
   if (by === BY_EXECUTION) query.set("execution", execution);
   return `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}/marks?${query.toString()}`;
 }
@@ -173,7 +180,7 @@ function namedMachine(action: Action): string {
  * that execution inspected, on its Compare view for the second; null for a CLI command, a
  * call about another state machine or one with no tab.
  */
-export function machinePageForAction(names: string[], action: Action, days = DEFAULT_DAYS): string | null {
+export function machinePageForAction(names: string[], action: Action, days: DayWindow = USUAL): string | null {
   if (action.cli || !action.command) return null;
   if (action.command === "execution") return executionPageFor(names, action, days);
   if (action.command === "compare") {
@@ -190,7 +197,7 @@ export function machinePageForAction(names: string[], action: Action, days = DEF
 function executionPageFor(
   names: string[],
   action: Action,
-  days: number,
+  days: DayWindow,
   options: Record<string, string> = {},
 ): string | null {
   const ref = action.kwargs?.ref ?? action.kwargs?.execution ?? action.args?.[0];
@@ -212,7 +219,7 @@ export function machineLabelFor(action: Action): string {
 /** The verdict's buttons: Failures first when executions fail, the executions when they run, else the definition. */
 export function machineVerdictLinks(page: MachinePage): { label: string; href: string; isPrimary: boolean }[] {
   const name = page.machine.name;
-  const at = (tab: string) => machinePage(name, tab, page.days);
+  const at = (tab: string) => machinePage(name, tab, page);
   if (page.numbers?.unsuccessful) {
     return [
       { label: "See why executions fail", href: at(FAILURES_TAB), isPrimary: true },
@@ -237,7 +244,7 @@ export function machineName(reference: string): string {
 export function executionRoute(
   machine: string,
   execution: string,
-  days = DEFAULT_DAYS,
+  days: DayWindow = USUAL,
   options: Record<string, string> = {},
 ): string {
   return machinePage(machine, "executions", days, { execution, ...options });
@@ -384,6 +391,6 @@ export function neighbours(layout: FlowLayout, name: string): Set<string> {
 export function failingAsks(page: MachinePage): NimAsk[] {
   const asks = asksOf(page.answers);
   if (!asks.length || !page.machine.keeps_history) return asks;
-  const address = `api/${STEPFUNCTIONS}/why/${encodeURIComponent(page.machine.name)}?days=${page.days}`;
+  const address = `api/${STEPFUNCTIONS}/why/${encodeURIComponent(page.machine.name)}?${new URLSearchParams(dayQuery(page))}`;
   return [{ question: "Why is it failing?", address, reading: "Reading where its executions stopped…" }, ...asks];
 }

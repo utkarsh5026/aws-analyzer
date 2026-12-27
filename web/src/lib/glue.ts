@@ -5,6 +5,7 @@
  */
 
 import type { JobPage, JobRun, MetricPoint, RunPage } from "../api/glue";
+import { dayLimits } from "./dayWindow";
 import { ranWords } from "./ecs";
 import { pageRoute } from "./route";
 import { readArgs, type TimeWindow, windowArgs, windowFromArgs } from "./timeWindow";
@@ -18,6 +19,8 @@ export const OVERVIEW_TAB = "overview";
 export const RUNS_TAB = "runs";
 export const SETTINGS_TAB = "settings";
 export const DEFAULT_SINCE = "7d";
+/** The days the job list can read: Glue remembers a run for 90. */
+export const DAY_LIMITS = dayLimits("rolling", 7, 90, 90);
 
 export interface JobTab {
   key: string;

@@ -6,7 +6,7 @@ billing, and the Python environments, kernels and the plan to make one.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.deps import _require
@@ -676,9 +676,9 @@ class AccessEvent:
 @dataclass
 class AccessReport:
     """
-    What access() found in CloudTrail: the sign-ins, starts and stops of notebooks in one region over the last
-    `days` days, newest first. `cut_short` says the read stopped at `limit` events; sections that couldn't be
-    read are in `errors` (section -> error code).
+    What access() found in CloudTrail: the sign-ins, starts and stops of notebooks in one region over the last `days`
+    days (up to `until`, today when None), newest first. `cut_short` says the read stopped at `limit` events; sections
+    that couldn't be read are in `errors` (section -> error code).
     """
 
     region: str
@@ -689,6 +689,7 @@ class AccessReport:
     limit: int = 0
     cut_short: bool = False
     errors: dict[str, str] = field(default_factory=dict)
+    until: date | None = None
 
     @property
     def sign_ins(self) -> list[AccessEvent]:
@@ -834,8 +835,8 @@ class TrainingJob:
 @dataclass
 class TrainingList:
     """
-    What training_jobs() found: the region's training jobs made since `since`, newest first, at most `limit`
-    (`cut_short` when there were more). Sections that couldn't be read are in `errors`.
+    What training_jobs() found: the region's training jobs made since `since` (and before `until`), newest first, at
+    most `limit` (`cut_short` when there were more). Sections that couldn't be read are in `errors`.
     """
 
     region: str
@@ -845,6 +846,7 @@ class TrainingList:
     limit: int = 0
     cut_short: bool = False
     errors: dict[str, str] = field(default_factory=dict)
+    until: datetime | None = None
 
     def to_df(self, prices: dict[str, float] | None = None):
         """
@@ -938,13 +940,15 @@ class EndpointUse:
 @dataclass
 class EndpointReport:
     """
-    What endpoints() found: every endpoint in the region with its traffic over the last `days` days.
+    What endpoints() found: every endpoint in the region with its traffic over the last `days` days (up to
+    `until`, today when None).
     """
 
     region: str
     days: int = 30
     endpoints: list[EndpointUse] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
+    until: date | None = None
 
     def to_df(self, prices: dict[str, float] | None = None):
         """

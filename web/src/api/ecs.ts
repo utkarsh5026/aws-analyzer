@@ -51,6 +51,8 @@ export interface EcsTask {
 export interface EcsListing {
   region: string;
   steps: EcsListStep[];
+  days: number;
+  until: string | null;
   clusters: string[];
   services: ListedService[];
   lone_tasks: EcsTask[];
@@ -129,6 +131,7 @@ export interface EcsContainer {
 export interface EcsPage {
   service: EcsServiceInfo;
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: { headline: string; detail: string; tone: string };
   numbers: {

@@ -32,6 +32,7 @@ import type { ListedFunction, FunctionList as Listing, ListStep, RuntimeNotice }
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { askedDays, type DayWindow, daysWords, isUsual, keptWindow, windowKey } from "../../lib/dayWindow";
 import { readDenied } from "../../lib/denied";
 import {
   analyzeAddress,
@@ -44,6 +45,7 @@ import {
   functionStatus,
   glanceFacts,
   isWorthALook,
+  LIST_DAY_LIMITS,
   listAddress,
   listPage,
   monthlyMoney,
@@ -67,12 +69,14 @@ import {
 import { functionPage, pageForAction } from "../../lib/pages";
 import { readPasted } from "../../lib/pasted";
 import { regionWords } from "../../lib/regions";
+import { parseRoute } from "../../lib/route";
 import { catalog } from "../../state";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useInWindow, useListDays } from "../ListFrame";
 import { LiveActivity } from "../LiveActivity";
 import {
-  FL,
   FL_AGAIN,
   FL_ANALYZE,
   FL_ANALYZE_GO,
@@ -166,12 +170,14 @@ function remember(region: string, listing: Listing): void {
  * this session hasn't read yet starts from the list kept from the last visit, if there's one, shown until the first
  * step comes back.
  */
-function useFunctionList(region: string, refreshed: number): Reading {
+function useFunctionList(region: string, days: DayWindow, refreshed: number): Reading {
+  const key = `${region}|${windowKey(days)}`;
+  const atFirst = () => (isUsual(days, LIST_DAY_LIMITS) ? remembered(region) : null);
   const [reading, setReading] = useState<Reading>(() => ({
-    listing: kept.get(region) ?? remembered(region),
+    listing: kept.get(key) ?? atFirst(),
     step: "list",
     error: "",
-    isRemembered: !kept.has(region),
+    isRemembered: !kept.has(key),
     took: {},
     startedAt: Date.now(),
   }));
@@ -180,8 +186,8 @@ function useFunctionList(region: string, refreshed: number): Reading {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      const inSession = refresh ? null : (kept.get(region) ?? null);
-      let listing = inSession ?? remembered(region);
+      const inSession = refresh ? null : (kept.get(key) ?? null);
+      let listing = inSession ?? atFirst();
       let isRemembered = !inSession && listing !== null;
       let step: ListStep | null = inSession ? nextStep(inSession) : "list";
       const took: Partial<Record<ListStep, number>> = {};
@@ -189,7 +195,7 @@ function useFunctionList(region: string, refreshed: number): Reading {
       setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       while (step && isCurrent) {
         try {
-          listing = await api<Listing>(listAddress(region, step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(region, step, refresh && step === "list", days));
         } catch (problem) {
           if (isCurrent) setReading({ listing, step, error: messageOf(problem), isRemembered, took, startedAt });
           return;
@@ -198,9 +204,9 @@ function useFunctionList(region: string, refreshed: number): Reading {
         took[step] = Date.now() - startedAt;
         startedAt = Date.now();
         isRemembered = false;
-        kept.set(region, listing);
+        kept.set(key, listing);
         step = nextStep(listing);
-        if (!step) remember(region, listing);
+        if (!step && isUsual(days, LIST_DAY_LIMITS)) remember(region, listing);
         setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       }
     };
@@ -208,7 +214,7 @@ function useFunctionList(region: string, refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [region, refreshed]);
+  }, [key, refreshed]);
 
   return reading;
 }
@@ -241,7 +247,7 @@ function RegionPick({ region, listing }: { region: string; listing: Listing | nu
       counts={counts}
       countWord="function"
       onPick={(picked) => {
-        location.hash = listPage(picked);
+        location.hash = listPage(picked, keptWindow(parseRoute(location.hash).args));
       }}
     />
   );
@@ -524,6 +530,7 @@ interface RowProps {
 }
 
 function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
+  const inWindow = useInWindow();
   const share = errorShare(fn);
   const tone = errorTone(fn);
   return (
@@ -540,7 +547,7 @@ function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
       />
       <span class={FL_WHO}>
         <span class={FL_NAME}>
-          <a href={functionPage(pageName(fn, isMulti))}>{fn.name}</a>
+          <a href={inWindow(functionPage(pageName(fn, isMulti)))}>{fn.name}</a>
           {isMulti ? <RegionTag code={fn.region} codeOnly /> : null}
           <WatchLineButton href={functionPage(pageName(fn, isMulti))} />
         </span>
@@ -595,8 +602,10 @@ function findingTarget(name: string, finding: FunctionPage["findings"][number]):
  * so the same function analyzed again shows at once.
  */
 function Analysis({ name }: { name: string }) {
+  const days = useListDays();
+  const inWindow = useInWindow();
   const [isAsked, setAsked] = useState(false);
-  const read = useRead<FunctionPage>(isAsked ? analyzeAddress(name) : null);
+  const read = useRead<FunctionPage>(isAsked ? analyzeAddress(name, days) : null);
   if (!isAsked) {
     return (
       <div class={FL_ANALYZE}>
@@ -611,7 +620,7 @@ function Analysis({ name }: { name: string }) {
           Code
         </a>
         <p class="aa-fl-hint tw:[flex-basis:100%] tw:mt-0.5 tw:mx-0 tw:mb-0 tw:text-muted tw:text-[.8rem]">
-          Reads its settings, triggers and 30 days of numbers, then says what's worth fixing.
+          {`Reads its settings, triggers and ${daysWords(days)} of numbers, then says what's worth fixing.`}
         </p>
       </div>
     );
@@ -663,7 +672,7 @@ function Analysis({ name }: { name: string }) {
           Its settings and numbers show nothing worth fixing.
         </p>
       )}
-      <a class={FL_DEEPER} href={functionPage(name)}>
+      <a class={FL_DEEPER} href={inWindow(functionPage(name))}>
         See the full analysis
         <Icon of={ArrowRight} />
       </a>
@@ -674,7 +683,7 @@ function Analysis({ name }: { name: string }) {
 interface PanelProps {
   fn: ListedFunction;
   isMulti: boolean;
-  days: number;
+  days: DayWindow;
   hasCallers: boolean;
   place: number;
   total: number;
@@ -683,6 +692,7 @@ interface PanelProps {
 }
 
 function FunctionPanel({ fn, isMulti, days, hasCallers, place, total, onStep, onClose }: PanelProps) {
+  const inWindow = useInWindow();
   useEscape(onClose);
   const name = pageName(fn, isMulti);
   const summary = fn.headline || fn.description;
@@ -727,7 +737,7 @@ function FunctionPanel({ fn, isMulti, days, hasCallers, place, total, onStep, on
       </div>
       <div class="aa-fl-panel-title tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_12px]">
         <h2>
-          <a href={functionPage(name)}>{fn.name}</a>
+          <a href={inWindow(functionPage(name))}>{fn.name}</a>
         </h2>
         <StatusPill fn={fn} />
       </div>
@@ -768,8 +778,9 @@ function emptyWords(listing: Listing, text: string, chip: string): string {
 
 export function FunctionList({ service, args }: { service: Service; args: Record<string, string> }) {
   const region = args.region ?? "";
+  const days = askedDays(args, LIST_DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useFunctionList(region, refreshed);
+  const reading = useFunctionList(region, days, refreshed);
   const [text, setText] = useState("");
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<Sorting>(FIRST_SORT);
@@ -790,7 +801,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   useEffect(() => setPicked(""), [region]);
 
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={LIST_DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} />
@@ -811,6 +822,12 @@ export function FunctionList({ service, args }: { service: Service; args: Record
               {isLiveAsked ? "Hide running now" : "Running now"}
             </button>
           ) : null}
+          <DaysPicker
+            id="function-list-days"
+            days={days}
+            limits={LIST_DAY_LIMITS}
+            hrefFor={(window) => listPage(region, window)}
+          />
           <button
             type="button"
             class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
@@ -822,6 +839,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
           </button>
         </div>
       </div>
+      <PastDays days={days} />
       {canWatch && isLiveAsked ? <LiveActivity /> : null}
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
@@ -864,7 +882,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
                 {!functions.length && !isMulti ? (
                   <>
                     {" Expected some? "}
-                    <a class="tw:[&:is(html_*)]:text-accent" href={listPage(EVERY_REGION)}>
+                    <a class="tw:[&:is(html_*)]:text-accent" href={listPage(EVERY_REGION, keptWindow(args))}>
                       Look in every region
                     </a>
                   </>
@@ -875,7 +893,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
               <FunctionPanel
                 fn={open}
                 isMulti={isMulti}
-                days={listing.days}
+                days={listing}
                 hasCallers={listing.steps.includes("extras")}
                 place={place}
                 total={shown.length}
@@ -886,6 +904,6 @@ export function FunctionList({ service, args }: { service: Service; args: Record
           </div>
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

@@ -7,6 +7,7 @@
 import { Play, Square } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { QueueLook, QueueSample } from "../../api/messaging";
+import type { DayWindow } from "../../lib/dayWindow";
 import { failedMarks, type LookSpan, liveLinks, lookSpan, lookTicks, nearestLook } from "../../lib/liveQueue";
 import { durationWords } from "../../lib/messagingPage";
 import { Icon } from "../Icon";
@@ -228,7 +229,7 @@ function Legend({ hasFailed }: { hasFailed: boolean }) {
   );
 }
 
-function Now({ sample, days }: { sample: QueueSample; days: number }) {
+function Now({ sample, days }: { sample: QueueSample; days: DayWindow }) {
   const { story } = sample;
   return (
     <>
@@ -253,7 +254,7 @@ function Now({ sample, days }: { sample: QueueSample; days: number }) {
 }
 
 /** The Right now panel, over what useLiveQueue follows. */
-export function LiveQueue({ live, days }: { live: LiveQueueState; days: number }) {
+export function LiveQueue({ live, days }: { live: LiveQueueState; days: DayWindow }) {
   const { sample, isFollowing, note, ended, toggle } = live;
   return (
     <section class={`${OV_PANEL} aa-mx-live ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Right now">

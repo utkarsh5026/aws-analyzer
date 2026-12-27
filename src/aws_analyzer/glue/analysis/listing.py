@@ -6,7 +6,9 @@ a "problems first" order.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 
+from ..._kit.days import is_past, over_days
 from ..._kit.fmt import _plural
 from ..helpers import schedule_words
 from ..models import CONDITIONAL, EVENT, ON_DEMAND, SCHEDULED, WAITING, GlueTrigger, JobFacts
@@ -71,6 +73,9 @@ def _quiet_status(facts: JobFacts) -> JobStatus:
 
 def _window_words(facts: JobFacts) -> str:
     days = round(facts.days)
+    last = (facts.until - timedelta(seconds=1)).date() if facts.until else None
+    if is_past(last):
+        return over_days(max(days, 1), last)
     return f"{days} days" if days > 1 else "a day"
 
 

@@ -171,6 +171,7 @@ export interface Listings {
 export interface MessagingPage {
   region: string;
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: RegionVerdict;
   numbers: RegionNumbers;
@@ -275,6 +276,7 @@ export interface ThingPage {
   arn: string;
   region: string;
   days: number;
+  until?: string | null;
   read_at: string;
   story: ThingStory;
   map: RegionMap;

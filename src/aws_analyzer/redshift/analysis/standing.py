@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..._kit.days import last_days, over_days
 from ..._kit.fmt import _plural, human_money
 from ..models import WarehouseFacts
 from .cost import is_reserved, monthly_cost, nodes_cost
@@ -84,15 +85,15 @@ def _strained(facts: WarehouseFacts) -> Standing | None:
 
 
 def _unused(facts: WarehouseFacts, prices: dict[str, float]) -> Standing | None:
-    window = f"the last {_plural(facts.days, 'day')}"
+    window, how_long = last_days(facts.days, facts.until), over_days(facts.days, facts.until)
     if is_never_used(facts):
         nodes = nodes_cost(facts, prices)
         price = f", and it costs {human_money(nodes)} a month" if nodes and not is_reserved(facts) else ""
-        return Standing("Not used", "warn", f"nobody connected in {facts.days} days",
+        return Standing("Not used", "warn", f"nobody connected in {how_long}",
                         f"Nobody connected in {window}{price}",
                         "A cluster is billed for its nodes every hour, used or not, until it's paused.")
     if rpu_hours(facts) == 0:
-        return Standing("Not used", "idle", f"no query in {facts.days} days", f"Nobody queried it in {window}",
+        return Standing("Not used", "idle", f"no query in {how_long}", f"Nobody queried it in {window}",
                         "Serverless bills nothing for compute then, only for the data it stores.")
     return None
 

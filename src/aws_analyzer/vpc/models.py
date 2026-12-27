@@ -7,7 +7,7 @@ region's list (VpcSummary). Plain dataclasses: nothing here reads AWS.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 
 @dataclass
@@ -208,9 +208,9 @@ class DayBytes:
 class VpcFacts:
     """
     Everything VPCAnalyzer.read() read about one VPC, in its region: the parts of it, how many bytes each NAT gateway
-    carried in the last `days` days and a day at a time (`nat_daily`, every NAT added up), and the sections that
-    couldn't be read (section -> error code: 'subnets', 'routes', 'nat', 'gateways', 'endpoints', 'groups',
-    'interfaces', 'flow_logs', 'metrics').
+    carried in the last `days` days (up to the day `until` when it is given) and a day at a time (`nat_daily`, every
+    NAT added up), and the sections that couldn't be read (section -> error code: 'subnets', 'routes', 'nat',
+    'gateways', 'endpoints', 'groups', 'interfaces', 'flow_logs', 'metrics').
     """
 
     region: str
@@ -224,6 +224,7 @@ class VpcFacts:
     interfaces: list[Interface] = field(default_factory=list)
     flow_logs: list[FlowLog] = field(default_factory=list)
     days: int = 30
+    until: date | None = None
     nat_bytes: dict[str, float] = field(default_factory=dict)
     nat_daily: list[DayBytes] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)

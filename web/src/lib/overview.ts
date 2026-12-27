@@ -43,16 +43,27 @@ function dayKey(iso: string): string {
   return iso.slice(0, 10);
 }
 
-/** The page's days, oldest first, each with its numbers (none read is a day with no calls), its last day today. */
+/** Calls and failed calls by day: a window of a day or two comes an hour at a time. */
+function usageByDay(usages: DayUsage[]): Map<string, { calls: number; failed: number }> {
+  const byDay = new Map<string, { calls: number; failed: number }>();
+  for (const usage of usages) {
+    const day = dayKey(usage.start);
+    const sofar = byDay.get(day) ?? { calls: 0, failed: 0 };
+    byDay.set(day, { calls: sofar.calls + usage.invocations, failed: sofar.failed + usage.errors });
+  }
+  return byDay;
+}
+
+/** The page's days, oldest first, each with its numbers (none read is a day with no calls), its last day today or the window's. */
 export function chartDays(page: FunctionPage): ChartDay[] {
-  const daily = new Map((page.metrics?.daily ?? []).map((usage: DayUsage) => [dayKey(usage.start), usage]));
-  const today = Math.floor(Date.parse(page.read_at) / DAY_MS);
+  const daily = usageByDay(page.metrics?.daily ?? []);
+  const today = Math.floor(Date.parse(page.until ?? page.read_at) / DAY_MS);
   const deploys = deploysByDay(page);
   const days: ChartDay[] = [];
   for (let back = page.days - 1; back >= 0; back--) {
     const day = new Date((today - back) * DAY_MS).toISOString().slice(0, 10);
     const usage = daily.get(day);
-    days.push({ day, calls: usage?.invocations ?? 0, failed: usage?.errors ?? 0, deploys: deploys.get(day) ?? [] });
+    days.push({ day, calls: usage?.calls ?? 0, failed: usage?.failed ?? 0, deploys: deploys.get(day) ?? [] });
   }
   return days;
 }

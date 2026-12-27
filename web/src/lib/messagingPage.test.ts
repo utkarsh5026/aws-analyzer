@@ -75,14 +75,14 @@ describe("tabs and addresses", () => {
 
   it("keeps the default days out of the address", () => {
     expect(messagingPage()).toBe("#/messaging/overview");
-    expect(messagingPage("queues", 30)).toBe("#/messaging/queues?days=30");
+    expect(messagingPage("queues", { days: 30 })).toBe("#/messaging/queues?since=30d");
   });
 
   it("reads days forgivingly", () => {
-    expect(daysOf({ days: "30" })).toBe(30);
-    expect(daysOf({ days: "0" })).toBe(7);
-    expect(daysOf({ days: "abc" })).toBe(7);
-    expect(daysOf({})).toBe(7);
+    expect(daysOf({ days: "30" })).toEqual({ days: 30 });
+    expect(daysOf({ days: "0" })).toEqual({ days: 7 });
+    expect(daysOf({ days: "abc" })).toEqual({ days: 7 });
+    expect(daysOf({})).toEqual({ days: 7 });
   });
 
   it("counts what each tab holds", () => {
@@ -96,7 +96,7 @@ describe("where calls and boxes go", () => {
     const place = (command: string, args: unknown[] = [], kwargs = {}) =>
       messagingPlaceOfCall({ call: command, command, args, kwargs });
     expect(place("dead_letters")).toBe("#/messaging/dead_letters");
-    expect(place("overview", [], { days: 30 })).toBe("#/messaging/overview?days=30");
+    expect(place("overview", [], { days: 30 })).toBe("#/messaging/overview?since=30d");
     expect(place("queue_info", ["orders"])).toBe("#/messaging/@queue/orders");
     expect(place("rule_info", ["order-placed"], { bus: "shop" })).toBe("#/messaging/@rule/shop%2Forder-placed");
     expect(place("rule_info", ["nightly"], { bus: "default" })).toBe("#/messaging/@rule/nightly");

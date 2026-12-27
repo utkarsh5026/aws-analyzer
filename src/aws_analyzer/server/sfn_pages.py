@@ -29,12 +29,13 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .._kit.errors import _error_code
+from .._kit.days import listed_window
+from .._kit.errors import _error_code, _Hint
 from .._kit.fmt import _utcnow
 from ..stepfunctions.analysis import (
     MachineDay, MachineVerdict, StateLine, failure_marks, flow_layout, machine_overview, mermaid, monthly_cost,
@@ -131,6 +132,7 @@ class MachinePage:
 
     machine: PageMachine
     days: int
+    until: date | None
     read_at: datetime
     verdict: MachineVerdict
     numbers: PageNumbers | None
@@ -285,13 +287,15 @@ class MachineRead:
     """
     What a page is drawn from: the state machine with what its states call, its numbers (None when they couldn't be
     read), its newest executions (None when they couldn't be), how many metrics were read for its numbers and the parts
-    that couldn't be read, by part.
+    that couldn't be read, by part, and the days asked for (up to `until`).
     """
     machine: StateMachine
     numbers: MachineNumbers | None
     recent: ExecutionPage | None
     metrics_read: int = 0
     read_errors: dict[str, str] = field(default_factory=dict)
+    days: int = 7
+    until: date | None = None
 
 
 def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime, region: str) -> MachinePage:
@@ -305,7 +309,7 @@ def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime,
     if recent is not None and recent.note:
         notes.append(recent.note)
     return MachinePage(
-        machine=_page_machine(machine, region), days=numbers.days if numbers else 0, read_at=read_at,
+        machine=_page_machine(machine, region), days=read.days, until=read.until, read_at=read_at,
         verdict=overview.verdict, numbers=_page_numbers(numbers), daily=overview.days, graph=flow_layout(machine),
         states=overview.states,
         recent=[page_execution(execution) for execution in recent.executions] if recent is not None else [],
@@ -348,6 +352,15 @@ def execution_marks(layout: FlowLayout, detail: ExecutionDetail) -> PageMarks:
                      failed_step=failed, steps=rows, seconds=story.seconds, read=1, truncated=detail.partial)
 
 
+def _window_words(report: FailureReport | TimingReport) -> str:
+    """
+    'since 03 Nov', or 'from 03 Nov to 09 Nov' for a window that's over.
+    """
+    if report.until is None:
+        return f"since {report.since:%d %b}"
+    return f"from {report.since:%d %b} to {report.until - timedelta(days=1):%d %b}"
+
+
 def failures_marks(layout: FlowLayout, report: FailureReport) -> PageMarks:
     """
     Where executions stopped over the report's window (pure): each state shaded by its share of them, and the groups
@@ -358,7 +371,7 @@ def failures_marks(layout: FlowLayout, report: FailureReport) -> PageMarks:
     groups = [PageGroup(group.state, group.error, group.cause, group.count,
                         group.newest.name if group.newest else "", group.function, group.request_id)
               for group in report.groups]
-    message = "" if report.failed else f"No execution failed, timed out or was aborted since {report.since:%d %b}."
+    message = "" if report.failed else f"No execution failed, timed out or was aborted {_window_words(report)}."
     return PageMarks("failures", top.legend, states, notes, _taken(top), message=message, groups=groups,
                      read=report.read, truncated=report.truncated)
 
@@ -373,7 +386,7 @@ def timings_marks(layout: FlowLayout, report: TimingReport, prices: dict[str, fl
     timings = [PageTiming(state.name, state.depth, state.runs, state.median, state.longest, state.share,
                           state.tries / state.tried_runs if state.tried_runs else None, state.retry_error)
                for state in report.states]
-    message = "" if report.executions else f"No execution succeeded since {report.since:%d %b} to time."
+    message = "" if report.executions else f"No execution succeeded {_window_words(report)} to time."
     if report.note:
         message = " ".join(part for part in (message, report.note) if part)
     return PageMarks("timings", top.legend, states, notes, [], message=message, timings=timings,
@@ -410,46 +423,52 @@ class MachinePages:
             self._kept[key] = _Kept(value, time.monotonic())
             return value
 
-    def page(self, name: str, *, days: int = 7, refresh: bool = False) -> MachinePage:
+    def page(self, name: str, *, days: int = 7, until: date | None = None, refresh: bool = False) -> MachinePage:
         """
-        One state machine's page over the last `days` days (1 to MOST_DAYS), from what's kept unless it's older than
-        PAGE_KEPT or `refresh`.
+        One state machine's page over the last `days` days (1 to MOST_DAYS), or those up to the day `until`, from
+        what's kept unless it's older than PAGE_KEPT or `refresh`.
         """
         _check_days(days)
-        return self._kept_or_read(("page", name, days), refresh, lambda: self._read(name, days))
+        return self._kept_or_read(("page", name, days, until), refresh, lambda: self._read(name, days, until))
 
-    def marks(self, name: str, *, by: str, execution: str = "", days: int = 7, refresh: bool = False) -> PageMarks:
+    def marks(self, name: str, *, by: str, execution: str = "", days: int = 7,  # noqa: PLR0913
+              until: date | None = None, refresh: bool = False) -> PageMarks:
         """
-        What colours the state machine's graph: `by` 'failures' (over the last `days` days), 'timings' (the newest
-        TIMINGS_READ succeeded executions in them) or 'execution' (the path the execution named took).
+        What colours the state machine's graph: `by` 'failures' (over the last `days` days, or those up to `until`),
+        'timings' (the newest TIMINGS_READ succeeded executions in them) or 'execution' (the path the execution named
+        took).
         """
         _check_days(days)
         if by not in MARKS:
             raise ValueError(f"by must be one of {', '.join(MARKS)}, not {by!r}.")
         if by == "execution" and not execution:
             raise ValueError("Name the execution to colour the graph by: ?execution=<name or ARN>.")
-        key = ("marks", name, by, execution if by == "execution" else "", days)
-        return self._kept_or_read(key, refresh, lambda: self._read_marks(name, by, execution, days))
+        key = ("marks", name, by, execution if by == "execution" else "", days, until)
+        return self._kept_or_read(key, refresh, lambda: self._read_marks(name, by, execution, listed_window(days, until)))
 
-    def _read(self, name: str, days: int) -> MachinePage:
+    def _read(self, name: str, days: int, until: date | None) -> MachinePage:
         core = self.runner.core(SERVICE)
         machine = core.read_connections(core.state_machine(name))
         read_errors: dict[str, str] = {}
         numbers, metrics_read = None, 0
         try:
-            found, metrics_read = core.numbers([machine], days=days)
+            found, metrics_read = core.numbers([machine], days=days, until=until)
             numbers = found.get(machine.arn)
         except (ClientError, BotoCoreError) as exc:
             read_errors["metrics"] = _read_error(exc)
         recent = None
+        since, before = listed_window(days, until)
         try:
-            recent = core.executions(machine.arn, since=f"{days}d", limit=RECENT_EXECUTIONS)
+            recent = core.executions(machine.arn, since=since, until=before, limit=RECENT_EXECUTIONS)
+        except _Hint as exc:
+            read_errors["executions"] = str(exc)
         except (ClientError, BotoCoreError) as exc:
             read_errors["executions"] = _read_error(exc)
-        read = MachineRead(machine, numbers, recent, metrics_read, read_errors)
+        read = MachineRead(machine, numbers, recent, metrics_read, read_errors, days, until)
         return machine_page(read, core.prices, _utcnow(), core.region)
 
-    def _read_marks(self, name: str, by: str, execution: str, days: int) -> PageMarks:
+    def _read_marks(self, name: str, by: str, execution: str,
+                    window: tuple[datetime, datetime | None]) -> PageMarks:
         core = self.runner.core(SERVICE)
         machine = core.state_machine(name)
         layout = flow_layout(machine)
@@ -457,8 +476,9 @@ class MachinePages:
             detail = core.execution(execution, machine=machine.arn, max_events=HISTORY_EVENTS, logs=False)
             return execution_marks(layout, detail)
         if by == "timings":
-            return timings_marks(layout, core.timings(machine.arn, n=TIMINGS_READ, since=f"{days}d"), core.prices)
-        return failures_marks(layout, core.failures(machine.arn, since=f"{days}d", limit=FAILURES_READ))
+            return timings_marks(layout, core.timings(machine.arn, n=TIMINGS_READ, since=window[0], until=window[1]),
+                                 core.prices)
+        return failures_marks(layout, core.failures(machine.arn, since=window[0], until=window[1], limit=FAILURES_READ))
 
 
 def _check_days(days: int) -> None:

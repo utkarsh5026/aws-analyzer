@@ -72,6 +72,7 @@ export interface VpcListing {
   region: string;
   steps: VpcListStep[];
   days: number;
+  until: string | null;
   vpcs: ListedVpc[];
   notes: VpcListNote[];
   metrics_read: number;

@@ -6,6 +6,7 @@
  */
 
 import type { ExecutionsTab, PageExecution, StepDetail } from "../api/stepfunctions";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { COMPARE_VIEW } from "./executionPage";
 import { STEPFUNCTIONS } from "./machinePage";
 
@@ -33,8 +34,8 @@ export const EXECUTION_VIEWS: { key: string; label: string }[] = [
 ];
 
 /** Where a state machine's executions are read. */
-export function executionsAddress(name: string, days: number): string {
-  return `api/${STEPFUNCTIONS}/executions/${encodeURIComponent(name)}?days=${days}`;
+export function executionsAddress(name: string, days: DayWindow): string {
+  return `api/${STEPFUNCTIONS}/executions/${encodeURIComponent(name)}?${new URLSearchParams(dayQuery(days))}`;
 }
 
 /** Where one execution is read: by its ARN, with when it started (where an Express execution's lines are). */

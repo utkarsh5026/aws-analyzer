@@ -9,7 +9,7 @@ another from. The pure side is stepfunctions/analysis/compare.py, which the note
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 from ..stepfunctions.analysis import (
     InputDifference, MachineVerdict, StepDifference, compare_executions, comparison_findings, comparison_verdict,
@@ -24,14 +24,15 @@ from .sfn_pages import PageExecution, page_execution
 class PairAsked:
     """
     What to compare: the execution (`ref`, a name or ARN) and when it started ('' unless it's an Express one, whose log
-    lines are looked for there), what to put beside it ('' for the last that succeeded before it), and over how many
-    days the others to pick from are listed.
+    lines are looked for there), what to put beside it ('' for the last that succeeded before it), and over which
+    days (`days` of them, up to `until`) the others to pick from are listed.
     """
 
     ref: str
     other: str = ""
     days: int = 7
     started: str = ""
+    until: date | None = None
 
 
 @dataclass

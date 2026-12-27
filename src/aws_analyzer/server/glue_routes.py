@@ -14,6 +14,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
 from .._kit.errors import _aws_refusal, _Hint
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -74,8 +75,10 @@ def add_glue_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
     lazy = _LazyGlue(runner)
 
     @app.get(f"/api/{SERVICE}/jobs", dependencies=[Depends(check_token)])
-    def job_listing(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh))
+    def job_listing(step: str = "list", days: int | None = None, until: str = "",
+                    refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh,
+                                                  **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/job", dependencies=[Depends(check_token)])
     def job_page(name: str, since: str = "", until: str = "", refresh: bool = False) -> dict[str, Any]:

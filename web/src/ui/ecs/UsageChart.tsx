@@ -6,6 +6,7 @@
 
 import { useState } from "preact/hooks";
 import type { EcsPage, UsagePoint } from "../../api/ecs";
+import { daysWords, inDays } from "../../lib/dayWindow";
 import { chartTop, dayTicks, deploysOn, momentWords, percentWords, usagePath } from "../../lib/ecs";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { useWidth } from "../useWidth";
@@ -109,7 +110,7 @@ function Plot({ page, width }: { page: EcsPage; width: number }) {
         height={HEIGHT}
         class="tw:block tw:overflow-visible"
         role="img"
-        aria-label={`Memory reached ${percentWords(page.numbers.memory_peak)} and CPU ${percentWords(page.numbers.cpu_peak)} of what a task has in ${page.days} days`}
+        aria-label={`Memory reached ${percentWords(page.numbers.memory_peak)} and CPU ${percentWords(page.numbers.cpu_peak)} of what a task has ${inDays(page)}`}
         onPointerMove={pointAt}
         onPointerLeave={() => setPointed(null)}
       >
@@ -160,7 +161,7 @@ export function UsageChart({ page }: { page: EcsPage }) {
             <i style={{ background: "var(--muted)" }} />
             CPU
           </span>
-          <span>{`highest of each hour, ${page.days} day${page.days === 1 ? "" : "s"}`}</span>
+          <span>{`highest of each hour, ${daysWords(page)}`}</span>
         </span>
       </div>
       {page.usage.length > 1 ? (
