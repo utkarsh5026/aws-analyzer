@@ -3,7 +3,7 @@
  * and `readAgain` asks afresh. A null address reads nothing (a part of the page with nothing to show yet).
  */
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 
 const kept = new Map<string, unknown>();
@@ -22,37 +22,53 @@ export interface Read<T> {
   readAgain: () => void;
 }
 
-/** What the address answers, the error in words if it fails, and whether it's being read. */
-export function useRead<T>(address: string | null): Read<T> {
-  const [data, setData] = useState<T | null>(address ? ((kept.get(address) as T | undefined) ?? null) : null);
-  const [error, setError] = useState("");
-  const [reading, setReading] = useState(false);
+/** What was found at one address, so it's never taken for another's. */
+interface Found<T> {
+  address: string | null;
+  data: T | null;
+  error: string;
+}
 
-  const read = async (again: boolean) => {
+function keptAt<T>(address: string | null): Found<T> {
+  const data = address ? ((kept.get(address) as T | undefined) ?? null) : null;
+  return { address, data, error: "" };
+}
+
+/**
+ * What the address answers, the error in words if it fails, and whether it's being read. An answer that comes back
+ * after the address changed is kept for later and not shown: it's another thing's.
+ */
+export function useRead<T>(address: string | null): Read<T> {
+  const [found, setFound] = useState<Found<T>>(() => keptAt(address));
+  const [reading, setReading] = useState(false);
+  const latest = useRef(address);
+  latest.current = address;
+
+  const show = (answer: Found<T>) => {
+    if (latest.current !== answer.address) return;
+    setFound(answer);
+    setReading(false);
+  };
+
+  const read = async () => {
     if (!address) return;
-    if (!again && kept.has(address)) {
-      setData(kept.get(address) as T);
-      setError("");
-      return;
-    }
     setReading(true);
-    setError("");
+    setFound((before) => ({ ...before, error: "" }));
     try {
-      const answer = await api<T>(address);
-      kept.set(address, answer);
-      setData(answer);
+      const data = await api<T>(address);
+      kept.set(address, data);
+      show({ address, data, error: "" });
     } catch (problem) {
-      setData(null);
-      setError(problem instanceof Error ? problem.message : String(problem));
-    } finally {
-      setReading(false);
+      show({ address, data: null, error: problem instanceof Error ? problem.message : String(problem) });
     }
   };
 
   useEffect(() => {
-    setData(address ? ((kept.get(address) as T | undefined) ?? null) : null);
-    read(false);
+    setFound(keptAt(address));
+    setReading(false);
+    if (address && !kept.has(address)) read();
   }, [address]);
 
-  return { data, error, reading, readAgain: () => read(true) };
+  const { data, error } = found.address === address ? found : keptAt<T>(address);
+  return { data, error, reading, readAgain: read };
 }

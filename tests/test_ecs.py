@@ -60,6 +60,56 @@ def test_why_a_task_stopped_in_plain_words(task, title, is_failure):
     assert stop.is_failure is is_failure
 
 
+def _says(reason: str, **settings) -> tuple[str, str]:
+    stop = explain_stop(_stopped(reason, **settings))
+    return stop.kind, stop.fix or stop.means
+
+
+@pytest.mark.parametrize(("reason", "kind", "words"), [
+    ("CannotPullContainerError: ref pull has been retried 5 time(s): i/o timeout", "image", "couldn't reach the image's registry"),
+    ("CannotPullContainerError: pull access denied", "image", "AmazonECSTaskExecutionRolePolicy"),
+    ("ResourceInitializationError: failed to validate logger args: The task cannot find the log group", "logs",
+     "logs:CreateLogGroup"),
+    ("ResourceInitializationError: unable to pull secrets: connection issue", "secrets", "couldn't reach Secrets Manager"),
+    ("ResourceInitializationError: unable to pull secrets: AccessDeniedException", "secrets", "secretsmanager:GetSecretValue"),
+    ("ResourceInitializationError: failed to set up EFS", "setup", "names the part that failed"),
+    ("Task failed ELB health checks in (target-group arn:x)", "health", "health check grace period"),
+    ("Task failed container health checks", "health", "longer startPeriod"),
+])
+def test_a_task_that_never_worked_says_what_to_change(reason, kind, words):
+    found, fix = _says(reason, code="TaskFailedToStart")
+    assert found == kind and words in fix
+
+
+@pytest.mark.parametrize(("exit_code", "group", "kind", "words"), [
+    (0, "service:web", "exit", "meant to keep running"),
+    (137, "service:web", "killed", "used more memory than the task has"),
+    (139, "service:web", "crash", "segmentation fault"),
+    (None, "service:web", "exit", "An essential container ended"),
+])
+def test_an_exit_code_in_plain_words(exit_code, group, kind, words):
+    stop = explain_stop(_stopped("Essential container in task exited", exit_code=exit_code, group=group))
+    assert stop.kind == kind and words in stop.means and stop.is_failure
+
+
+def test_the_container_that_failed_is_named_not_the_one_told_to_stop():
+    task = _stopped("Essential container in task exited", exit_code=143)
+    task.containers.append(TaskContainer(name="worker", status="STOPPED", exit_code=2))
+    stop = explain_stop(task)
+    assert (stop.container, stop.title) == ("worker", "Crashed (exit code 2)")
+
+
+@pytest.mark.parametrize(("code", "kind", "is_failure"), [
+    ("UserInitiated", "user", False), ("SpotInterruption", "spot", False), ("TerminationNotice", "spot", False),
+    ("TaskFailedToStart", "other", True), ("", "other", False),
+])
+def test_a_stop_code_alone_tells_a_failure_from_routine(code, kind, is_failure):
+    stop = explain_stop(_stopped("", code=code))
+    assert (stop.kind, stop.is_failure) == (kind, is_failure)
+    if kind == "other":
+        assert stop.means == "ECS gave no reason"
+
+
 def test_the_regions_services_and_the_tasks_no_service_keeps(core):
     found = core.services()
     assert found.clusters == ["prod", "staging"] and len(found.services) == 7 and not found.errors

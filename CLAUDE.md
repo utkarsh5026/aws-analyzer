@@ -2458,7 +2458,9 @@ on a free port, over demo.py's S3 and Lambda data in moto, and each test clicks 
 failing on a script error or a Content-Security-Policy refusal. They skip without Playwright's Chromium (`python -m
 playwright install chromium`; `AWS_ANALYZER_TEST_CHROMIUM` names another executable, as the cloud session's
 `/opt/pw-browsers/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`), and fail instead
-with `AWS_ANALYZER_PAGE_TESTS=required`, which CI's Page tests job sets after installing it. The pages in `docs/app/` are its
+with `AWS_ANALYZER_PAGE_TESTS=required`, which CI's Page tests job sets after installing it. `tests/test_demo_journeys.py`
+starts `aws-analyzer demo` as a command and drives the page it serves the same way: every service from Home, and the
+journeys that need acme's whole scene (SNS topics, EventBridge rules, a VPC's tabs). The pages in `docs/app/` are its
 guide; their screenshots have no `/// caption` (a plain `{ .muted }` line instead), since a clip types a call in a
 notebook cell and this page isn't opened from one.
 

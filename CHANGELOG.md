@@ -28,6 +28,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📨 **Browser: a name opens the right queue, topic or rule**
+  - Opening something by its name alone from another thing's page no longer brings you back to that page.
+  - On every service, a slow answer for a page you left no longer takes the place of the one you're on.
+- 🌐 **Browser: no error in the terminal when you close a tab**
+  - Closing or reloading the page while it loads printed a long traceback, though nothing was wrong.
+- 🚪 **Browser: a garbled sentence in *Why it failed***
+  - With no address in the pasted error, it now reads "I don't know which address was called."
 - 🤖 **Agent: three slips about API Gateway** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
   - It no longer says an API's access log lacks Lambda's request IDs when the log records them.
   - A WebSocket API's routes behind `$connect` aren't called open to anyone.

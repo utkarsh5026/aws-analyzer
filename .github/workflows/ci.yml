@@ -165,7 +165,8 @@ jobs:
           fi
 
   # The page in a real browser: tests/test_web_page.py drives Chromium through Playwright on the real server over
-  # demo data in moto. They skip in the Test jobs, which have no browser; here a missing browser fails them.
+  # demo data in moto, and tests/test_demo_journeys.py on `aws-analyzer demo`, started as a command. They skip in the
+  # Test jobs, which have no browser; here a missing browser fails them.
   pages:
     name: Page tests
     runs-on: ubuntu-latest
@@ -194,7 +195,7 @@ jobs:
       - name: Page tests
         env:
           AWS_ANALYZER_PAGE_TESTS: required
-        run: python -m pytest tests/test_web_page.py tests/test_web_uploads.py
+        run: python -m pytest tests/test_web_page.py tests/test_web_uploads.py tests/test_demo_journeys.py
 
   # Agent Lab (agent-lab/), the separate site that tests the agent: its page's TypeScript, then its tests, which also
   # check that the committed site is the one agent-lab/web builds and open it in Chromium.
