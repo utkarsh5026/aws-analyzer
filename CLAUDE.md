@@ -303,7 +303,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   to `<name>.part` then renamed, in `~/.cache/aws-analyzer/pyodide/<version>/` or the `cache=` given; the model's code
   itself writes nothing on disk: its files stay in memory), the agent's `save_charts()` (`charts.write_charts`: an
   answer's charts, each to `<name>.part` then renamed, in `agent-charts/` or the folder given, a taken name getting a
-  number, so it never replaces a file), the agent's MCP servers (`AgentAnalyzer(mcp=True)`: one mcp.json,
+  number, so it never replaces a file), its `save_files()` (`made_files.write_files`: the files it made for an answer,
+  the same way, in `agent-files/`), the agent's MCP servers (`AgentAnalyzer(mcp=True)`: one mcp.json,
   `~/.cache/aws-analyzer/agent/mcp.json`, `AWS_ANALYZER_MCP`'s path or the file `mcp=` names, in the `mcpServers` /
   VS Code `servers` shape; `mcp_servers/files.py`'s `write_servers` keeps its other keys, writes `<name>.part` then
   renames, mode 0600; only `add_mcp()`, `remove_mcp()`, `update_mcp()`, `import_mcp()` and the 🔌 mcp panel change
@@ -1282,6 +1283,16 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `VersionMenu.tsx`), pure side
   `lib/artifacts.ts`. `tests/fake_artist.py` plays the model for the demo and the page tests. A notebook only names the
   pages (`view.py`'s `_pages_note`).
+- **Files** (`made_files/`, pure but for `write_files`, with `toolkits/file_tools.py`): `save_file(name, source, ...)`
+  (`FileToolkit`, `"files"`, not in `TOOLKITS`: the analyzer adds it after pages unless `files=False`) makes a CSV, TSV,
+  JSON or JSON Lines file. **The model never hands over a value**: `source` is the ref of a call in the conversation, an
+  `s3://` file (read whole or refused; `S3Analyzer.read_data` for parquet, ORC, Avro and Excel), `'question'` (data the
+  user pasted, `pasted_data`) or `'workspace:<path>'`, and the rest a `FileRecipe` (columns, where, sort, limit). `tables.py`
+  finds the rows (`SourceTable`), `recipe.py` picks them, `writing.py`'s `made_file` writes the bytes, and `check_file`
+  reads them back and compares every value with the source; keep it that way, and keep a text that can't be placed for
+  certain a `ValueError`, never a guess. `AgentAnswer.files` holds `AgentFile`s (`source`, `steps`, `partial`,
+  `checked`), kept by saved chats, served by `GET /api/agent/files/<id>` (the page's cookie, always a download) and drawn
+  by `web/src/ui/agent/FileCard.tsx`; `saving.py`'s `_Saving` and `window/saving_commands.py` write them in a notebook.
 - **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.
   Every command is a markdown file: the built-in ones in `agent/built_in_commands/global/<name>.md` (shared) or
   `agent/built_in_commands/<service>/<name>.md` (a service's own; the folder gives `toolkits` when the file names none,
@@ -2253,6 +2264,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`ui/s3/useFolder.ts`, `useWideSearch.ts`, `fanOut.ts`) lists the rest of a folder this way after the first page,
   and searches This folder (filtering what's listed, and asking `/api/s3/lookup` for the word typed), And subfolders
   or Whole bucket (`lib/folder.ts`'s `Scope`, `rankEntries`, `matchSpans`). The search is one language on both sides, `s3/analysis/name_query.py` (`parse_name_query`, the server's wide search) and `web/src/lib/nameQuery.ts` (`parseQuery`, `termWords`, `withPick`, what's listed): words, phrases, patterns, `/regex/`, `.csv`, `>100MB`, `newer:7d`, `before:<day>`, `class:`, `is:file|folder|archived`, `in:`, `-` to leave out, a term it can't read a `problem` that finds everything; `ui/s3/SearchBar.tsx` draws the box, a chip per term and the Filters panel, which only edits the box's text.
+- `s3_describe.py`: S3's search in plain English (*Describe it* in the search box, `POST /api/s3/describe {words}`): the agent's model writes the browser's own search through `agent/search_writer.py` (`SEARCH_PROMPT`, `write_search`, `parse_search_reply`), one call with no tools, sent the words and the date and never a file's name. The search is read back with `parse_name_query`, mended once if a term can't be read, and answered as a `DescribedSearch` (where to look, the order, `readings`, `left_out`, or the `ranking` that answers an order alone); 409 without a model. The page is `ui/s3/DescribeSearch.tsx` (`useDescribing`), pure side `lib/describe.ts`; the search box stays the one record of a search. **A term added to the search language goes in `SEARCH_PROMPT` too.** `tests/fake_search_writer.py` answers for the demo and the tests, and knows the page's `EXAMPLES`.
 - `s3_space.py`: S3's Analytics (`#/s3/browse?uri=...&view=analytics&look=...`, `web/src/ui/s3/analytics/`, loaded with
   import() on first open, pure side `lib/s3Analytics.ts`): `POST /api/s3/space` (`{uri, limit}`) is a `Job` with
   `shown=False` that lists everything below a folder with `FanOutLister` (up to `limit`, a million by default, `null`

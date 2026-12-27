@@ -175,6 +175,30 @@ export interface AgentPageInfo {
   parts: string[];
 }
 
+/** A file the agent made (agent/made_files/): what it holds, where its values were copied from and how it was checked. */
+export interface AgentFileInfo {
+  id: string;
+  name: string;
+  /** In bytes. */
+  size: number;
+  rows: number;
+  source_rows: number;
+  columns: string[];
+  /** 'check [2], its failed list'. */
+  source: string;
+  /** What was kept, renamed and sorted, in words. */
+  steps: string[];
+  notes: string[];
+  /** Why its source is only a part of what there is, or ''. */
+  partial: string;
+  /** Its rows come from code the agent wrote. */
+  is_computed: boolean;
+  /** How many values were read back and compared with the source, all the same. */
+  checked: number;
+  /** Its first rows, for its first columns, as text. */
+  preview: string[][];
+}
+
 /** One question and its answer, as the page draws it. */
 export interface AgentTurn {
   number: number;
@@ -195,6 +219,8 @@ export interface AgentTurn {
   charts: { title: string; src: string }[];
   /** Pages the agent designed for the answer (show_page), each served by its id from api/agent/pages/. */
   pages: AgentPageInfo[];
+  /** Files the agent made for the user (save_file), each served by its id from api/agent/files/. */
+  files?: AgentFileInfo[];
   numbers: AgentNumbers;
   next: NextCall[];
   stopped: string | null;

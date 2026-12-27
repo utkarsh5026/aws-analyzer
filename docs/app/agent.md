@@ -32,6 +32,15 @@ A page of the costs has a calculator for the Lambda functions it's about: move w
 
 Beside a function's, bucket's or knowledge base's page, it opens full window. [What the pages can hold, and how they're kept apart from the app](../agent.md#pages).
 
+## Ask for a file { #files }
+
+Ask for a CSV or JSON of anything the agent can read, or paste a table and ask for it in another format: the answer has the file, with **Download**.
+{ .gist }
+
+No number in it is made up. The agent only picks where the rows come from and which to keep; the values are copied from there, then read back and compared one by one. The card says where they were copied from (click the small number to see that step), what was kept, and shows the first rows. If the step behind it stopped early, the card says the file holds only a part.
+
+It converts files in S3 too: *Convert s3://acme-raw/exports/customers.parquet to CSV*. The box takes 4,000 characters, so put anything longer in S3. [Formats and limits](../agent.md#files) are in the agent's guide.
+
 ## Helpers, and what's running { #helpers }
 
 For a big question the agent starts helpers: agents of its own that each take a part, side by side.

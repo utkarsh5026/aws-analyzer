@@ -5,7 +5,7 @@
  * answer's [n] markers name, and the numbers under an answer in words.
  */
 
-import type { AgentCall, AgentCase, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
+import type { AgentCall, AgentCase, AgentFileInfo, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
 import type { PageDesign } from "./pageDesign";
 
 /** The agent page's place in the address, #/agent: not a catalog service, so the page names it itself. */
@@ -392,6 +392,23 @@ export function pageAddress(id: string, design: PageDesign, download = false): s
 /** The address of a page whose parts can be changed, opened at one of them (from 1; 0 for its top). */
 export function changeableAddress(id: string, design: PageDesign, part: number): string {
   return `${pageAddress(id, design)}&change=1${part ? `#aa-piece-${part}` : ""}`;
+}
+
+/** The address a file the agent made is downloaded from. */
+export function fileAddress(id: string): string {
+  return `api/agent/files/${encodeURIComponent(id)}`;
+}
+
+/** How much of its source a file holds: '2 of 14 rows · 3 columns', or '14 rows · 1 column' for all of it. */
+export function fileShape(file: AgentFileInfo): string {
+  const of = file.rows < file.source_rows ? `${file.rows.toLocaleString("en-US")} of ` : "";
+  const rows = `${of}${count(of ? file.source_rows : file.rows, "row")}`;
+  return `${rows} · ${count(file.columns.length, "column")}`;
+}
+
+/** Text cut at its [n] marks, each mark a part of its own: 'check [2], its list' -> ['check ', '[2]', ', its list']. */
+export function markedParts(text: string): string[] {
+  return text.split(/(\[\d+\])/).filter(Boolean);
 }
 
 /** An answer's key in the conversation: its thread and number. */

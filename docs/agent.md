@@ -628,6 +628,37 @@ The agent sends the data and aws-analyzer draws the page, so it looks the same w
     `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html`, and the `.id` the server serves it by. `.pieces` is the data it was drawn from; versions of one page share a `.series`, count up in `.version`, and `.what` says what each changed. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title makes its next version. A page the agent wrote as HTML of its own can only be changed as a whole, and has no other styles. Saved chats keep every version. `AgentView(pages=False)` leaves the tool out.
 
 
+### Files it makes { #files }
+
+Ask for a CSV or JSON file and the answer comes with one, every value in it copied from what was read and checked against it: the agent never types a number into a file.
+{ .gist }
+
+```python
+agent.ask("Give me a CSV of the functions that failed this week, with their error rates")
+agent.ask("Convert s3://acme-raw/exports/customers.parquet to JSON, only the active ones")
+agent.save_files()                        # the last answer's files, in agent-files/
+```
+
+It can also turn data you paste in your question from one form into the other. The agent only says where the rows are (a check it made, a file in S3, your message), which columns and rows to keep and what to call them. Ordinary code copies the values, reads the finished file back and compares each value with its source. One that differs, or a column the source hasn't got, means no file.
+
+The answer lists each file with where its values are from, what was kept, renamed and sorted, and how many values were compared. In `aws-analyzer serve` it's a card with the first rows and **Download**; in a notebook, `save_files()` writes it.
+
+!!! tip "Worth knowing"
+    The check proves a file says what its source says, not that the source is the one you meant: look at the *Copied from* and *What was kept* lines. A file made from a check that stopped early says it holds only a part.
+
+??? more "Formats, and what it does with values"
+
+    It writes `.csv`, `.tsv`, `.json` and `.jsonl`, and converts those plus `.psv`, parquet, ORC, feather, Avro and Excel files from S3 (the Excel and parquet kinds need the `files` and `data` extras).
+
+    -   A nested value gets a column with a dotted name in a CSV (`usage.max_mb`); a list goes in its cell as JSON.
+    -   From CSV to JSON, a column becomes numbers only when no digit would change: `007` and `1.50` stay text, and the file's notes say so.
+    -   A line that has more cells than the header, a JSON key given twice, or a file over 25 MB is refused rather than guessed at or cut.
+    -   Sums and joins aren't copies, so they need the [Python sandbox](#run-python). A file made from what its code wrote says that the numbers are the code's.
+    -   The model gets the columns' names and the row count of a file in S3, not its values.
+
+    `answer.files` holds them: each `AgentFile` has its `.name`, `.data` (the bytes), `.rows`, `.source`, `.steps` and `.checked`. An answer gets at most 5 (`budget={"files": 10}` raises it), and saved chats keep them. `AgentView(files=False)` leaves the tool out.
+
+
 ## Notes it keeps between conversations { #memory }
 
 With `memory=True`, the agent remembers what it learned about your account, so the next conversation doesn't look it up again.
@@ -1000,6 +1031,7 @@ Past a limit, the tools stop and the model answers with what it has; the report 
 | `save_files` | 2,000 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
 | `charts` | 12 | With `python=`: `show_chart` puts no more in the answer |
 | `pages` | 3 | `show_page` puts no more [pages](#pages) in the answer |
+| `files` | 5 | `save_file` makes no more [files](#files) for one answer |
 | `kb_searches` | 25 | `search_kb`, `file_chunks` and `answer_kb` stop running |
 | `memory_bytes` | 16 KB | With `memory=True`: a note that would take its notes past it isn't kept |
 
@@ -1102,6 +1134,7 @@ core = AgentAnalyzer(
                                                      # ~/.cache/aws-analyzer/agent/commands, False none
     subagents=True,                                  # an investigator per service for long searches; off by default
     pages=False,                                     # no artifacts (pages made from answers); on by default
+    files=False,                                     # no CSV or JSON files made for you; on by default
     findings=False,                                  # answer in plain text, without findings; on by default
     follow_ups=False,                                # no questions to ask next; on by default
     verify=False,                                    # show the draft as it is; on by default: one more turn to
@@ -1239,6 +1272,7 @@ On the Azure side, an API key of the Azure OpenAI resource, or a Microsoft Entra
 | `open_chat(chat)` | Opens a saved chat again (its number in `chats()`, its ID or words of its title) and shows it; the next `ask()` carries it on |
 | `rename_chat(title, *, chat=None)` | Gives the chat going on (or the one `chat=` names) a title of your own |
 | `delete_chat(chat)` | Removes a saved chat from this machine |
+| `save_files(folder="agent-files", answer=-1)` | The files the agent made for the last answer (or `answer=` another's): CSV, TSV, JSON or JSON Lines; it never replaces a file |
 | `save_charts(folder="agent-charts", answer=-1)` | With `python=`: the last answer's charts (or `answer=` another's) as SVG files, each named after its title, with its Vega-Lite spec beside it; it never replaces a file |
 | `mcp()` | Your [MCP servers](#mcp): connected or why not, what each runs, its tools and which ask first, its calls, and what to fix |
 | `add_mcp(server, *, name="", env=None, headers=None, asks=None, replace=False)` | Adds an MCP server (a command, a URL or its JSON), connects it and saves it |

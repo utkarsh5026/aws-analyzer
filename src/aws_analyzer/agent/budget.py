@@ -19,6 +19,7 @@ from .._kit.fmt import _duration, _plural, human_money, human_size
 if TYPE_CHECKING:
     from .answers import AgentAnswer, AgentStep, PlanStep, ToolCall
     from .cases import AgentCase
+    from .made_files import AgentFile
     from .pages import AgentPage
     from .workspace.charts import Chart
 
@@ -46,6 +47,7 @@ class Budget:
         save_files      the most files one save_s3_files call may copy (only with a Python workspace)
         charts          the most charts show_chart may put in one answer (only with a Python workspace)
         pages           the most HTML pages show_page may put in one answer
+        files           the most files save_file may make for one answer
         kb_searches     search_kb, file_chunks and answer_kb calls per question (only with the Bedrock knowledge base toolkit)
         dynamodb_items  the most items one table_shape call may scan (it costs read capacity; only with the DynamoDB
                         toolkit)
@@ -76,6 +78,7 @@ class Budget:
     save_files: int = 2_000
     charts: int = 12
     pages: int = 3
+    files: int = 5
     kb_searches: int = 25
     dynamodb_items: int = 5_000
     ask_keys: int = 100_000
@@ -114,12 +117,14 @@ class _Run:
         listener      told each AgentStep as it happens (ask()'s on_step), from whichever thread it happens on
         charts        the charts show_chart put in the answer, in the order it showed them
         pages         the HTML pages show_page put in the answer, in the order it showed them
+        files         the files save_file made for the answer, in the order it made them
         case          the case show_case last showed, for an investigation
         plan          the plan the model last wrote (write_todos), which the answer keeps
         paused_at     when it paused for the user's choice on a big read (time.monotonic), or None: the wait doesn't
                       count against the time budget
         ask_more      a tool that runs out of a limit asks the user whether to raise it (AgentAnalyzer's ask_more)
         asked         what the model was sent, which its words may repeat
+        question      the user's own words, which may hold data to make a file from
         first_ref     the ref its first tool call gets (record()): refs go on across a conversation's questions, so
                       an answer can cite a call an earlier question made
         count_model   told each model message an investigator's loop or a summary makes (the harness's counter for
@@ -140,12 +145,14 @@ class _Run:
     listener: Callable[[AgentStep], None] | None = None
     charts: list[Chart] = field(default_factory=list)
     pages: list[AgentPage] = field(default_factory=list)
+    files: list[AgentFile] = field(default_factory=list)
     case: AgentCase | None = None
     plan: list[PlanStep] = field(default_factory=list)
     paused_at: float | None = None
     ask_more: bool = False
     first_ref: int = 1
     asked: str = ""
+    question: str = ""
     count_model: Callable[[Any], None] | None = None
     counting: threading.Lock = field(default_factory=threading.Lock)
 
@@ -203,12 +210,12 @@ class _Run:
 
     def fill(self, answer: AgentAnswer) -> None:
         """
-        Gives the answer what the question's tools did and showed: its calls, plan, charts, pages, case and the metrics
-        read.
+        Gives the answer what the question's tools did and showed: its calls, plan, charts, pages, files, case and the
+        metrics read.
         """
         answer.calls, answer.plan = list(self.calls), list(self.plan)
         answer.charts, answer.pages = list(self.charts), list(self.pages)
-        answer.case, answer.metrics_read = self.case, self.metrics_read
+        answer.files, answer.case, answer.metrics_read = list(self.files), self.case, self.metrics_read
 
     def raise_limit(self, name: str, value: float) -> None:
         """
@@ -249,6 +256,7 @@ _REFUSED = {
     "workspace": "not saved: the workspace is full",
     "charts": "not shown: the answer has as many charts as the budget allows",
     "pages": "not shown: the answer has as many pages as the budget allows",
+    "files": "not made: the answer has as many files as the budget allows",
     "kb_searches": "not run: the budget of knowledge base searches was used up",
     "skipped": "not run: you skipped it",
     "raised": "not run yet: you raised the limit, so the agent calls it again",
@@ -276,6 +284,7 @@ _LIMITS = {
                           lambda n: f"{int(n):,} knowledge base search{'' if n == 1 else 'es'}"),
     "charts": _Limit("charts", "charts per answer", lambda n: _plural(int(n), "chart")),
     "pages": _Limit("pages", "pages per answer", lambda n: _plural(int(n), "page")),
+    "files": _Limit("files", "files per answer", lambda n: _plural(int(n), "file")),
     "workspace": _Limit("workspace_bytes", "the workspace's size", lambda n: human_size(int(n))),
 }
 

@@ -28,6 +28,7 @@ from .._kit.render import _call
 from .._kit.text import _clip
 from .budget import Budget, raised_limit
 from .grounding import Recheck, grounding_findings
+from .made_files import AgentFile
 from .pages import AgentPage
 from .workspace.charts import Chart
 from .llm import Rates
@@ -512,6 +513,8 @@ class AgentAnswer:
                       didn't plan (plan=False, or a model that can't be told to)
         charts        the charts it drew to show with the text (show_chart), in order: .title, .data, .mime
         pages         the HTML pages it designed to show with the text (show_page), in order: .title, .html, .id
+        files         the files it made for the user to download (save_file), in order: .name, .data, .rows, .source
+                      and .checked, how many values were compared with what was read
         case          what an investigation found (show_case, cases/case.py): the chain from the cause, how to fix it and
                       what was ruled out; None for any other question
         prompt        what the model was sent in the question's place when that isn't its words (an investigation of
@@ -554,6 +557,7 @@ class AgentAnswer:
     plan: list[PlanStep] = field(default_factory=list)
     charts: list[Chart] = field(default_factory=list)
     pages: list[AgentPage] = field(default_factory=list)
+    files: list[AgentFile] = field(default_factory=list)
     case: AgentCase | None = None
     prompt: str = field(default="", repr=False)
     aws_calls: dict[str, int] = field(default_factory=dict)

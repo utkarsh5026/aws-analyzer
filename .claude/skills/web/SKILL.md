@@ -686,10 +686,12 @@ not started, needs the user.
 | Live logs | in progress | #507 | First part: no line lost (streams go on from their last read, `lib/following.ts`; `feeds.py`'s `_LogReads`), and Pause (`ui/Pause.tsx`). Next: one live view for Lambda, CloudWatch Logs and Watch (search while live, verdict and problems kept current, repeats folded), then reading faster while lines come. |
 | A calmer frame | in review | #504 | The bar's search on one line and the region alone; one Ask button, in the bar, opening the drawer; tabs that narrow, then wait in the list; the rail's icons grey but for the open one; the S3 list at full width with *Info* for the folder's panel (`folderInfoShown`), *Filters* inside the box, the rest in ⋯. |
 | An S3 file's own page | in review | #510 | Right-click a line of the S3 list for its menu (`ui/s3/rowMenu.ts`); a file opens at `#/s3/@file/<bucket>/<key>` (`ui/s3/FilePage.tsx`) with the panel's looks (`ui/s3/FileLooks.tsx`) over the whole page. |
+| S3's search in plain English | in review | #573 | *Describe it* in the S3 search box (`server/s3_describe.py`, `agent/search_writer.py`, `ui/s3/DescribeSearch.tsx`): a sentence becomes the browser's own search, with how it was read. Not yet: looking inside files ("the CSVs with a channel column"), and the same box on the log and function lists. |
 | A queue live on its page | in review | #522 | *Right now* on a queue's page (`server/queue_live.py`, `messaging/analysis/live.py`, `ui/messaging/LiveQueue.tsx`): draining, growing, idle or just failed, with links to its reader's log and errors. Not yet: live counts for topics and rules, or the reader's own log lines beside the chart. |
 | Artifacts: a page from an answer | in review | | *Make an artifact* and `/artifact` (`agent/page_kit/`, `ui/agent/ArtifactPanel.tsx`): pages drawn from the data the model sends, beside the conversation. *Change this* on a part, or *Change* for the page, makes a new version (`agent/page_changes.py`, `ui/agent/ChangeBox.tsx`, `VersionMenu.tsx`). A code piece shows lines the agent read, with notes and suggested changes (`agent/page_sources.py`); map and compare pieces draw what is connected and ways to go. A calculator piece tries changes to a Lambda bill. *Design* redraws a page in five styles and any accent (`agent/page_styles.py`, `ui/agent/DesignMenu.tsx`). Not yet: each number's source, and comparing two versions. Not measured: `/agent-eval` needs a real model's run, since the prompt and `function_errors`' result changed. |
 | Log lines in colour | in review | #519 | One badge per level and IDs in violet wherever a log line shows (`ui/LogLook.tsx`, `lib/logText.ts`); *OK* only from a SUCCESS level or a 2xx (`_kit/loglevels.py`). ECS tasks and Glue runs read each level with `server/log_lines.py`. |
 | One time picker everywhere | in review | | `ui/DaysPicker.tsx` over `lib/dayWindow.ts` on every list (`ui/ListFrame.tsx`: a line opens its page on the list's days; `server/list_windows.py` keeps what each window read) and every page that counts by the day (VPC, messaging, API Gateway, Step Functions, ECS, Redshift, RDS, SageMaker, Lambda's Overview and Cost, a table's Overview, a knowledge base's syncs), each server read taking `until=` (`_kit/days.py`). The knowledge base list and OpenSearch's have no days to pick. |
+| The agent makes files | in review | #570 | `save_file` (`agent/made_files/`, `agent/toolkits/file_tools.py`) copies values from a check, an S3 file or pasted data, never from the model, and compares the file with them. `ui/agent/FileCard.tsx` shows where they came from, with a preview and Download (`GET /api/agent/files/<id>`). Not yet: Excel files, or sums and joins without the Python sandbox. |
 
 ### Motion (December 2026)
 
@@ -719,21 +721,26 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **A service's scene** (`drawings.tsx`): it does the service's job. S3: it dives into a bucket for files. Lambda: it
   wakes functions. Step Functions: it hops the states. VPC: it bumps into the wall, then finds the route out.
 - **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
-  `working` a hard hat and gears, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a question to
-  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` teary in the rain (warnings), `flopped`
-  a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
+  `working` at a desk, typing on its laptop, sweating, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a "?" sign, for a question to
+  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` holding up a warning sign (warnings: something to look at, never panic), `flopped`
+  a storm (problems, any other error), `puzzled` a map it keeps turning (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
   `moodOfCheck(check)` for a service.
 - **Where nothing can be shown** (`ui/nim/Said.tsx`): `<Trouble>` for an error in place of a page or a tab, `<Nothing>`
   for a place with nothing in it. An error in a part of a page is `<SmallTrouble class=...>`, a line of text. Both show
   `ui/AccessNeeded.tsx` instead when the error names a missing permission (`lib/denied.ts`).
 - **A verdict** (`VerdictPanel`, through `ui/nim/LiveNim.tsx`): `moodOfTone(tone)`'s weather in place of a dot. Its eyes
-  follow the pointer and a click pets it; its weather stays. At rest it makes a small gesture every 6 to 13 seconds (`ui/nim/idle.ts`:
+  follow the pointer and a click pets it; its weather stays. At rest it makes a gesture with its whole body (a wave, a stretch, a dance) every 4 to 9 seconds (`ui/nim/idle.ts`:
   a timer, not a CSS loop, none in a tab at the back or under reduced motion); errors and empty places use it too.
-- **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood
-  (`POSES`); a small one is a portrait, head and
+- **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood; a small one is a portrait, head and
   shoulders (`Bust`). Never draw the cloud without it: a bare orange cloud reads as something else.
-- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but `working` (the hard hat) and `napping`
+- **Its arms and legs** (`ui/nim/Limbs.tsx`): two bones and two joints each. Where they rest in a mood is `lib/nimLimbs.ts`'s
+  `stanceOf` (pure: an arm is posed by where its hand goes, `bendTo`), how they move from there `styles/limbs.css`: a joint
+  rests at `--aa-at` and `aa-nim-bend` takes it `--aa-by` further. In Nim's CSS say `animation-name` and
+  `animation-duration`, never the `animation` shorthand, which puts the rounds back to one.
+- **A prop per mood** (`ui/nim/Props.tsx`, moved by `styles/props.css`): what its free hand holds is a line in `HELD` (sign, coffee, trophy, white flag, map, key; a settled calm Nim waters a flower, `idle.ts`'s `water`), drawn upright round the hand; one main prop a mood, never over its face for long or over the cap's mark.
+- **Cute in every mood**: big round eyes, small mouths, no bared teeth; a hand near the lips or crossed legs reads as flirting.
+- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but a small `working` (the hard hat) and `napping`
   (the nightcap, at full size). A small Nim's cap has only the smile, since letters don't read there. Weather that sits
   beside the head starts right of the cap, about 100 on the grid.
 - **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,
