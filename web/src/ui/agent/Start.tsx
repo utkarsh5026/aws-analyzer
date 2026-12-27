@@ -9,6 +9,7 @@
 import type { ComponentChildren } from "preact";
 import type { AgentCommandInfo, AgentSetup, Suggestion } from "../../api/agent";
 import { servicesWords } from "../../lib/agent";
+import { startingCommands } from "../../lib/agentCommands";
 import { RegionTag } from "../RegionPicker";
 import { Scene } from "../scenes/Scene";
 import { ServiceBadges } from "./parts";
@@ -125,7 +126,7 @@ export function Start({
       </div>
       {composer}
       <Suggestions suggestions={setup.suggestions} onPick={onPick} />
-      <Commands commands={setup.commands} onCommand={onCommand} />
+      <Commands commands={startingCommands(setup.commands)} onCommand={onCommand} />
       <p class="tw:m-0 tw:mt-12 tw:max-w-[58ch] tw:text-[.82rem] tw:leading-[1.6] tw:text-muted">
         It only reads: every AWS call goes through a guard that refuses anything but Get, List and Describe. Each fact
         in an answer links to the call it came from, and is checked against what that call returned.

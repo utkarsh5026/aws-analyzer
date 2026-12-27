@@ -16,8 +16,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { sessions } from "../../agentSessions";
 import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/agent";
 import { callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
-import { commandsFor } from "../../lib/agentCommands";
+import { commandsFor, startingCommands } from "../../lib/agentCommands";
 import { aboutThing, queueWords, sessionAbout, sessionAddress } from "../../lib/agentSessions";
+import { artifactRequest } from "../../lib/artifacts";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
 import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
@@ -27,7 +28,7 @@ import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
 import { NoAnswer } from "./NoAnswer";
 import { OpenLink } from "./opening";
-import { AgentMark, NOTE } from "./parts";
+import { AgentMark, NARROW_ANSWERS, NOTE } from "./parts";
 import { RunningNow } from "./RunningNow";
 import { useConversation } from "./useConversation";
 import { Working } from "./Working";
@@ -59,14 +60,7 @@ const CHIP = [
 ].join(" ");
 const BODY = [
   "aa-ask-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:py-5 tw:px-4 tw:[scrollbar-width:thin]",
-  "tw:[&_.aa-ag-question]:text-[.94rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.95rem]",
-  "tw:[&_.aa-ag-reply]:grid-cols-[minmax(0,1fr)] tw:[&_.aa-ag-reply>.aa-ag-mark]:hidden",
-  "tw:[&_.aa-ag-asked]:max-w-[92%] tw:[&_.aa-ag-fixes_ol]:px-3",
-  "tw:[&_.aa-ag-detail]:grid-cols-[minmax(0,1fr)]",
-  "tw:[&_.aa-ag-detail_dt]:-mb-1.5 tw:[&_.aa-ag-detail_dt]:text-[.74rem]",
-  "tw:[&_.aa-ag-answer_.aa-md]:leading-[1.62] tw:[&_.aa-ag-finding]:grid-cols-[22px_minmax(0,1fr)]",
-  "tw:[&_.aa-ag-finding_.aa-ag-open]:col-start-2 tw:[&_.aa-ag-finding_.aa-ag-open]:row-start-2",
-  "tw:[&_.aa-ag-finding>div]:col-start-2 tw:[&_.aa-ag-finding>div]:col-end-3",
+  NARROW_ANSWERS,
 ].join(" ");
 const DOCK = "aa-ask-dock tw:py-3 tw:px-4 tw:border-t tw:border-line";
 const GROUP = "tw:m-0 tw:mb-2 tw:text-muted tw:text-[.74rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.05em]";
@@ -344,7 +338,7 @@ function Drawer({ focus }: { focus: PageFocus }) {
     conversation.ask(question, scope, isFocusUsed ? asked : undefined);
   };
   const isReady = Boolean(setup?.model.ready);
-  const checks = checksFirst(commandsFor(setup?.commands ?? [], focus.service), focus);
+  const checks = checksFirst(commandsFor(startingCommands(setup?.commands ?? []), focus.service), focus);
   const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
   const chips = focus.parts.map((part) => part.text);
 
@@ -383,6 +377,7 @@ function Drawer({ focus }: { focus: PageFocus }) {
             busy={Boolean(asking)}
             fresh={fresh.has(turnKey(turn))}
             onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
+            onMake={!asking ? (kind) => ask(artifactRequest(kind, turn, turns)) : undefined}
           />
         ))}
         {asking ? (

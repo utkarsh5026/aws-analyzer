@@ -764,7 +764,8 @@ def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     core = AgentAnalyzer(region=REGION, toolkits=["lambda", notes])
     assert [t.name for t in core.toolkits] == ["lambda", "notes", "mcp", "pages", "files", "runbooks"] and core.toolkit("notes") is notes
     assert notes.agent is core and isinstance(core.toolkit("lambda"), LambdaToolkit)
-    assert [t.__name__ for t in core.tools()][-5:] == ["read_note", "list_notes", "show_page", "save_file", "read_runbook"]
+    assert [t.__name__ for t in core.tools()][-5:] == [
+        "list_notes", "show_page", "change_page", "save_file", "read_runbook"]
     assert core.reads["read_note"] == ("notes:GetNote",) and "function_health" in core.reads
 
     # The agent's runtime runs its tools: results made JSON-ready, errors turned into results.
@@ -778,7 +779,7 @@ def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     assert "You cover:\n- AWS Lambda: which functions exist" in text and "\n- the user's notes: what" in text
     assert text.index("\nAWS Lambda\n") < text.index("\nNotes\n- Read a note") < text.index("How to answer")
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 17" in out
+    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 18" in out
     assert "secrets files (.env, keys) are never read. Notes marked private are never read." in out
     assert viewmod._look_closer([("NotesView().note('plan', region='eu-west-1')", "the note"),
                                  ("LambdaView().errors('etl')", "errors")]) == (
@@ -1610,7 +1611,7 @@ def test_the_kb_toolkit_tells_the_model_how_to_use_it(world, capsys):
     assert "file_info on a file's s3:// path" not in text
     assert "file_info on a file's s3:// path" in AgentAnalyzer(region=REGION, toolkits=["s3", "bedrock_kb"]).instructions()
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 10" in out and "bedrock:Retrieve" in out
+    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 11" in out and "bedrock:Retrieve" in out
     assert "kb-answer-wrong: A Bedrock knowledge base" in text and "lambda-failing" not in text
     assert "bedrock:RetrieveAndGenerate" in out
     assert "KB searches" in out and "ask('Why does support-docs miss the refund policy?')" in out
@@ -3465,7 +3466,8 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     assert core.workspace is workspace
     assert isinstance(core.toolkit("python"), PythonToolkit) and core.toolkit("python").workspace is workspace
     names = [fn.__name__ for fn in core.tools()]
-    assert names[-6:] == ["run_python", "workspace_files", "show_chart", "show_page", "save_file", "read_runbook"]
+    assert names[-7:] == ["run_python", "workspace_files", "show_chart", "show_page", "change_page", "save_file",
+                          "read_runbook"]
     assert "save_function_code" in names
     assert core.reads["save_function_code"][0] == "lambda:GetFunction" and core.reads["run_python"] == ()
     prompt = core.instructions()

@@ -1,0 +1,49 @@
+/* The map piece (things in columns, its script draws the lines between them) and the compare piece. */
+.aa-map { margin-top: 22px; }
+.aa-map-stage { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(36px, 8cqw, 104px); }
+.aa-map-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.aa-map path { fill: none; stroke: var(--aa-sand); opacity: .7; transition: opacity .2s; }
+.aa-map path.aa-wide { stroke: var(--aa-accent); }
+.aa-map path.bad { stroke: var(--aa-bad); }
+.aa-map path.warn { stroke: var(--aa-warn); }
+.aa-map path.ok { stroke: var(--aa-ok); }
+.aa-map path.aa-dim { opacity: .12; }
+.aa-map-column { position: relative; display: flex; flex-direction: column; justify-content: space-around; gap: 14px; }
+.aa-art .aa-thing { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px; border: 1px solid var(--aa-line); border-radius: var(--aa-corner); background: var(--aa-page); line-height: 1.3; transition: opacity .2s; }
+.aa-art .aa-thing:hover { border-color: var(--aa-accent); }
+.aa-art .aa-thing[aria-pressed=true] { border-color: var(--aa-accent); background: color-mix(in oklab, var(--aa-accent) 12%, var(--aa-surface)); }
+.aa-art .aa-thing.bad { border-color: var(--aa-bad); }
+.aa-thing.aa-dim { opacity: .4; }
+.aa-thing :is(img, .aa-stop-mark) { flex: none; width: 34px; height: 34px; border-radius: 8px; font-size: 16px; }
+.aa-thing .aa-stop-mark { background: var(--aa-accent-soft); color: var(--aa-accent); }
+.aa-thing b { display: block; font-weight: 600; font-size: 14.5px; }
+.aa-thing small { display: block; color: var(--aa-muted); font-size: 13px; }
+.aa-thing.bad small { color: var(--aa-bad); }
+.aa-art .aa-map-says { display: none; }
+.aa-art .aa-links { display: grid; gap: 5px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14.5px; }
+.aa-links .bad { color: var(--aa-bad); }
+@container (min-width: 641px) {
+  .aa-art .aa-live .aa-map-says { display: block; margin-top: 16px; color: var(--aa-muted); font-size: 14.5px; }
+  .aa-live .aa-links li:not(.aa-on) { display: none; }
+  .aa-art .aa-live .aa-links { margin-top: 6px; }
+}
+@container (max-width: 640px) {
+  .aa-map-stage { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .aa-map-stage > svg { display: none; }
+  .aa-map-column { gap: 8px; }
+  .aa-map-column + .aa-map-column { border-top: 1px solid var(--aa-line); padding-top: 8px; }
+}
+.aa-options { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 28px 48px; margin-top: 24px; }
+.aa-option { display: grid; gap: 8px; align-content: start; padding-top: 14px; border-top: 3px solid var(--aa-line); }
+.aa-option.aa-is-best { border-color: var(--aa-accent); }
+.aa-option > strong { font-size: clamp(32px, 5cqw, 50px); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
+.aa-option.aa-is-best > strong { color: var(--aa-accent); }
+.aa-best { justify-self: start; font-style: normal; font-size: 13px; font-weight: 500; color: var(--aa-accent); }
+.aa-options:has(.aa-best) .aa-option:not(.aa-is-best)::before { content: ""; height: 1.6em; font-size: 13px; }
+.aa-option dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 16px; margin: 8px 0; }
+.aa-option dt { color: var(--aa-muted); max-width: 9em; }
+.aa-option dd { margin: 0; }
+@container (max-width: 700px) {
+  .aa-options { grid-template-columns: minmax(0, 1fr); }
+  .aa-options:has(.aa-best) .aa-option:not(.aa-is-best)::before { display: none; }
+}

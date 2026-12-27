@@ -96,3 +96,15 @@ export function AgentMark({ size = 26, mood = "" }: { size?: number; mood?: Mood
 
 /** A note in the conversation: a question that couldn't be asked, a lost connection. */
 export const NOTE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-lg tw:bg-warn-soft tw:text-[.9rem]";
+
+/** How answers read in a narrow column (the Ask drawer, the conversation beside an artifact), on the box around them. */
+export const NARROW_ANSWERS = [
+  "tw:[&_.aa-ag-question]:text-[.94rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.95rem]",
+  "tw:[&_.aa-ag-reply]:grid-cols-[minmax(0,1fr)] tw:[&_.aa-ag-reply>.aa-ag-mark]:hidden",
+  "tw:[&_.aa-ag-asked]:max-w-[92%] tw:[&_.aa-ag-fixes_ol]:px-3",
+  "tw:[&_.aa-ag-detail]:grid-cols-[minmax(0,1fr)]",
+  "tw:[&_.aa-ag-detail_dt]:-mb-1.5 tw:[&_.aa-ag-detail_dt]:text-[.74rem]",
+  "tw:[&_.aa-ag-answer_.aa-md]:leading-[1.62] tw:[&_.aa-ag-finding]:grid-cols-[22px_minmax(0,1fr)]",
+  "tw:[&_.aa-ag-finding_.aa-ag-open]:col-start-2 tw:[&_.aa-ag-finding_.aa-ag-open]:row-start-2",
+  "tw:[&_.aa-ag-finding>div]:col-start-2 tw:[&_.aa-ag-finding>div]:col-end-3",
+].join(" ");

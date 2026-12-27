@@ -16,6 +16,14 @@ export function commandsFor(commands: AgentCommandInfo[], service: string): Agen
   return commands.filter((command) => command.services.includes(service));
 }
 
+/** The command that turns what was found into a page (built_in_commands/global/artifact.md). */
+export const ARTIFACT_COMMAND = "artifact";
+
+/** The commands to start from: every one but /artifact, which needs an answer to work on. */
+export function startingCommands(commands: AgentCommandInfo[]): AgentCommandInfo[] {
+  return commands.filter((command) => command.name !== ARTIFACT_COMMAND);
+}
+
 /** The address that runs one of the agent's built-in commands on a thing: agentAbout("explain-code", LAMBDA, name). */
 export function agentAbout(command: string, service: string, target: string): string {
   const args = new URLSearchParams({ command, service, target });

@@ -51,6 +51,7 @@ _CHOICE_WORDS = {"go": "go", "yes": "go", "y": "go", "ok": "go", "all": "go", "s
 _CALL_KEY_LENGTH = 10
 INVESTIGATE_TOOL = "investigate"
 CASE_TOOL = "show_case"
+PAGE_TOOLS = ("show_page", "change_page")
 
 
 def _short(value: Any) -> Any:
@@ -204,9 +205,9 @@ class ToolCall:
     def is_own_words(self) -> bool:
         """
         Whether what it holds is a model's words rather than something read: an investigator's conclusion, or the case
-        the agent shows the user (CASE_TOOL). Neither backs anything the answer says.
+        or page the agent shows the user (CASE_TOOL, PAGE_TOOLS). None backs anything the answer says.
         """
-        return self.is_investigation or self.name == CASE_TOOL
+        return self.is_investigation or self.name in (CASE_TOOL, *PAGE_TOOLS)
 
     @property
     def waiting(self) -> BigRead | None:

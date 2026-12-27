@@ -20,6 +20,18 @@ The model's name sits in the question box, beside Send: click it to pick another
 
 Type `/` in the box for the agent's [ready-made commands](../agent.md#commands): ↑ ↓ pick one, Tab or Enter fills it in, and the line under the box says what it does and how to type it. Each service's side has an **Ask the agent** list of the commands for it; on a function's, bucket's or knowledge base's page, a click runs the command on that one (`/slow` on orders-etl's page asks about orders-etl), in the agent's tab.
 
+## Turn an answer into a page { #artifacts }
+
+**Make an artifact**, under an answer, makes a page of it you can keep, download and send to someone.
+
+Pick a **Report** (what happened, why, and what to do), a **Walkthrough** (how it works or fails, a step at a time), **The code** (what it does line by line, and the change to make, when the answer is about a Lambda function or a notebook file), **Where the money goes** (what it pays for, and the ways to pay less, when what it's about has a cost) or a **Summary for someone else** (short, with no code and no AWS words). The page opens beside the conversation: point at a column to read it, click a cause for its fix, step through a walkthrough, copy a command. **Full window** gives it the whole tab, **Download** saves it as an HTML file, and closing it leaves a card under the answer that opens it again. **Change this**, on each part as you point at it, asks for a change to that part alone, and **Change** for the whole page; each change is a new version, and the version menu goes back to any of them. Type `/artifact` and what it should show for anything else.
+
+A page of the costs has a calculator for the Lambda functions it's about: move what each call logs, how many calls there are or the memory, and see what a month would come to beside what it costs now.
+
+**Design** changes how a page looks, at once and without asking the agent: *Ember* for most pages, *Newspaper* to read through, *Compact* for a team that knows the subject, *Big screen* for a meeting, and *Print*, black on white with everything a click would show written out. Pick an accent colour under them. New pages start with your last pick, and a download keeps the look you see. You can also say it: *make it ready to print*.
+
+Beside a function's, bucket's or knowledge base's page, it opens full window. [What the pages can hold, and how they're kept apart from the app](../agent.md#pages).
+
 ## Ask for a file { #files }
 
 Ask for a CSV or JSON of anything the agent can read, or paste a table and ask for it in another format: the answer has the file, with **Download**.

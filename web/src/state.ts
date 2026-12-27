@@ -8,11 +8,13 @@
  */
 
 import { signal } from "@preact/signals";
+import type { AgentPageInfo } from "./api/agent";
 import { VERSION } from "./api/client";
 import type { Attention, Catalog, Report, ResourceIndex, SignIn } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { mascotShownFrom } from "./lib/nim";
+import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
 import { otherPlace, type SidePlace, sidePlaceFrom } from "./lib/sidePlace";
@@ -39,6 +41,7 @@ const SIDE_PLACE_KEY = "aa-side-place";
 const ASK_KEY = "aa-ask";
 const FOLDER_INFO_KEY = "aa-s3-info";
 const ASK_WIDTH_KEY = "aa-ask-width";
+const PAGE_DESIGN_KEY = "aa-page-design";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
 const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, MASCOT_KEY, SEARCH_KEY, SIDE_KEY, SIDE_PLACE_KEY, ASK_KEY];
@@ -108,6 +111,15 @@ export const askOpen = signal(kept(ASK_KEY) === "open");
 export function toggleAsk(open = !askOpen.value) {
   askOpen.value = open;
   keep(ASK_KEY, open ? "open" : "shut");
+}
+
+/** The styles picked for the agent's pages, and the one new pages start with (kept). */
+export const pageDesigns = signal(designsFrom(kept(PAGE_DESIGN_KEY)));
+
+/** Draws a page in another design, and remembers it for the page and for new ones. */
+export function pickDesign(page: AgentPageInfo, design: PageDesign) {
+  pageDesigns.value = withDesign(pageDesigns.value, page, design);
+  keep(PAGE_DESIGN_KEY, JSON.stringify(pageDesigns.value));
 }
 
 /** Whether the S3 browser shows the open folder's panel beside its list (kept; shut until it's asked for). */

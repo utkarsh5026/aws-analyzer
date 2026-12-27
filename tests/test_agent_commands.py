@@ -62,14 +62,14 @@ def test_every_command_is_named_well_and_needs_only_known_toolkits():
 def test_every_built_in_command_is_a_markdown_file_that_loads():
     files = sorted(path.stem for path in BUILT_IN.glob("*/*.md"))
     assert files == sorted(command.name for command in COMMANDS)
-    assert len(files) == 28
+    assert len(files) == 29
     assert not list(BUILT_IN.glob("*.md"))
 
 
 def test_each_built_in_command_sits_in_global_or_its_services_folder():
     for command in COMMANDS:
         folder = Path(command.path).parent.name
-        if command.is_shared:
+        if command.is_shared or command.is_general:
             assert folder == GLOBAL_FOLDER, command.name
         else:
             assert folder == command.toolkits[0] and folder in TARGET_KINDS, command.name
@@ -115,14 +115,14 @@ def test_every_runbook_a_command_follows_is_built_in():
 
 def test_an_agent_offers_the_shared_commands_and_its_services_own():
     lambda_only = [command.name for command in offered_commands(["lambda"])]
-    assert lambda_only[:5] == ["health", "explain", "cost", "security", "why-failing"]
+    assert lambda_only[:6] == ["health", "explain", "cost", "security", "artifact", "why-failing"]
     assert "unusual" not in lambda_only
     assert {"why-failing", "slow", "explain-code"} <= set(lambda_only)
     assert "where-space-goes" not in lambda_only and "trigger-check" not in lambda_only
 
     on_s3 = [command.name for command in offered_commands(EVERY, "s3")]
-    assert on_s3 == ["health", "explain", "cost", "security", "unusual", "where-space-goes", "recent-uploads",
-                     "trigger-check"]
+    assert on_s3 == ["health", "explain", "cost", "security", "unusual", "artifact", "where-space-goes",
+                     "recent-uploads", "trigger-check"]
     assert "trigger-check" not in [command.name for command in offered_commands(["s3"])]
     assert len(offered_commands(EVERY)) == len(COMMANDS)
 
@@ -210,7 +210,7 @@ def test_ask_sends_the_commands_request_and_keeps_it_as_typed(seeded):  # noqa: 
     sent = model.prompts[0][-1].content
     assert "Why is the function `etl-nightly` failing?" in sent and READ_ONLY_RULE in sent
     assert answer_from_record(answer_record(answer)).command == "why-failing"
-    own = [command.name for command in core.commands("lambda") if not command.is_shared]
+    own = [command.name for command in core.commands("lambda") if command.toolkits == ("lambda",)]
     assert own[0] == "why-failing"
 
 

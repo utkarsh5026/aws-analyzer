@@ -6,6 +6,7 @@
  */
 
 import type { AgentCall, AgentCase, AgentFileInfo, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
+import type { PageDesign } from "./pageDesign";
 
 /** The agent page's place in the address, #/agent: not a catalog service, so the page names it itself. */
 export const AGENT_PAGE = "agent";
@@ -378,26 +379,19 @@ export function servicesWords(codes: string[]): string {
     .join(" · ");
 }
 
-/** What a page the agent designed sends when its height changes (agent/pages.py's PAGE_SIZER). */
-export const PAGE_MESSAGE = "aws-analyzer-page-height";
-/** The shortest and tallest a page's frame grows to, in pixels; a taller page scrolls inside it. */
-export const PAGE_SHORTEST = 160;
-export const PAGE_TALLEST = 2400;
-
-/** The height a page's frame should take from a message it sent, or null when the message isn't one. */
-export function pageHeight(data: unknown): number | null {
-  if (typeof data !== "object" || data === null) return null;
-  const message = data as { kind?: unknown; height?: unknown };
-  if (message.kind !== PAGE_MESSAGE || typeof message.height !== "number" || !Number.isFinite(message.height)) {
-    return null;
-  }
-  return Math.min(PAGE_TALLEST, Math.max(PAGE_SHORTEST, Math.ceil(message.height)));
+function designOptions(design: PageDesign): Record<string, string> {
+  return { style: design.style, ...(design.accent ? { accent: design.accent.slice(1) } : {}) };
 }
 
-/** The address a page the agent designed is served from, or downloaded from. */
-export function pageAddress(id: string, download = false): string {
-  const address = `api/agent/pages/${encodeURIComponent(id)}`;
-  return download ? `${address}?download=1` : address;
+/** The address a page the agent designed is served from in a design, or downloaded from. */
+export function pageAddress(id: string, design: PageDesign, download = false): string {
+  const options = new URLSearchParams({ ...(download ? { download: "1" } : {}), ...designOptions(design) });
+  return `api/agent/pages/${encodeURIComponent(id)}?${options}`;
+}
+
+/** The address of a page whose parts can be changed, opened at one of them (from 1; 0 for its top). */
+export function changeableAddress(id: string, design: PageDesign, part: number): string {
+  return `${pageAddress(id, design)}&change=1${part ? `#aa-piece-${part}` : ""}`;
 }
 
 /** The address a file the agent made is downloaded from. */

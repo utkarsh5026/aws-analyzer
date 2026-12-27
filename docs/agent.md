@@ -594,24 +594,38 @@ The chart is made with [Altair](https://altair-viz.github.io), and the sandbox d
     `answer.charts` holds them: each `Chart` has its `.title`, the workspace file it came from (`.path`), the SVG's bytes (`.data`), its `.kind` and `.mime`, and its Vega-Lite spec (`.spec`). With Altair installed in the notebook, `alt.Chart.from_dict(answer.charts[0].spec)` shows a chart again, with tooltips; `save_charts()` writes the spec beside each SVG as `.vl.json`, which the [Vega editor](https://vega.github.io/editor/) opens too. A chart that reads data from a URL is refused: its data must be in the chart, as Altair puts it. `show_chart` also takes PNG, SVG, JPEG, GIF and WebP pictures of up to 3 MB, and shows every chart as a picture, so nothing in an SVG runs. A question gets at most 8 charts: `budget={"charts": 12}` raises it. Showing the same file again replaces the chart with the new one. To draw with matplotlib instead, `LocalSandbox(packages=["pandas", "matplotlib"])`: its charts get the same colours.
 
 
-### Pages it designs { #pages }
+### Artifacts: a page from an answer { #pages }
 
-Ask it to show you, explain or help you understand something, and the answer can come with a page the agent designs: any HTML, CSS and JavaScript it likes, drawn under the answer in the browser tab.
+Turn any answer into a designed page you can keep, download and share: the finding as its headline, the chart that shows it, the causes beside their fixes, and what to do in order.
 { .gist }
 
 ```python
-agent.ask("Show me how an upload to acme-raw reaches orders-etl, and where it breaks")
-agent.ask("Explain where this month's Lambda cost goes, so I can show my team")
+agent.ask("Which Lambda failed last night, and why?")
+agent.ask("/artifact report")
+agent.ask("/artifact walkthrough")
+agent.ask("/artifact code")
+agent.ask("/artifact cost")
+agent.ask("/artifact summary for my manager")
 ```
 
-In `aws-analyzer serve`'s agent page, the page sits under the answer's text, as tall as it needs, in the page's light or dark theme. *Full window* opens it over the whole tab (Esc closes it), and *Download* saves its HTML. Every page shares the app's look (its colours, fonts and pieces, in light and dark), and is laid out the same way: the answer in a sentence, a few numbers, a picture (a flow of boxes and arrows, a timeline, a chart, a step-through), the detail, and last *What to do next*, numbered steps with the commands to copy. It holds only what the agent's tools returned. It can load libraries such as D3, Chart.js or Mermaid from public CDNs (jsDelivr, unpkg, cdnjs, esm.sh) and Google Fonts. A notebook can't run a page's scripts, so there the answer names the page and `answer.pages` holds its HTML.
+In `aws-analyzer serve`, **Make an artifact** under an answer asks for one: a *Report* (what happened, why, what to do), a *Walkthrough* (how it works or fails, a step at a time), *The code* (what it does line by line, and the change to make), *Where the money goes* (what it pays for, and the ways to pay less) or a *Summary for someone else* (short, with no code and no AWS words). It opens beside the conversation, where *Full window* shows it over the whole tab and *Download* saves its HTML. After `/artifact` you can also say what the page should show. The agent makes one by itself when you ask it to show or explain something.
+
+**Change this** appears on each part as you point at it: click it and say what you want, or pick *Shorter*, *Plainer words* or *More detail*. **Change**, at the top, is about the whole page. Only what you asked about changes, and every change is a new version: the version menu goes back to any of them, and a change you ask for there starts from that one. Asking in the conversation works too, in a notebook as well: `agent.ask("Make the causes shorter")`.
+
+**Design** draws the page in another style: *Ember* (a dark header over warm paper), *Newspaper* (a big headline and a narrow column), *Compact* (small type, close together), *Big screen* (huge type on full colour) or *Print* (black on white, with everything a click would show written out), in any accent colour. The page's data stays as it is and no model is asked, so it's instant and works on pages you made before. Your pick is kept in the browser and new pages start with it. The agent picks a style only when you say what the page is for (`agent.ask("Make it ready to print")`), and you can always switch it.
+
+The agent sends the data and aws-analyzer draws the page, so it looks the same whichever model you use: a headline over its chart, numbers, columns over time with a lane per cause, ranked bars, a square per item, causes with the code to copy, a walkthrough, lines of code with notes, a map of what's connected to what (its lines as wide as what they carry), ways to go side by side, a cost calculator, a timeline, a table and a to-do list. For something those can't show, it can write the HTML itself, with libraries such as D3 or Mermaid from public CDNs. Every page holds only what the agent's tools returned: after each one, the agent is told which names and numbers in it no tool gave, to correct them. A notebook can't run a page's scripts, so there the answer names the page and `answer.pages` holds its HTML.
+
+**Code on a page** is exactly what runs: the agent names a file and its lines, and aws-analyzer fills them in from what the agent read, so it can't misquote your code. Notes in plain words light up the lines they're about, and an error is pinned under the line it came from. A change the agent proposes is marked *Suggested by the agent, not run*, with its added and removed lines and a button that copies the result. Anything that looks like a secret stays hidden. Python and JSON are in colour, other languages plain.
+
+**The calculator** on a page about Lambda costs answers "what if?" for up to 4 functions: a tenth of the logs, ten times the calls, half the memory, or any place you leave its three sliders. The agent only names the functions. The calls, run time and log size are what `function_details` measured over the last 30 days, and aws-analyzer does the sums at the prices your agent uses, so the parts always add up. It keeps each run as long as it is now, which other memory can change, and says so. In the Print style it's a table of the same tries.
 
 !!! tip "Worth knowing"
     A page can hold anything the agent read, and what it read can include text someone else wrote (a log line, a file name), so it runs sandboxed. It can't see the app, its token or your cookies, can't call the server or AWS, can't send anything anywhere (no `fetch`, no pictures from the web, no forms, no new windows), and stays in its frame. A downloaded page loses that sandbox when you open it, so open downloads you trust.
 
 ??? more "Pages as data, and their limits"
 
-    `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html` as the agent wrote it, and the `.id` the server serves it by. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title replaces it. Saved chats keep their pages. `AgentView(pages=False)` leaves the tool out.
+    `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html`, and the `.id` the server serves it by. `.pieces` is the data it was drawn from; versions of one page share a `.series`, count up in `.version`, and `.what` says what each changed. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title makes its next version. A page the agent wrote as HTML of its own can only be changed as a whole, and has no other styles. Saved chats keep every version. `AgentView(pages=False)` leaves the tool out.
 
 
 ### Files it makes { #files }
@@ -766,7 +780,7 @@ agent.ask("/slow orders-etl -- only since the 2pm deploy") # words after -- are 
 agent.commands()                                           # the ones this agent can run
 ```
 
-Five are shared, each worded for the service it runs on: `/health` (what's wrong first), `/explain` (what it is, what calls it and what it calls), `/cost` (where the money goes, and the cheaper setting), `/security` (public access, encryption, broad permissions) and `/unusual` (numbers off against yesterday and last week, with the CloudWatch toolkit). Each service adds its own:
+`/artifact` turns what was found into [a page](#pages). Five are shared, each worded for the service it runs on: `/health` (what's wrong first), `/explain` (what it is, what calls it and what it calls), `/cost` (where the money goes, and the cheaper setting), `/security` (public access, encryption, broad permissions) and `/unusual` (numbers off against yesterday and last week, with the CloudWatch toolkit). Each service adds its own:
 
 | Service | Commands |
 |---|---|
@@ -1119,7 +1133,7 @@ core = AgentAnalyzer(
     commands="~/team-commands",                      # your /commands as .md files; True (the default) reads
                                                      # ~/.cache/aws-analyzer/agent/commands, False none
     subagents=True,                                  # an investigator per service for long searches; off by default
-    pages=False,                                     # no designed HTML pages under answers; on by default
+    pages=False,                                     # no artifacts (pages made from answers); on by default
     files=False,                                     # no CSV or JSON files made for you; on by default
     findings=False,                                  # answer in plain text, without findings; on by default
     follow_ups=False,                                # no questions to ask next; on by default

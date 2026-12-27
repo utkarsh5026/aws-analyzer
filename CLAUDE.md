@@ -1125,7 +1125,8 @@ tests import and patch them there.
 `rules.py` checks what keeps the layers apart:
 
 - The core never imports the UI. That covers the package's UI modules and `_kit`'s `blocks`, `render`, `view`,
-  `window`, `progress`, `highlight`, `jsontree` and `charts`; `render._call` / `_signature` are allowed.
+  `window`, `progress`, `highlight`, `jsontree` and `charts`; `render._call` / `_signature` are allowed, and so are
+  `highlight._python_html` / `_json_source_html`, pure text, for the code on the agent's pages.
 - `analysis` never imports `analyzer`.
 - No function or class is defined in two modules of a package.
 - Every `*View`, `*Explorer`, `_<Topic>Commands`, `_<Topic>Tab` and `_<Topic>Pane` class (a View or window split into
@@ -1242,16 +1243,46 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
-- **Pages** (`pages.py`, pure, with `toolkits/page_tools.py`; `framed_html` puts `PAGE_STYLE`, the app's colours, fonts and `aa-` pieces, first in every page's head, and `PAGE_DESIGN` tells the model to build with them and end with What to do next): `show_page(title, html)` (`PageToolkit`, `"pages"`, not in
-  `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page the model designs, any HTML, CSS
-  and JavaScript, on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on
-  `AgentAnswer.pages` (`AgentPage`: title, html, id), kept by saved chats. The model writes it from data anyone could
-  have written, so it never goes into the app's page: `server/agent_chat.py` serves it at `GET /api/agent/pages/<id>`
-  (the page's cookie only, never `?token=`, which its scripts could read) as `framed_html` (with `PAGE_SIZER`, which
-  posts its height) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin, popups or connections; scripts,
-  styles and fonts only from `PAGE_CDNS` and Google Fonts), and `web/src/ui/agent/PageFrame.tsx` draws it in a
-  sandboxed `<iframe>` sized by `pageHeight`, with Full window and Download, never in a tab of its own (it could go
-  elsewhere there). A notebook only names the pages (`view.py`'s `_pages_note`).
+- **Pages**, the artifacts (`pages.py`, pure, with `page_kit/` and `toolkits/page_tools.py`): `show_page(title, pieces=, html=)`
+  (`PageToolkit`, `"pages"`, not in `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page
+  on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on `AgentAnswer.pages`
+  (`AgentPage`: title, html, id), kept by saved chats. Most are made of **pieces** the model fills with data, so a page
+  looks designed whichever model wrote it: `page_kit/` checks and draws them (`PIECES`: `words.py`'s hero, numbers,
+  causes, todo, table, text, html and source, `charts.py`'s columns, bars and whole, `stories.py`'s walkthrough and
+  timeline, `code.py`'s code, `maps.py`'s map
+  and compare, `calculator.py`'s calculator; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
+  `kit.css` and `kit.js` (which only adds clicks: without it everything shows). **Another piece** is a `draw_<name>` there,
+  its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css` (`code.css`, `map.css` and `calculator.css` for theirs). **A
+  code piece's lines are never the model's**: it names a file and a range, and `page_sources.py`'s `with_sources` (pure) puts
+  the lines in the piece's `source` from the newest `function_source` / `read_notebook_file` result that holds them,
+  refusing lines nothing read; its `changes` are drawn as suggested, not run. **Nor are a calculator's numbers**: it
+  names Lambda functions, `with_sources` fills in their `monthly_use` and prices from `function_details`, and
+  `calculator.py`'s `monthly_cost` and `kit.js`'s `costOf` do the same sums (a page test compares them). A tool result's
+  numbers keep three decimals (`results.py`), so a small price goes in per million. `html=` is a whole document of the model's
+  own. **A page's style is only rules**: `page_styles.py`'s `PAGE_STYLES` (the same list in `web/src/lib/pageDesign.ts`; a
+  test compares them) names them, `page_kit/styles.css` draws each over the kit's variables (`:root[data-aa-style=...]`,
+  code always on the page's own ground, so light on a light page), and `framed_html(design=)` marks the page's `<html>`
+  (`?style=&accent=`, read by `design_of`). A new piece needs a look at all five, Print writing out what a click shows. The
+  app's `DesignMenu.tsx` tells an open page of a pick (`aa-design`, heard by `kit.js`), so nothing is loaded again;
+  `designFor` says which design a page has: the user's pick for it, else the agent's (`style=` on both tools), else the
+  last pick (`aa-page-design`). **A change is a new version**: `change_page(page, what, changes)` sends only the pieces that change
+  (`page_changes.py`, pure: `apply_changes`, `next_version`; versions share an `AgentPage.series`, and one question makes
+  at most one version of a page), and the app's Change this is `PageChange`, a question the server words
+  (`POST /api/agent/sessions/<id>/change`; what it quotes of the page, after `PAGE_DATA_MARK`, backs nothing). Each
+  piece's element is `#aa-piece-<n>`; `?change=1` adds `pick.js`, whose button tells the app only a piece's number, which
+  `lib/artifacts.ts`'s `pickedPart` checks, since a page's scripts can post anything. The result's `not_in_your_results` lists the names and numbers in the pieces no tool returned (`unsaid_in`;
+  `PAGE_TOOLS` are own words, never evidence). `function_errors`' `over_time` rows are what a columns piece takes.
+  A page holds text anyone could have written, so it never goes into the app's page: `server/agent_sessions.py` serves
+  it at `GET /api/agent/pages/<id>` (the page's cookie only, never `?token=`, which its scripts could read) as
+  `framed_html` (`PAGE_STYLE`, the kit's style and script) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin,
+  popups or connections; scripts, styles and fonts only from `PAGE_CDNS` and Google Fonts), and
+  `web/src/ui/agent/ArtifactFrame.tsx` draws it in a sandboxed `<iframe>`, never in a tab of its own (it could go
+  elsewhere there). `/artifact report|walkthrough|code|cost|summary` (`built_in_commands/global/artifact.md`) asks for one of what
+  was found, and so does `MakeArtifact.tsx` under an answer; `ArtifactCard.tsx` is the card that opens it,
+  `ArtifactPanel.tsx` the panel beside the conversation (`useArtifact`; the Ask drawer opens it full window; `ChangeBox.tsx`,
+  `VersionMenu.tsx`), pure side
+  `lib/artifacts.ts`. `tests/fake_artist.py` plays the model for the demo and the page tests. A notebook only names the
+  pages (`view.py`'s `_pages_note`).
 - **Files** (`made_files/`, pure but for `write_files`, with `toolkits/file_tools.py`): `save_file(name, source, ...)`
   (`FileToolkit`, `"files"`, not in `TOOLKITS`: the analyzer adds it after pages unless `files=False`) makes a CSV, TSV,
   JSON or JSON Lines file. **The model never hands over a value**: `source` is the ref of a call in the conversation, an

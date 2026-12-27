@@ -162,6 +162,17 @@ export interface AgentPageInfo {
   id: string;
   title: string;
   size: number;
+  /** What the versions of one page share, and which one this is, from 1. */
+  series: string;
+  version: number;
+  /** What this version changed, in a few words ('' for the first), and the part to look at first (from 1; 0: none). */
+  what: string;
+  changed: number;
+  /** The style the agent chose for it ('' when it left that to the user), and the version it chose it for. */
+  style: string;
+  styled: number;
+  /** What its parts are called, in order; none for a page the agent wrote as HTML of its own. */
+  parts: string[];
 }
 
 /** A file the agent made (agent/made_files/): what it holds, where its values were copied from and how it was checked. */
@@ -454,6 +465,18 @@ export function startInvestigation(asked: InvestigationAsked): Promise<AskedSess
 /** Asks a session something more. */
 export function askSession(id: string, question: string, asking: Asking): Promise<AskedSession> {
   return api<AskedSession>(`${sessionPath(id)}/ask`, questionBody(question, asking));
+}
+
+/** A change to a page: the part picked (from 1; 0 for the whole page) and what to do to it. */
+export interface PageChange {
+  page: string;
+  piece: number;
+  words: string;
+}
+
+/** Asks a session to change a page one of its answers made; the answer has the page's next version. */
+export function changePage(id: string, change: PageChange): Promise<AskedSession> {
+  return api<AskedSession>(`${sessionPath(id)}/change`, change);
 }
 
 /** Goes on with a session's question that waits on a big read. */

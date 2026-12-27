@@ -3703,6 +3703,227 @@ def _ask_the_agent(page: Page, question: str) -> None:
     page.locator(".aa-as-row.aa-on", has_text=question[:len("Question 1")]).wait_for()
 
 
+def test_make_an_artifact_opens_the_page_beside_the_conversation(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+
+    page.get_by_role("button", name="Make an artifact").click()
+    expect(page.locator(".aa-make-menu button")).to_have_count(5)
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-make-menu")).to_have_count(0)
+    page.get_by_role("button", name="Make an artifact").click()
+    page.locator(".aa-make-menu button", has_text="Report").click()
+
+    panel = page.locator(".aa-artifact")
+    expect(panel.locator("h2")).to_have_text("Why orders-etl is failing")
+    expect(page.locator(".aa-as-rail")).to_be_hidden()
+    shown = page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator("h1")).to_contain_text("orders-etl failed")
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
+    shown.locator("[data-aa-cause]").nth(1).click()
+    expect(shown.locator(".aa-fix:visible")).to_contain_text("--timeout 120")
+
+    panel.get_by_role("button", name="Full window").click()
+    expect(page.locator(".aa-ag-page-full iframe")).to_be_visible()
+    page.get_by_role("button", name="Close the full window").click()
+    expect(page.locator(".aa-ag-page-full")).to_have_count(0)
+    panel.get_by_role("button", name="Full window").click()
+    expect(page.locator(".aa-ag-page-full:modal")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-ag-page-full")).to_have_count(0)
+    page.get_by_role("button", name="Close the artifact").click()
+    expect(panel).to_have_count(0)
+    expect(page.locator(".aa-as-rail")).to_be_visible()
+    page.locator(".aa-artifact-card").click()
+    expect(panel.locator("h2")).to_have_text("Why orders-etl is failing")
+
+
+def test_a_walkthrough_artifact_steps_through_and_the_first_page_is_kept(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    for kind in ("summary", "walkthrough"):
+        page.locator(".aa-ag-input").fill(f"/artifact {kind}")
+        page.locator(".aa-ag-input").press("Enter")
+        expect(page.locator(".aa-artifact iframe")).to_have_attribute(
+            "title", re.compile("in short" if kind == "summary" else "What happens when"))
+
+    shown = page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-where:visible")).to_have_text("Step 1 of 4")
+    shown.get_by_role("button", name="Next").click()
+    expect(shown.locator(".aa-steps li.aa-on:visible h3")).to_have_text("The run fails")
+    shown.get_by_role("button", name="A message").click()
+    expect(shown.locator(".aa-where:visible")).to_have_text("Step 1 of 3")
+    expect(page.locator(".aa-artifact-card")).to_have_count(2)
+
+
+def test_a_page_of_the_code_lights_the_lines_a_note_is_about(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").click()
+    page.locator(".aa-make-menu button", has_text="The code").click()
+
+    shown = page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-pin")).to_contain_text("KeyError: 'customer_id'")
+    expect(shown.locator(".aa-ln.aa-lit")).to_contain_text("table.put_item(")
+    expect(shown.locator(".aa-where")).to_have_text("Step 5 of 5")
+    shown.get_by_role("button", name="Start again").click()
+    expect(shown.locator(".aa-ln.aa-lit")).to_have_count(3)
+    shown.get_by_role("button", name="Next").click()
+    expect(shown.locator(".aa-ln.aa-lit").first).to_contain_text("json.loads")
+    shown.get_by_role("button", name="Copy the new lines").click()
+    expect(shown.locator("[data-aa-copy-new]")).to_have_text("Copied")
+
+
+def test_a_page_of_the_costs_draws_its_map_and_follows_the_thing_picked(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    page.locator(".aa-ag-input").fill("/artifact cost")
+    page.locator(".aa-ag-input").press("Enter")
+
+    page.get_by_role("button", name="Full window").click()
+    shown = page.frame_locator(".aa-ag-page-full iframe")
+    expect(shown.locator(".aa-map path")).to_have_count(5)
+    widths = shown.locator(".aa-map path").evaluate_all("all => all.map((path) => Number(path.getAttribute('stroke-width')))")
+    assert max(widths) == widths[3] > 5 * widths[4]
+    shown.locator("[data-aa-thing=orders-queue]").click()
+    expect(shown.locator(".aa-links li:visible")).to_have_text(["orders-queue to orders-etl: calls it"])
+    expect(shown.locator(".aa-map path.aa-dim")).to_have_count(4)
+    shown.locator("[data-aa-thing=orders-queue]").click()
+    expect(shown.locator(".aa-map path.aa-dim")).to_have_count(0)
+    expect(shown.locator(".aa-option")).to_have_count(2)
+
+    calc = shown.locator(".aa-calc")
+    expect(calc.locator(".aa-calc-sum li b").first).to_have_text(shown.locator("[data-aa-thing='Running it'] small").inner_text())
+    written = calc.locator("tbody tr").evaluate_all(
+        "rows => rows.map((row) => [...row.cells].map((cell) => cell.textContent))")
+    total = calc.locator(".aa-calc-sum strong")
+    for label, running, logs, kept, month in written:
+        calc.get_by_role("button", name=label).click()
+        expect(calc.locator(".aa-calc-sum li b")).to_have_text([running, logs, kept])
+        expect(total).to_have_text(month)
+    calc.get_by_role("button", name="As it is now").click()
+    expect(calc.locator(".aa-calc-sum em")).to_have_text("what it costs now")
+    calc.get_by_label("What each call logs").press("ArrowLeft")
+    expect(calc.locator(".aa-calc-sum em")).to_contain_text("less than now")
+    calc.get_by_label("Calls").press("End")
+    expect(calc.locator(".aa-calc-sum em")).to_contain_text("more than now")
+
+
+def _style_of(shown) -> str:
+    return shown.locator("html").evaluate("root => (root.dataset.aaStyle || 'ember') + root.style.cssText")
+
+
+def test_design_restyles_a_page_at_once_and_new_ones_start_with_it(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    page.locator(".aa-ag-input").fill("/artifact report")
+    page.locator(".aa-ag-input").press("Enter")
+    panel, shown = page.locator(".aa-artifact"), page.frame_locator(".aa-artifact iframe")
+    shown.locator(".aa-causes button").nth(1).click()
+    picked = shown.locator(".aa-fix:visible").inner_text()
+
+    panel.get_by_role("button", name="Design").click()
+    menu = page.locator(".aa-design-menu")
+    expect(menu.locator(".aa-page-style[aria-pressed=true]")).to_have_text("Ember")
+    menu.get_by_role("button", name="Compact").click()
+    menu.get_by_role("button", name="Plum").click()
+    expect(shown.locator("html[data-aa-style=compact][data-aa-accent]")).to_have_count(1)
+    assert "#8a2f7b" in _style_of(shown)
+    assert shown.locator(".aa-fix:visible").inner_text() == picked
+    download = panel.get_by_role("link", name="Download").get_attribute("href")
+    assert "style=compact&accent=8a2f7b" in download
+    menu.get_by_role("button", name="Print").click()
+    expect(shown.locator(".aa-fix:visible")).to_have_count(3)
+    expect(menu.get_by_role("button", name="Plum")).to_have_count(0)
+    menu.get_by_role("button", name="Compact").click()
+    expect(shown.locator("html[data-aa-style=compact]")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+
+    panel.get_by_role("button", name="Change", exact=True).click()
+    panel.get_by_role("textbox").fill("Make it ready to print")
+    panel.get_by_role("textbox").press("Enter")
+    expect(shown.locator("html[data-aa-style=print]")).to_have_count(1)
+    expect(panel.locator(".aa-versions")).to_contain_text("Version 2 of 2")
+    page.reload()
+    page.locator(".aa-artifact-card").last.click()
+    expect(shown.locator("html[data-aa-style=print]")).to_have_count(1)
+    page.evaluate("localStorage.removeItem('aa-page-design')")
+    page.reload()
+
+
+def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    page.locator(".aa-ag-input").fill("/artifact report")
+    page.locator(".aa-ag-input").press("Enter")
+    panel, shown = page.locator(".aa-artifact"), page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
+    expect(shown.locator(".aa-fix:visible")).to_contain_text("ends the whole run")
+    expect(panel.locator(".aa-versions")).to_have_count(0)
+
+    shown.locator("#aa-piece-2").hover()
+    shown.locator("#aa-piece-2 > .aa-change").click()
+    box = panel.locator(".aa-artifact-change input")
+    expect(box).to_have_attribute("placeholder", re.compile("“Three separate problems"))
+    expect(box).to_be_focused()
+    expect(shown.locator("#aa-piece-2.aa-picked")).to_have_count(1)
+    box.press("Escape")
+    expect(box).to_have_count(0)
+    expect(shown.locator(".aa-picked")).to_have_count(0)
+    shown.locator("#aa-piece-2").hover()
+    shown.locator("#aa-piece-2 > .aa-change").click()
+    panel.get_by_role("button", name="Shorter").click()
+
+    expect(panel.locator(".aa-versions")).to_contain_text("Version 2 of 2")
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
+    expect(shown.locator(".aa-fix:visible")).not_to_contain_text("ends the whole run")
+    expect(shown.locator("h1")).to_contain_text("orders-etl failed")
+    expect(page.locator(".aa-ag-question").last).to_contain_text("Change “Three separate problems")
+    expect(page.locator(".aa-artifact-card").last).to_contain_text("Version 2: Shorter part")
+
+    panel.locator(".aa-versions > button").click()
+    panel.locator(".aa-version-menu button", has_text="Version 1").click()
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
+    expect(shown.locator(".aa-fix:visible")).to_contain_text("ends the whole run")
+    panel.get_by_role("button", name="Change", exact=True).click()
+    expect(box).to_have_attribute("placeholder", "What should change in this page, from version 1?")
+    box.fill("make it blue")
+    box.press("Enter")
+    expect(page.locator(".aa-ag-turn").last).to_contain_text("I left the page as it was")
+    expect(panel.locator(".aa-versions")).to_contain_text("Version 1 of 2")
+
+
+def test_the_ask_drawer_makes_an_artifact_and_shows_it_full_window(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ask-agent").click()
+    drawer = page.locator(".aa-ask")
+    drawer.locator(".aa-ag-input").fill("Which Lambda failed last night, and why?")
+    drawer.locator(".aa-ag-input").press("Enter")
+    drawer.get_by_role("button", name="Make an artifact").click()
+    drawer.locator(".aa-make-menu button", has_text="Report").click()
+    expect(drawer.locator(".aa-ag-question").last).to_have_text("/artifact report")
+    drawer.locator(".aa-artifact-card").click()
+    expect(page.frame_locator(".aa-ag-page-full iframe").locator("h1")).to_contain_text("orders-etl failed")
+
+
 def test_several_questions_are_worked_on_at_once_and_all_are_in_view(page, served, held_answers):
     _forget_sessions()
     page.goto(f"{served}/?token={TOKEN}#/agent")

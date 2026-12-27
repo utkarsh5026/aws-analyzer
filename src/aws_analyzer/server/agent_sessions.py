@@ -11,8 +11,10 @@ The agent's sessions in a browser tab: several conversations at once, each with 
 - GET /api/agent/sessions/<id>: one session, its answers as the page draws them (agent_chat.turn_json), the model it
   answers with, and the job of the question at work, if any. PATCH renames it, DELETE forgets it, stopping it first.
 - POST /api/agent/sessions/<id>/ask, /resume ({"choice": "go" | "smaller" | "skip"}, on a big read) and /stop.
+- POST /api/agent/sessions/<id>/change ({"page", "piece", "words"}): changes a page one of its answers made, or one
+  part of it (0 for the whole page): a question like any other, whose answer has the page's next version.
 - POST /api/agent/limits: what a day's questions may cost, in USD.
-- GET /api/agent/pages/<id>[?download=1]: a page the agent designed for an answer (show_page), the HTML it wrote with
+- GET /api/agent/pages/<id>[?download=1][?change=1][?style=][?accent=]: a page the agent designed for an answer (show_page), with
   agent/pages.py's PAGE_POLICY as its Content-Security-Policy: sandboxed, so it can't reach this app, the token or
   the network. The page draws it in an <iframe>, which can't add a header, so this takes the page's cookie (never a
   ?token=, which the page's own scripts could read from its address).
@@ -273,6 +275,23 @@ class AgentSessions:
         return self._submit(session, text, lambda view, stop, on_step: view.core.ask(
             text, stop=stop, on_step=on_step, focus=focus, **scope))
 
+    def change(self, session_id: str, page_id: str, piece: int, words: str) -> dict[str, Any]:
+        """
+        Asks a session to change a page of its own: one piece of it, or all of it (0).
+        """
+        from ..agent.page_changes import PageChange
+
+        session = self.board.get(session_id)
+        page = next((page for answer in session.answers for page in answer.pages if page.id == page_id), None)
+        if page is None:
+            raise CantAsk("This conversation has no such page any more: ask for it again.")
+        try:
+            change = PageChange(page, piece, words)
+        except ValueError as error:
+            raise CantAsk(str(error)) from None
+        return self._submit(session, self.chats.checked_question(change.label), lambda view, stop, on_step: view.core.ask(
+            change.label, prompt=change.prompt, stop=stop, on_step=on_step))
+
     def investigate(self, request: Any, *, about: str = "", focus: Any = None, page: str = "") -> dict[str, Any]:
         """
         Starts a session that investigates what a `page` shows wrong (a CaseRequest), its agent with show_case, which it
@@ -376,6 +395,16 @@ class AskRequest(BaseModel):
     about: str = ""
 
 
+class ChangeRequest(BaseModel):
+    """
+    A change to a page: its id, the piece picked (from 1; 0 for the whole page) and what the user said.
+    """
+
+    page: str
+    piece: int = 0
+    words: str
+
+
 class ResumeRequest(BaseModel):
     """
     The choice on the big read that waits ('go', 'smaller' or 'skip').
@@ -400,33 +429,45 @@ class LimitRequest(BaseModel):
     usd: float
 
 
-def page_response(page: Any, *, download: bool = False) -> Response:
+def page_response(page: Any, *, download: bool = False, can_change: bool = False, design: Any = None) -> Response:
     """
-    A page the agent designed, as the server sends it: framed_html (with the script that tells the frame its height)
-    under PAGE_POLICY, never cached; with `download`, as a file named after its title (page_file_name).
+    A page the agent designed, as the server sends it: framed_html (with the look and script its pieces share)
+    under PAGE_POLICY, never cached; with `download`, as a file named after its title (page_file_name); with `can_change`, with Change this
+    on each of its pieces; drawn in `design` (page_styles.py's PageDesign).
     """
+    from ..agent.page_styles import PageDesign
     from ..agent.pages import PAGE_POLICY, framed_html, page_file_name
 
     headers = {"Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store"}
     if download:
         headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(page_file_name(page))}"
-    return Response(framed_html(page), media_type="text/html; charset=utf-8", headers=headers)
+    html = framed_html(page, can_change=can_change and not download, design=design or PageDesign())
+    return Response(html, media_type="text/html; charset=utf-8", headers=headers)
 
 
-def _add_page_route(app: FastAPI, sessions: AgentSessions, has_cookie: Callable[[Request], bool]) -> None:
+def _add_page_routes(app: FastAPI, sessions: AgentSessions, check_token: Callable[..., None],
+                     has_cookie: Callable[[Request], bool]) -> None:
     """
-    GET /api/agent/pages/<id>[?download=1], for a request with the page's cookie: 403 without it, 404 for a page no
-    answer has.
+    GET /api/agent/pages/<id>[?download=1][?change=1][?style=print][?accent=0a7480], for a request with the page's cookie: 403 without it, 404 for a page no
+    answer has. POST /api/agent/sessions/<id>/change asks for its next version.
     """
+
+    @app.post("/api/agent/sessions/{session_id}/change", dependencies=[Depends(check_token)])
+    def change(session_id: str, asked: ChangeRequest) -> dict[str, Any]:
+        return _or_refused(lambda: sessions.change(session_id, asked.page, asked.piece, asked.words))
 
     @app.get("/api/agent/pages/{page_id}")
-    def page(request: Request, page_id: str, download: bool = False) -> Response:
+    def page(  # noqa: PLR0913
+        request: Request, page_id: str, download: bool = False, change: bool = False, style: str = "", accent: str = "",
+    ) -> Response:
+        from ..agent.page_styles import design_of
+
         if not has_cookie(request):
             raise HTTPException(status_code=403, detail="Open the agent's page from the app: this needs its cookie.")
         found = sessions.page(page_id)
         if found is None:
             raise HTTPException(status_code=_GONE, detail="There's no such page: ask the question again.")
-        return page_response(found, download=download)
+        return page_response(found, download=download, can_change=change, design=design_of(style, accent))
 
 
 def _add_file_route(app: FastAPI, sessions: AgentSessions, has_cookie: Callable[[Request], bool]) -> None:
@@ -454,7 +495,7 @@ def add_session_routes(app: FastAPI, sessions: AgentSessions, check_token: Calla
     answering. `has_cookie` says whether a request carries the page's cookie, which a page's frame sends.
     """
     needs_token = [Depends(check_token)]
-    _add_page_route(app, sessions, has_cookie)
+    _add_page_routes(app, sessions, check_token, has_cookie)
     _add_file_route(app, sessions, has_cookie)
     add_case_routes(app, sessions, check_token)
 

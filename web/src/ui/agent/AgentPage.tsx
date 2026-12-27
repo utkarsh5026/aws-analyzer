@@ -19,14 +19,16 @@ import type { AgentCommandInfo, CommandScope, Suggestion } from "../../api/agent
 import { AGENT_PAGE, callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandAsked, completed } from "../../lib/agentCommands";
 import { queueWords, sessionAddress, sessionIdOf } from "../../lib/agentSessions";
+import { artifactRequest } from "../../lib/artifacts";
 import { currentRoute, hash } from "../../state";
 import { LOADING } from "../look";
 import { Answered } from "./Answer";
+import { ArtifactPanel, useArtifact } from "./ArtifactPanel";
 import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
 import { ModelMenu } from "./ModelMenu";
 import { NoAnswer } from "./NoAnswer";
-import { AgentMark, NOTE } from "./parts";
+import { AgentMark, NARROW_ANSWERS, NOTE } from "./parts";
 import { RunningNow } from "./RunningNow";
 import { SessionList } from "./SessionList";
 import { SessionTitle } from "./SessionTitle";
@@ -38,6 +40,12 @@ const PAGE = "aa-agent tw:relative tw:flex tw:flex-col tw:min-h-[calc(100vh_-_16
 const BESIDE = [
   "aa-as-layout tw:grid tw:grid-cols-[264px_minmax(0,1fr)] tw:gap-x-9",
   "tw:[@media(max-width:1000px)]:grid-cols-[210px_minmax(0,1fr)] tw:[@media(max-width:1000px)]:gap-x-5",
+  "tw:[&:is(html_*):has(.aa-artifact)]:grid-cols-[minmax(0,1fr)] tw:[&:has(.aa-artifact)>:first-child]:hidden",
+].join(" ");
+/** The conversation in a column of its own with an artifact beside it; the other sessions' list makes room for it. */
+const WITH_ARTIFACT = [
+  "aa-ag-with-artifact tw:grid tw:grid-cols-[minmax(340px,min(34vw,440px))_minmax(0,1fr)] tw:gap-x-7",
+  NARROW_ANSWERS,
 ].join(" ");
 const COLUMN = "aa-ag-column tw:flex tw:flex-col tw:flex-1 tw:min-w-0 tw:w-full tw:max-w-[880px] tw:mx-auto";
 const TOP = [
@@ -63,8 +71,9 @@ function ReadOnly() {
 }
 
 /** What the empty box says: what to ask (or to pick a model first), and that / lists the commands. */
-function placeholderFor(isReady: boolean, large: boolean): string {
+function placeholderFor(isReady: boolean, large: boolean, isNarrow: boolean): string {
   if (!isReady) return "Pick a model first";
+  if (isNarrow) return "Ask a follow-up…";
   if (large) return "Which Lambda failed last night, and why?";
   return "Ask a follow-up, or / for a command…";
 }
@@ -119,6 +128,8 @@ function OpenSession({ session }: { session: string }) {
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
+  const artifact = useArtifact(conversation, session);
+  const hasPanel = Boolean(artifact.page || artifact.making);
 
   const ask = (question: string, on: CommandScope | undefined = scope) => conversation.ask(question, on);
 
@@ -173,7 +184,7 @@ function OpenSession({ session }: { session: string }) {
       commands={setup.commands}
       scope={scope}
       onClearScope={() => setScope((now) => (now ? { ...now, target: "" } : now))}
-      placeholder={placeholderFor(isReady, large)}
+      placeholder={placeholderFor(isReady, large, hasPanel)}
       onSend={ask}
       onStop={conversation.stop}
       followUps={large ? [] : next.questions}
@@ -198,53 +209,59 @@ function OpenSession({ session }: { session: string }) {
   }
 
   return (
-    <div class={PAGE}>
-      <div class={COLUMN}>
-        <div class={TOP}>
-          <AgentMark size={26} />
-          <SessionTitle id={session} title={line?.title ?? "Agent"} />
-          <ReadOnly />
-        </div>
-        <div class="tw:flex tw:flex-col tw:gap-12">
-          {shownTurns.map((turn) => (
-            <Answered
-              key={turnKey(turn)}
-              turn={turn}
-              calls={calls}
-              watched={watched.get(turnKey(turn))}
-              picked={picked}
-              onCite={cite}
-              onChoose={conversation.choose}
-              busy={Boolean(asking)}
-              fresh={fresh.has(turnKey(turn))}
-              onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
+    <div class={hasPanel ? WITH_ARTIFACT : undefined}>
+      <div class={PAGE}>
+        <div class={COLUMN}>
+          <div class={TOP}>
+            <AgentMark size={26} />
+            <SessionTitle id={session} title={line?.title ?? "Agent"} />
+            <ReadOnly />
+          </div>
+          <div class="tw:flex tw:flex-col tw:gap-12">
+            {shownTurns.map((turn) => (
+              <Answered
+                key={turnKey(turn)}
+                turn={turn}
+                calls={calls}
+                watched={watched.get(turnKey(turn))}
+                picked={picked}
+                onCite={cite}
+                onChoose={conversation.choose}
+                busy={Boolean(asking)}
+                fresh={fresh.has(turnKey(turn))}
+                onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
+                onMake={!asking ? (kind) => ask(artifactRequest(kind, turn, turns)) : undefined}
+                openPage={artifact.making ? "" : (artifact.page?.id ?? "")}
+                onOpenPage={artifact.open}
+              />
+            ))}
+            {asking ? (
+              <Working
+                work={asking.work}
+                startedAt={asking.startedAt}
+                waiting={asking.isQueued ? queueWords(line?.ahead ?? 0) : ""}
+                picked={picked}
+                onPick={cite}
+              />
+            ) : null}
+            {unanswered ? <NoAnswer unanswered={unanswered} onRetry={() => ask(unanswered.question)} /> : null}
+            <AskNext
+              questions={next.questions}
+              active={next.active}
+              disabled={!isReady}
+              onPick={putInBox}
+              onPoint={next.setActive}
             />
-          ))}
-          {asking ? (
-            <Working
-              work={asking.work}
-              startedAt={asking.startedAt}
-              waiting={asking.isQueued ? queueWords(line?.ahead ?? 0) : ""}
-              picked={picked}
-              onPick={cite}
-            />
-          ) : null}
-          {unanswered ? <NoAnswer unanswered={unanswered} onRetry={() => ask(unanswered.question)} /> : null}
-          <AskNext
-            questions={next.questions}
-            active={next.active}
-            disabled={!isReady}
-            onPick={putInBox}
-            onPoint={next.setActive}
-          />
-          {noteLines}
-          <div ref={end} />
-        </div>
-        <div class={DOCK}>
-          <RunningNow session={session} items={asking?.work.items ?? []} />
-          {composer(false)}
+            {noteLines}
+            <div ref={end} />
+          </div>
+          <div class={DOCK}>
+            <RunningNow session={session} items={asking?.work.items ?? []} />
+            {composer(false)}
+          </div>
         </div>
       </div>
+      <ArtifactPanel shown={artifact} onChange={asking ? undefined : conversation.change} />
     </div>
   );
 }

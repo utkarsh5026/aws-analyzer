@@ -158,10 +158,8 @@ def _page(record: dict[str, Any]) -> AgentPage:
     """
     A saved page, keeping the id it was served by, so a link to it still works once the chat is opened again.
     """
-    page = AgentPage(str(record.get("title") or "Page"), str(record.get("html") or ""))
-    if record.get("id"):
-        page.id = str(record["id"])
-    return page
+    known = {name: value for name, value in record.items() if name in AgentPage.__dataclass_fields__ and value}
+    return AgentPage(**{"title": "Page", "html": "", **known})
 
 
 def _file(record: dict[str, Any]) -> AgentFile:
