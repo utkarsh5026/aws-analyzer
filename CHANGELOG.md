@@ -13,6 +13,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: makes CSV and JSON files, with no made-up numbers** ([#570](https://github.com/utkarsh5026/aws-analyzer/pull/570))
+  - Ask "give me a CSV of what failed", or have it convert a file in S3 or a table you paste to CSV, TSV, JSON or JSON Lines.
+  - It never types a value: each is copied from what was read, then compared with it, and the answer says where from.
+  - Download it under the answer, or `save_files()` in a notebook; `AgentView(files=False)` leaves it out.
 - 🤖 **Browser: one click has the agent find the cause** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - *Investigate* on a Lambda function's page, on every problem and beside the verdict, reads the logs, code, changes and limits behind it. A VPC's page has it too, and a healthy page says *Look deeper*.
   - The case fills in on the page: how it happened step by step, what to do in order, what it ruled out and what it can't explain. Each claim opens the check behind it, and a guess says so.

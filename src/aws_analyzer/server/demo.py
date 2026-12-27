@@ -55,10 +55,11 @@ THINKS_FOR = 1.2
 REPORT_API_AGE = timedelta(days=20)
 
 ONLY_ANSWERS = (
-    "This demo's agent is a script, not a model, and it knows two questions:\n\n"
+    "This demo's agent is a script, not a model, and it knows three questions:\n\n"
     "- **Which Lambda functions failed last night?** shows how it works: what it reads, what it cites and what it says "
     "to do.\n"
-    "- **Look into each Lambda that failed, side by side** shows it handing each one to a helper agent.\n\n"
+    "- **Look into each Lambda that failed, side by side** shows it handing each one to a helper agent.\n"
+    "- **Give me a CSV of the Lambdas that failed** shows it making a file, every value checked against what it read.\n\n"
     "On your own account (`aws-analyzer serve`) it's a real model that you pick, and it answers questions about every "
     "service here.")
 

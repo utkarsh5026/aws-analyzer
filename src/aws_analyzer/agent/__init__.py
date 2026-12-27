@@ -325,6 +325,8 @@ from .workspace.sandboxes import PYODIDE_VERSION, LocalSandbox
 from .toolkits.python_tools import PythonToolkit, summarize_run, summarize_workspace
 from .pages import AgentPage
 from .toolkits.page_tools import PageToolkit
+from .made_files import FILES_FOLDER, AgentFile
+from .toolkits.file_tools import FileToolkit, summarize_made
 from .cases import AgentCase, CaseFix, CaseLink, CaseNote, CaseRequest, CaseStep, PageIssue, case_of, checked_case
 from .toolkits.case_tools import CaseToolkit
 from .toolkits.runbook_tools import RunbookToolkit, summarize_runbook
@@ -361,6 +363,10 @@ __all__ = [
     "AgentStep",
     "AgentFinding",
     "AgentPage",
+    "AgentFile",
+    "FILES_FOLDER",
+    "FileToolkit",
+    "summarize_made",
     "REPLY_SCHEMA",
     "reply_schema",
     "parse_follow_ups",

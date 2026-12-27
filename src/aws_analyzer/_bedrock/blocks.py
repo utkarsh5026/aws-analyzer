@@ -162,7 +162,7 @@ def _answer_block_lines(block: _Answer, report: _Report) -> list[str]:
 class _Download:
     """
     A file saved on the notebook's disk, with a link that downloads it to your computer: `href` is its path from
-    the notebook's folder (Jupyter serves it from there) or a data: URL holding it; '' when there's no link to give.
+    the notebook's folder (Jupyter serves it from there) or a data: URL holding it (`path` is then only its name when it isn't on the disk); '' when there's no link to give.
     `path` is where it is (absolute). Text mode says where it is.
     """
 
@@ -175,9 +175,10 @@ def _download_html(block: _Download, report: _Report) -> str:
     name, folder = os.path.basename(block.path), os.path.dirname(block.path)
     if not block.href:
         return f'<div class="dlw"><span class="dlp">Saved in {_esc(block.path)}</span></div>'
+    place = f'<span class="dlp">saved in {_esc(folder)}</span>' if folder else ''
     return (f'<div class="dlw"><a class="dl" href="{_esc(block.href)}" download="{_esc(name)}" '
             f'title="Download it to your computer">⬇ Download {_esc(name)}</a>'
-            f'<span class="dlp">saved in {_esc(folder)}</span></div>')
+            f'{place}</div>')
 
 
 @_draws(_Download, "text")
