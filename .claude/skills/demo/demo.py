@@ -2657,8 +2657,32 @@ def _question_of(message: str) -> str:
 
 
 ITS_HELPERS_QUESTION = re.compile(r"\beach\b|\bside by side\b", re.IGNORECASE)
+ITS_FILE_QUESTION = re.compile(r"\b(?:csv|json|spreadsheet)\b.*\bfail|\bfail.*\b(?:csv|json|spreadsheet)\b",
+                               re.IGNORECASE | re.DOTALL)
+FAILED_FILE = "failed-lambdas"
 INVESTIGATOR = "You are an investigator"
 SEARCH_WRITER = "You turn a description of files in Amazon S3"
+
+
+def _file_step(question: str, results: list[dict]) -> tuple[list, str]:
+    """
+    What the scripted model does when asked for a file of the functions that failed: the calls it makes next, or what
+    it says once save_file() has made it.
+    """
+    if not results:
+        return [("function_health", {"since": "24h"})], ""
+    if len(results) == 1:
+        ending = "json" if "json" in question.lower() else "csv"
+        return [("save_file", {"name": f"{FAILED_FILE}.{ending}", "source": str(results[0]["ref"]), "path": "failed",
+                               "columns": ["function = name", "region", "calls", "failed calls = errors",
+                                           "error rate % = error_rate_pct"],
+                               "sort_by": "errors", "descending": True})], ""
+    made = results[-1]
+    if "file" not in made:
+        return [], f"I couldn't make the file: {made.get('error')}"
+    return [], (f"**{made['file']}** has the {made['rows']} functions with failed calls in the last 24 hours, the most "
+                f"failures first [{made['ref']}]. Every value in it was copied from the check of your functions "
+                f"[{results[0]['ref']}].")
 
 
 def _helper_step(messages: list, results: list[dict]) -> tuple[list, str]:
@@ -2802,6 +2826,11 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
             elif str(messages[0].content).startswith(INVESTIGATOR):
                 steps, conclusion = _helper_step(messages, results)
                 reply = calls(*steps) if steps else AIMessage(content=conclusion, usage_metadata=usage)
+            elif ITS_FILE_QUESTION.search(question):
+                steps, said = _file_step(question, read)
+                final = {"answer": said, "findings": [], "follow_ups": ["Now the same as JSON, for what failed"]}
+                reply = calls(*steps or [("final_answer", final)]) if steps or self.replies else AIMessage(
+                    content=said, usage_metadata=usage)
             elif only_answers and not (ITS_QUESTION.search(question) or hands_over):
                 reply = (calls(("final_answer", {"answer": only_answers, "findings": [], "follow_ups": []}))
                          if self.replies else AIMessage(content=only_answers, usage_metadata=usage))

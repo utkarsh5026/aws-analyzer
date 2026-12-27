@@ -263,6 +263,18 @@ def _pages_json(answer: Any) -> list[dict[str, Any]]:
     return [{"id": page.id, "title": page.title, "size": page.size} for page in getattr(answer, "pages", [])]
 
 
+def _files_json(answer: Any) -> list[dict[str, Any]]:
+    """
+    The files it made for the user to download: each one's id (GET /api/agent/files/<id> serves it), what it holds, where
+    its values are from, how many were compared with it, what to know before using it, and its first rows. Not its
+    bytes.
+    """
+    return [{"id": file.id, "name": file.name, "size": len(file.data), "rows": file.rows,
+             "source_rows": file.source_rows, "columns": file.columns, "source": file.source, "steps": file.steps,
+             "notes": file.notes, "partial": file.partial, "is_computed": file.is_computed, "checked": file.checked,
+             "preview": file.preview} for file in answer.files]
+
+
 def _numbers_json(answer: Any) -> dict[str, Any]:
     """
     The numbers under an answer: tool calls (and how many failed), AWS reads (and how many the guard refused),
@@ -280,7 +292,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     One question and its answer as the page draws it: the question, what the page showed when it was asked (the
     focus's chips, [] for none), who answered, the answer's markdown as nodes
     (its [n] markers the refs of the calls it cites), the findings, the plan as it left it, every tool call, the
-    charts, the case of an investigation, the numbers, what's worth running next (each as the page's command), the questions the user may ask
+    charts, the files it made, the case of an investigation, the numbers, what's worth running next (each as the page's command), the questions the user may ask
     next (follow_ups) and, when it paused, the calls waiting for a choice.
     """
     from ..agent.answers import answer_next
@@ -294,7 +306,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
             "answer": answer_tree(answer.text) if answer.text else [],
             "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
-            "pages": _pages_json(answer), "case": case_json(answer.case),
+            "pages": _pages_json(answer), "files": _files_json(answer), "case": case_json(answer.case),
             "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
             "runbooks": answer.runbooks, "investigated": answer.investigated,
             "rechecked": answer.recheck is not None, "follow_ups": list(answer.follow_ups),

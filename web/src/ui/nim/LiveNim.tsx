@@ -56,7 +56,7 @@ function Lively({ mood, size, isTalking }: LiveNimProps) {
       aria-hidden="true"
       onPointerDown={() => setPetted(true)}
     >
-      <Nim mood={mood} size={size} isPetted={isPetted} />
+      <Nim mood={mood} size={size} isPetted={isPetted} isSettled />
     </span>
   );
 }

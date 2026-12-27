@@ -36,7 +36,9 @@ function keptAt<T>(address: string | null): Found<T> {
 
 /**
  * What the address answers, the error in words if it fails, and whether it's being read. An answer that comes back
- * after the address changed is kept for later and not shown: it's another thing's.
+ * after the address changed is kept for later and not shown: it's another thing's. An address with nothing read yet
+ * counts as being read from its first render, before the request is sent, so a page that reads in steps never looks
+ * done between two of them and what it disables meanwhile stays disabled.
  */
 export function useRead<T>(address: string | null): Read<T> {
   const [found, setFound] = useState<Found<T>>(() => keptAt(address));
@@ -70,5 +72,6 @@ export function useRead<T>(address: string | null): Read<T> {
   }, [address]);
 
   const { data, error } = found.address === address ? found : keptAt<T>(address);
-  return { data, error, reading, readAgain: read };
+  const isDue = Boolean(address) && data === null && !error && !kept.has(address ?? "");
+  return { data, error, reading: reading || isDue, readAgain: read };
 }

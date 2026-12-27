@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Attention } from "../api/types";
 import {
+  firstWait,
   gazeTowards,
   idleWait,
   MOODS,
@@ -83,6 +84,11 @@ describe("moodOfCheck", () => {
 });
 
 describe("pickGesture", () => {
+  it("has a calm Nim water its plant first, soon after it lands", () => {
+    expect(pickGesture("", 0)).toBe("water");
+    expect(firstWait("")).toBeLessThan(firstWait("worried"));
+  });
+
   it("has one for every mood that comes to rest", () => {
     const restless = ["working", "thinking", "waiting"];
     for (const mood of MOODS) expect(Boolean(pickGesture(mood, 0.99)), mood).toBe(!restless.includes(mood));
@@ -94,8 +100,8 @@ describe("pickGesture", () => {
 });
 
 describe("idleWait", () => {
-  it("rests for 6 to 13 seconds", () => {
-    expect([idleWait(0), idleWait(1)]).toEqual([6_000, 13_000]);
+  it("rests for 4 to 9 seconds", () => {
+    expect([idleWait(0), idleWait(1)]).toEqual([4_000, 9_000]);
   });
 });
 

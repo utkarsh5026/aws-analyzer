@@ -16,6 +16,8 @@ The agent's sessions in a browser tab: several conversations at once, each with 
   agent/pages.py's PAGE_POLICY as its Content-Security-Policy: sandboxed, so it can't reach this app, the token or
   the network. The page draws it in an <iframe>, which can't add a header, so this takes the page's cookie (never a
   ?token=, which the page's own scripts could read from its address).
+- GET /api/agent/files/<id>: a file the agent made (save_file), always as a download, with the page's cookie: a link
+  can't add a header either.
 
 A question is a Job (jobs.py), so it's followed, stopped and told in the notification centre like any other. Its events
 are 'state' (it waits for a turn, or has started), 'step' (what the agent does as it does it), 'turn' (the answer),
@@ -353,6 +355,13 @@ class AgentSessions:
         pages = (page for session in self.board.all() for answer in session.answers for page in answer.pages)
         return next((page for page in pages if page.id == page_id), None)
 
+    def file(self, file_id: str) -> Any:
+        """
+        The file with this ID from any session's answers (an AgentFile), or None.
+        """
+        files = (file for session in self.board.all() for answer in session.answers for file in answer.files)
+        return next((file for file in files if file.id == file_id), None)
+
 
 class AskRequest(BaseModel):
     """
@@ -420,6 +429,24 @@ def _add_page_route(app: FastAPI, sessions: AgentSessions, has_cookie: Callable[
         return page_response(found, download=download)
 
 
+def _add_file_route(app: FastAPI, sessions: AgentSessions, has_cookie: Callable[[Request], bool]) -> None:
+    """
+    GET /api/agent/files/<id>, for a request with the page's cookie: 403 without it, 404 for a file no answer has.
+    Never shown in place: it holds data anyone could have written.
+    """
+
+    @app.get("/api/agent/files/{file_id}")
+    def file(request: Request, file_id: str) -> Response:
+        if not has_cookie(request):
+            raise HTTPException(status_code=403, detail="Open the agent's page from the app: this needs its cookie.")
+        found = sessions.file(file_id)
+        if found is None:
+            raise HTTPException(status_code=_GONE, detail="There's no such file: ask the question again.")
+        headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(found.name)}",
+                   "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        return Response(found.data, media_type=found.mime, headers=headers)
+
+
 def add_session_routes(app: FastAPI, sessions: AgentSessions, check_token: Callable[..., None],
                        has_cookie: Callable[[Request], bool]) -> None:
     """
@@ -428,6 +455,7 @@ def add_session_routes(app: FastAPI, sessions: AgentSessions, check_token: Calla
     """
     needs_token = [Depends(check_token)]
     _add_page_route(app, sessions, has_cookie)
+    _add_file_route(app, sessions, has_cookie)
     add_case_routes(app, sessions, check_token)
 
     @app.get("/api/agent/sessions", dependencies=needs_token)
