@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🤖 **Agent: makes CSV and JSON files, with no made-up numbers**
+- 🤖 **Agent: makes CSV and JSON files, with no made-up numbers** ([#570](https://github.com/utkarsh5026/aws-analyzer/pull/570))
   - Ask "give me a CSV of what failed", or have it convert a file in S3 or a table you paste to CSV, TSV, JSON or JSON Lines.
   - It never types a value: each is copied from what was read, then compared with it, and the answer says where from.
   - Download it under the answer, or `save_files()` in a notebook; `AgentView(files=False)` leaves it out.
