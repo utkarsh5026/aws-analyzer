@@ -13,14 +13,18 @@ import sys
 import threading
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
 from aws_analyzer.agent import AgentView
-from aws_analyzer.server.agent_chat import call_link
+from aws_analyzer.agent.answers import AgentStep, ToolCall
+from aws_analyzer.server.agent_chat import AgentChats, call_link
+from aws_analyzer.server.agent_sessions import _JobTurn
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
+from aws_analyzer.server.jobs import Job
 from aws_analyzer.server.runner import ReportRunner, Settings
 
 TOKEN = "t0ken-for-tests"
@@ -352,3 +356,34 @@ def test_a_focus_the_agent_cant_take_says_why(client, focus, says):
 
     assert answer.status_code == 400
     assert says in answer.json()["message"]
+
+
+def test_a_helpers_work_is_sent_with_its_task_and_what_it_reported(seeded):
+    view = AgentView(mode="html", progress="off", toolkits=["lambda"], subagents=True, **seeded)
+    with TestClient(create_app(ReportRunner(Settings(region="us-east-1")), TOKEN, agent=view)) as client:
+        turn = _turn(_events(client, _ask(client, "Look into each Lambda that failed, side by side")["id"]))
+
+    helpers = [call for call in turn["calls"] if call["helper"]]
+    assert [call["helper"]["title"] for call in helpers] == ["Lambda", "Lambda"]
+    first = helpers[0]["helper"]
+    assert first["services"] == ["lambda"] and first["task"].startswith("Find out why") and first["conclusion"]
+    refs = {call["ref"] for call in helpers}
+    assert {call["within"] for call in turn["calls"] if call["name"] == "function_errors"} == refs
+
+
+def test_a_sessions_line_counts_the_helpers_at_work():
+    listener = _JobTurn(None, Job("agent", "ask", "ask()", {}), SimpleNamespace(doing=""))
+    helper, step = ToolCall("investigate", {"service": "lambda", "task": "Look"}), ToolCall("find_functions")
+
+    listener.step(AgentStep("tool", call=helper))
+    listener.step(AgentStep("tool", call=step))
+    assert len(listener.helping) == 1 and listener.session.doing == "Finding functions"
+
+    listener.step(AgentStep("tool_done", call=helper))
+    assert not listener.helping
+
+
+def test_the_served_agent_has_helpers_unless_told_otherwise():
+    for wanted in (True, False):
+        chats = AgentChats(ReportRunner(Settings(region="us-east-1", agent_helpers=wanted)))
+        assert (chats.view.core.investigator_kit is not None) is wanted

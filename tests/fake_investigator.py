@@ -9,13 +9,10 @@ anything else it says it didn't find the cause.
 from __future__ import annotations
 
 import json
-import os
 import re
-import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-THINK_SECONDS = "AWS_ANALYZER_DEMO_THINK_SECONDS"
 ONLY_THIS = ("This demo's agent is a script, not a model, so it can't go further into this. On your own account "
              "(`aws-analyzer serve`) it's a real model that you pick, and you can ask it anything about what it found.")
 _PAGE = re.compile(r"<page>\n(.*?)\n</page>", re.S)
@@ -268,13 +265,6 @@ def _story(told: Told) -> Story:
     return _UNKNOWN
 
 
-def _think() -> None:
-    """
-    The time a model would take, when the demo asks for it, so the case is seen filling in.
-    """
-    time.sleep(float(os.environ.get(THINK_SECONDS) or 0))
-
-
 def next_case_step(messages: list[Any]) -> CaseMove:
     """
     What the model does next.
@@ -282,7 +272,6 @@ def next_case_step(messages: list[Any]) -> CaseMove:
     told = _told(messages)
     if told is None:
         return CaseMove(answer=ONLY_THIS)
-    _think()
     about = {"function": told.name, **({"region": told.region} if told.region else {})}
     if "function_details" not in told.results:
         return CaseMove("I'll start with how it's set up and what its errors say.",

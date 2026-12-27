@@ -43,7 +43,7 @@ import fake_stepfunctions
 
 from aws_analyzer import __version__
 from aws_analyzer._kit.blocks import _Title
-from aws_analyzer.agent import AgentView
+from aws_analyzer.agent import AgentView, InvestigatorToolkit
 from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
@@ -3621,7 +3621,7 @@ def test_a_session_is_renamed_while_it_works_and_deleted_on_a_second_click(page,
     expect(row.locator(".aa-as-delete")).to_have_text("Delete?")
     row.locator(".aa-as-delete").click()
 
-    page.wait_for_function("location.hash === '#/agent'")
+    _wait_until(page, "location.hash === '#/agent'")
     expect(page.locator(".aa-as-rail")).to_have_count(0)
 
 
@@ -3632,7 +3632,7 @@ def test_a_question_stopped_before_its_turn_can_be_asked_again(page, served, hel
         _ask_the_agent(page, f"Question {number}, patiently: which Lambda failed?")
         if number < 4:
             page.locator(".aa-as-new").click()
-            page.wait_for_function("location.hash === '#/agent'")
+            page.locator(".aa-as-new.aa-on").wait_for()
     expect(page.locator(".aa-ag-working")).to_contain_text("Next in line")
 
     page.get_by_role("button", name="Stop").click()
@@ -3672,7 +3672,7 @@ def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(pa
     turn = page.locator(".aa-ag-turn").last
     turn.locator(".aa-ag-answer").wait_for()
     fold = turn.locator(".aa-ag-fold")
-    expect(fold).to_contain_text("4 tool calls")
+    expect(fold).to_contain_text("4 steps")
     expect(fold).to_have_attribute("aria-expanded", "false")
     assert fold.locator(".aa-ag-badge[title='AWS Lambda']").count() == 1
     assert turn.locator(".aa-ag-call").count() == 0
@@ -3682,9 +3682,52 @@ def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(pa
 
     expect(fold).to_have_attribute("aria-expanded", "true")
     cited = turn.locator(".aa-ag-call.aa-picked")
+    expect(cited.locator(".aa-ag-words")).to_have_text("Checked every function's health")
+    expect(cited.locator(".aa-ag-behind")).not_to_have_attribute("open", "")
     expect(cited.locator(".aa-ag-code")).to_have_text("function_health()")
     expect(cited.locator(".aa-ag-said")).to_contain_text("2 of 5 functions had failed calls")
     expect(cited.locator(".aa-ag-detail")).to_contain_text("lambda:ListFunctions")
+
+
+@pytest.fixture
+def helped_agent():
+    """
+    The served agent, able to hand parts of a question to helpers, as `aws-analyzer serve` starts it.
+    """
+    core = SERVED_AGENT["view"].core
+    toolkits = list(core.toolkits)
+    core.toolkits.append(InvestigatorToolkit().bind(core))
+    yield
+    core.toolkits[:] = toolkits
+    _forget_sessions()
+
+
+def test_helpers_and_other_sessions_show_as_running_now_and_how_it_went_in_plain_words(page, served, held_answers,
+                                                                                        helped_agent):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    _ask_the_agent(page, "Question 1, patiently: which Lambda failed?")
+    page.locator(".aa-as-new").click()
+    page.locator(".aa-as-new.aa-on").wait_for()
+    _ask_the_agent(page, "Look into each Lambda that failed, side by side")
+
+    page.locator(".aa-ag-turn .aa-ag-answer").wait_for()
+    running = page.locator(".aa-ag-running")
+    expect(running).to_contain_text("1 other session")
+    running.locator(".aa-ag-running-head").click()
+    expect(running.locator(".aa-ag-running-row")).to_contain_text("Question 1, patiently")
+
+    fold = page.locator(".aa-ag-turn .aa-ag-fold")
+    expect(fold).to_contain_text("2 helpers")
+    fold.click()
+    helper = page.locator(".aa-ag-helper", has_text="orders-etl")
+    expect(helper.locator(".aa-ag-words")).to_have_text(["Read orders-etl's errors", "Timed orders-etl's runs"])
+    expect(helper.locator(".aa-ag-reported")).to_contain_text("orders-etl fails most often with KeyError")
+    assert "function_errors" not in page.locator(".aa-ag-trail").inner_text()
+
+    running.get_by_role("button", name="Stop Question 1").click()
+    held_answers.set()
+    expect(running).to_have_count(0)
 
 
 def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):

@@ -5,19 +5,26 @@ checkup, changes, testing), and calling.py's ApiCaller, which may only send what
 
 from __future__ import annotations
 
+import socket
+import threading
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from botocore.credentials import Credentials
 
+from aws_analyzer.apigateway import calling
 from aws_analyzer.apigateway.analysis import changes, said, testing
 from aws_analyzer.apigateway.analysis.gates import stopped_at
 from aws_analyzer.apigateway.analysis.setup import (
     match_route, may_run, parse_document, parse_export, parse_gateway_responses, permission_command,
 )
 from aws_analyzer.apigateway.analysis.testing import CantTest, TestAnswer, TestAsk, TestRequest
-from aws_analyzer.apigateway.calling import ApiCaller
+from aws_analyzer.apigateway.calling import BODY_MOST_BYTES, ApiCaller, send_over_https
 from aws_analyzer.apigateway.models import Api, ApiNumbers, Authorizer, Call, Integration, Route, Stage
 from aws_analyzer.apigateway.setup_models import ApiSetup, Deployment, DomainMapping
 
@@ -197,3 +204,90 @@ def test_the_backends_own_404_is_not_the_apis() -> None:
 
 def test_a_token_that_is_not_a_jwt() -> None:
     assert testing.read_token("opaque") is None and testing.read_token("a.b.c") is None
+
+
+class _Answers(BaseHTTPRequestHandler):
+    """
+    A backend on this machine: /big answers more than a test call reads, /moved a redirect, anything else what it got.
+    """
+
+    def do_GET(self) -> None:
+        body = b"x" * (BODY_MOST_BYTES + 10) if self.path == "/big" else f"{self.path} {self.headers['x-api-key']}".encode()
+        self.send_response(302 if self.path == "/moved" else 200)
+        self.send_header("Location", "/elsewhere")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_args: object) -> None:
+        """
+        Says nothing in the tests' output.
+        """
+
+
+@pytest.fixture
+def backend(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """
+    Sends every test call to a server on this machine, over plain HTTP, in place of the API's own address.
+    """
+    server = HTTPServer(("127.0.0.1", 0), _Answers)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(calling, "HTTPSConnection",
+                        lambda _host, timeout, **_settings: HTTPConnection("127.0.0.1", server.server_port, timeout=timeout))
+    yield
+    server.shutdown()
+    server.server_close()
+
+
+HOST = "https://abcdef1234.execute-api.us-east-1.amazonaws.com"
+
+
+def test_a_call_sends_its_query_and_headers_and_reads_the_answer(backend: None) -> None:
+    answer = send_over_https(TestRequest("GET", f"{HOST}/prod/orders?limit=2", {"x-api-key": "k"}))
+    assert (answer.status, answer.body, answer.error) == (200, "/prod/orders?limit=2 k", "")
+    assert answer.size == len(answer.body) and answer.took_ms > 0
+
+
+def test_a_long_answer_is_cut_and_its_size_kept_and_a_redirect_isnt_followed(backend: None) -> None:
+    long = send_over_https(TestRequest("GET", f"{HOST}/big", {}))
+    assert (len(long.body), long.size) == (BODY_MOST_BYTES, BODY_MOST_BYTES + 10)
+    assert send_over_https(TestRequest("GET", f"{HOST}/moved", {})).status == 302
+
+
+@pytest.mark.parametrize(("problem", "words"), [
+    (socket.gaierror(), "couldn't be found from here"), (TimeoutError(), "Nothing came back in 35 seconds"),
+    (ConnectionResetError(), "The connection failed: ConnectionResetError"),
+])
+def test_a_call_that_never_arrives_says_why(problem: OSError, words: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    closed = []
+
+    def fail(*_args: object, **_settings: object) -> None:
+        raise problem
+
+    monkeypatch.setattr(calling, "HTTPSConnection",
+                        lambda *_args, **_settings: SimpleNamespace(request=fail, close=lambda: closed.append(True)))
+    answer = send_over_https(TestRequest("GET", f"{HOST}/prod/orders", {}))
+    assert answer.status is None and words in answer.error and closed == [True]
+
+
+def _core_with(credentials: Credentials | None, sent: list[TestRequest]) -> SimpleNamespace:
+    return SimpleNamespace(region="us-east-1", session=SimpleNamespace(get_credentials=lambda: credentials),
+                           api_transport=lambda request: sent.append(request) or TestAnswer(200, 1.0))
+
+
+def test_a_call_that_needs_a_signature_is_signed_here_and_others_arent() -> None:
+    sent: list[TestRequest] = []
+    caller = ApiCaller(_core_with(Credentials("AKIDEXAMPLE", "secret", "session"), sent))
+    caller.send(TestRequest("GET", f"{HOST}/prod/orders", {"accept": "*/*"}, is_signed=True))
+    caller.send(TestRequest("GET", f"{HOST}/prod/orders", {}))
+    signed, plain = sent
+    assert "/us-east-1/execute-api/aws4_request" in signed.headers["authorization"]
+    assert signed.headers["x-amz-security-token"] == "session" and signed.headers["accept"] == "*/*"
+    assert "secret" not in str(signed.headers) and plain.headers == {}
+
+
+def test_without_credentials_nothing_is_sent() -> None:
+    sent: list[TestRequest] = []
+    with pytest.raises(CantTest, match="no AWS credentials here"):
+        ApiCaller(_core_with(None, sent)).send(TestRequest("GET", f"{HOST}/prod/orders", {}, is_signed=True))
+    assert sent == []

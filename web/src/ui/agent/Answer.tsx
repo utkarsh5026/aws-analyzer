@@ -1,7 +1,7 @@
 /**
  * A question and its answer, as a conversation: the question in a bubble on the right, and on the left, beside the
- * agent's mark, what it did (the trail of its thoughts and tool calls, folded once it has answered), the answer's
- * markdown, under what an investigation found (investigate/CaseView) (each [n] a small number that opens the call it cites in the trail), the charts it drew, the pages it
+ * agent's mark, what it did (the trail of its words, steps and helpers, folded once it has answered), what an
+ * investigation found (investigate/CaseView), the answer's markdown (each [n] a small number that opens the call it cites in the trail), the charts it drew, the pages it
  * designed (PageFrame), then what to do (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
  * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
@@ -13,7 +13,7 @@ import { useContext, useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
-import { markRefs, money, numbersLine, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
+import { markRefs, money, numbersLine, sentence, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
 import { type Mood, moodOfError } from "../../lib/nim";
 import { openRoute } from "../../lib/pages";
 import { LazyCaseView } from "../investigate/LazyCaseView";
@@ -79,8 +79,8 @@ export function Cites({
             key={ref}
             type="button"
             class={`${CITE}${ref === picked ? " aa-picked" : ""}`}
-            title={call ? `${call.words}: ${call.summary || call.call}` : `Tool call ${ref}`}
-            aria-label={`Tool call ${ref}`}
+            title={call ? `${sentence(call.words)}${call.summary ? `: ${call.summary}` : ""}` : `Step ${ref}`}
+            aria-label={`Step ${ref}`}
             onClick={() => onCite(ref)}
           >
             {ref}
@@ -191,7 +191,6 @@ export function Waiting({
         {isLimit ? "It reached a limit of its budget" : "Before a big read, it asks you"}
       </p>
       <p class="tw:m-0 tw:text-[.95rem] tw:leading-[1.55]">{read.what}</p>
-      <code class="tw:text-muted tw:text-[.8rem]">{call.call}</code>
       <div class="tw:flex tw:flex-wrap tw:gap-2.5">
         <button
           type="button"
@@ -254,7 +253,7 @@ function Footer({ turn }: { turn: AgentTurn }) {
   return (
     <p class="aa-ag-numbers tw:m-0 tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:text-[.78rem] tw:text-muted">
       {turn.model ? <span class="tw:font-medium">{turn.model}</span> : null}
-      {numbersLine(turn.numbers).map((part, index) => (
+      {numbersLine(turn.numbers, turn.calls.filter((call) => call.helper).length).map((part, index) => (
         <span key={part.text} class={TONE[part.tone]}>
           {index || turn.model ? "· " : ""}
           {part.text}

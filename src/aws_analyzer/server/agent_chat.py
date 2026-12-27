@@ -134,12 +134,30 @@ def big_read_json(read: Any) -> dict[str, Any] | None:
             "choice": read.choice}
 
 
+def helper_json(call: Any) -> dict[str, Any] | None:
+    """
+    The helper agent a call handed a task to (an investigator), as the page's card names it: what it reads ("Lambda"),
+    the AWS services that takes, and its task in the agent's words. None for any other call.
+    """
+    if not call.is_investigation:
+        return None
+    from ..agent.answers import services_of
+    from ..agent.toolkits import TOOLKITS
+
+    name = str(call.args.get("service") or "").strip().lower()
+    toolkit = TOOLKITS.get(name)
+    reads = [read for each in toolkit.reads.values() for read in each] if toolkit is not None else []
+    return {"title": toolkit.title if toolkit is not None else name, "services": list(services_of(reads))[:1],
+            "task": str(call.args.get("task") or "").strip(),
+            "conclusion": str((call.result or {}).get("conclusion") or "")}
+
+
 def call_json(call: Any, *, running: bool = False) -> dict[str, Any]:
     """
     One tool call as the page draws it: its ref (what an answer cites it as), the investigate call it ran inside,
     the call as written, what it does in plain words (while it runs, or once it's done), the services and AWS
     operations it reads, how it went (run, ok, err, off, ask), what it found, what it covered, the View calls to look
-    closer (each with its link) and the data it handed the model.
+    closer (each with its link), the data it handed the model, and the helper agent it started, if it did.
     """
     from ..agent.view import _coverage_text
     from ..agent.window.chat import _tool_words
@@ -155,7 +173,7 @@ def call_json(call: Any, *, running: bool = False) -> dict[str, Any]:
             "summary": call.summary, "error": call.error, "refused": call.refused,
             "covered": "" if covered == "-" else covered,
             "next": [{"call": command, "shows": what, "link": call_link(command)} for command, what in call.next],
-            "result": result, "result_cut": cut, "waiting": big_read_json(call.waiting)}
+            "result": result, "result_cut": cut, "waiting": big_read_json(call.waiting), "helper": helper_json(call)}
 
 
 def plan_json(plan: list[Any]) -> list[dict[str, str]]:
@@ -381,6 +399,7 @@ class AgentChats:
                 settings = self.runner.settings
                 options = {"region": settings.region, "profile": settings.profile}
                 self._view = AgentView(mode="html", progress="off", max_rows=settings.max_rows,
+                                       subagents=settings.agent_helpers,
                                        **{name: value for name, value in options.items() if value})
             return self._view
 

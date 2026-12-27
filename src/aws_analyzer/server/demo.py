@@ -51,12 +51,14 @@ LIVE_EVERY = timedelta(seconds=40)
 LIVE_EXECUTIONS = 90
 LIVE_ENDED = 3
 INVOKE_SECONDS = "6"
-THINK_SECONDS = "1.5"
+THINKS_FOR = 1.2
 REPORT_API_AGE = timedelta(days=20)
 
 ONLY_ANSWERS = (
-    "This demo's agent is a script, not a model, and it knows one question: **Which Lambda functions failed last "
-    "night?** Ask that one to see how it works: what it reads, what it cites and what it says to do.\n\n"
+    "This demo's agent is a script, not a model, and it knows two questions:\n\n"
+    "- **Which Lambda functions failed last night?** shows how it works: what it reads, what it cites and what it says "
+    "to do.\n"
+    "- **Look into each Lambda that failed, side by side** shows it handing each one to a helper agent.\n\n"
     "On your own account (`aws-analyzer serve`) it's a real model that you pick, and it answers questions about every "
     "service here.")
 
@@ -82,7 +84,6 @@ def leave_aws_behind() -> None:
     os.environ.update(FAKE_AWS)
     os.environ.update(dict.fromkeys(KEPT_FILES, "off"))
     os.environ.setdefault("AWS_ANALYZER_DEMO_INVOKE_SECONDS", INVOKE_SECONDS)
-    os.environ.setdefault("AWS_ANALYZER_DEMO_THINK_SECONDS", THINK_SECONDS)
     logging.getLogger("botocore.credentials").setLevel(logging.WARNING)
 
 
@@ -226,10 +227,10 @@ def seed_scene() -> DemoScene:
     now = datetime.now(timezone.utc)
     demo = _data("demo")
     analyzers = _analyzers(demo, now)
-    agent = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
-                      lambda_clients=analyzers["lambda_functions"]._given, chat_model=demo._demo_model(ONLY_ANSWERS))
+    agent = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"], subagents=True,
+                      lambda_clients=analyzers["lambda_functions"]._given, chat_model=demo._demo_model(ONLY_ANSWERS, thinks_for=THINKS_FOR))
     agent.core._clients["bedrock"] = analyzers["bedrock_chat"]._clients["bedrock"]
-    agent.core._new_chat_model = lambda: demo._demo_model(ONLY_ANSWERS).model_copy(
+    agent.core._new_chat_model = lambda: demo._demo_model(ONLY_ANSWERS, thinks_for=THINKS_FOR).model_copy(
         update={"model_name": f"{agent.core.model_id} (scripted)"})
     return DemoScene({service: _view(service, core) for service, core in analyzers.items()}, agent)
 

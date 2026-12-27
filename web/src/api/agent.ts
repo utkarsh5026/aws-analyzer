@@ -61,6 +61,16 @@ export interface AgentCall {
   result: unknown;
   result_cut: boolean;
   waiting: BigRead | null;
+  /** The helper agent it started, null for a call the agent made itself. */
+  helper: AgentHelper | null;
+}
+
+/** A helper agent: what it reads ('Lambda'), its task in the agent's words, and what it reported ('' until it ends). */
+export interface AgentHelper {
+  title: string;
+  services: string[];
+  task: string;
+  conclusion: string;
 }
 
 export interface PlanStep {
@@ -318,6 +328,8 @@ export interface SessionLine {
   /** null when its model's price isn't known. */
   cost: number | null;
   updated: string;
+  /** How many helper agents it has at work. */
+  helpers: number;
 }
 
 /** What today's questions cost, every session's together, and the limits. */
@@ -430,6 +442,11 @@ export function renameSession(id: string, title: string): Promise<{ session: Ses
 /** Forgets a session, stopping it first; the ones left. */
 export function deleteSession(id: string): Promise<AgentSessions> {
   return apiDelete<AgentSessions>(sessionPath(id));
+}
+
+/** Stops a session's question: it answers with what it has read. */
+export function stopSession(id: string): Promise<{ session: SessionLine }> {
+  return api<{ session: SessionLine }>(`${sessionPath(id)}/stop`, {});
 }
 
 /** Changes what a day's questions may cost, in USD. */

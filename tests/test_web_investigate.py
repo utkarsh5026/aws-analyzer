@@ -43,7 +43,13 @@ def held(monkeypatch):
     Keeps the model from its next move until the event is set.
     """
     gate = threading.Event()
-    monkeypatch.setattr(fake_investigator, "_think", lambda: gate.wait(HELD_SECONDS))
+    read_page = fake_investigator._told
+
+    def told_later(messages):
+        gate.wait(HELD_SECONDS)
+        return read_page(messages)
+
+    monkeypatch.setattr(fake_investigator, "_told", told_later)
     yield gate
     gate.set()
 

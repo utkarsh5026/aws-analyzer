@@ -62,8 +62,10 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, 
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from pydantic import BaseModel, Field
 
 from .. import __version__
@@ -761,6 +763,33 @@ def _add_data_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
         return _data_answer(lambda: runner.data(service, command, arguments))
 
 
+class SecuredAnswers:
+    """
+    ASGI middleware giving every answer SECURITY_HEADERS, and the page's built files, whose names change with what's in
+    them, a year in the browser's cache. It only adds to the answer on its way out: Starlette's own `@app.middleware`
+    takes a browser that left before its answer for an error, and writes a traceback in the terminal.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def sending(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if scope["path"].startswith(BUILT_FILES) and message["status"] == 200:
+                    headers["Cache-Control"] = KEPT_FOREVER
+                for name, value in SECURITY_HEADERS.items():
+                    headers.setdefault(name, value)
+            await send(message)
+
+        await self.app(scope, receive, sending)
+
+
 def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_token", agent: Any = None) -> FastAPI:
     """
     The app for one server: its runner, the token its link carries, and the cookie that keeps it (named for the
@@ -784,14 +813,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     app = FastAPI(title="aws-analyzer", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
 
-    @app.middleware("http")
-    async def secured(request: Request, call_next: Any) -> Response:
-        response = await call_next(request)
-        if request.url.path.startswith(BUILT_FILES) and response.status_code == 200:
-            response.headers["Cache-Control"] = KEPT_FOREVER
-        for name, value in SECURITY_HEADERS.items():
-            response.headers.setdefault(name, value)
-        return response
+    app.add_middleware(SecuredAnswers)
 
     @app.exception_handler(StarletteHTTPException)
     async def said(request: Request, exc: StarletteHTTPException) -> JSONResponse:

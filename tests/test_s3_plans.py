@@ -11,16 +11,18 @@ from datetime import datetime, timedelta, timezone
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
-from aws_analyzer._kit.preflight import ALLOWED, PolicyAnswer
+from aws_analyzer._kit.preflight import ALLOWED, MISSING, NOTHING_ALLOWS, PolicyAnswer
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.s3.analysis.access import (
     FAILED,
     GET_OBJECT,
     LIST_BUCKET,
     PASSED,
+    PUT_OBJECT,
     UNKNOWN,
     AccessFacts,
     access_report,
@@ -352,3 +354,87 @@ def test_reading_every_plan_changes_nothing_in_the_bucket(client, lake):
     assert lake.list_multipart_uploads(Bucket=BUCKET).get("Uploads", []) == uploads
     with pytest.raises(lake.exceptions.ClientError):
         lake.get_bucket_lifecycle_configuration(Bucket=BUCKET)
+
+
+class _Refusing:
+    """
+    moto's S3 client, but for the operations refused: each raises the error code given for it.
+    """
+
+    def __init__(self, client, refused: dict[str, str]):
+        self._client, self._refused = client, refused
+
+    def __getattr__(self, name: str):
+        code = self._refused.get(name)
+        if code is None:
+            return getattr(self._client, name)
+
+        def refuse(**_params):
+            raise ClientError({"Error": {"Code": code, "Message": f"{name} was refused"}}, name)
+
+        return refuse
+
+
+@pytest.fixture
+def asking(lake, monkeypatch):
+    """
+    An analyzer to ask why_denied() of, whose IAM allows everything, and a way to have S3 refuse some of its calls.
+    """
+    core = S3Analyzer(region="us-east-1")
+    core._simulate = lambda principal, actions, resource: dict.fromkeys(actions, PolicyAnswer(ALLOWED))
+    client_for = core._client_for
+
+    def refuse(**codes: str) -> S3Analyzer:
+        monkeypatch.setattr(core, "_client_for", lambda bucket: _Refusing(client_for(bucket), codes))
+        return core
+
+    return refuse
+
+
+def test_a_refused_try_keeps_s3s_own_words(asking):
+    report = asking(get_object="AccessDenied").why_denied(f"s3://{BUCKET}/raw/a.csv")
+    assert report.facts.tried == "denied" and report.facts.denied_message == "get_object was refused"
+    assert not report.is_allowed
+
+
+def test_a_throttled_try_isnt_taken_for_a_denial(asking):
+    report = asking(get_object="SlowDown").why_denied(f"s3://{BUCKET}/raw/a.csv")
+    assert report.facts.tried is None and report.facts.errors["try"] == "SlowDown"
+
+
+def test_what_couldnt_be_read_is_kept_and_the_six_checks_still_answer(asking):
+    core = asking(list_objects_v2="AccessDenied", head_object="AccessDenied", get_bucket_request_payment="AccessDenied")
+    report = core.why_denied(f"s3://{BUCKET}/raw/a.csv")
+    assert {"list", "head", "payer"} <= set(report.facts.errors)
+    assert report.facts.key_exists is None and report.facts.requester_pays is None
+    assert [check.step for check in report.checks] == [1, 2, 3, 4, 5, 6] and all(check.says for check in report.checks)
+
+
+def test_a_folder_is_tried_by_listing_and_an_upload_never_is(asking):
+    listed = asking(get_object="AccessDenied").why_denied(f"s3://{BUCKET}/raw/", action=LIST_BUCKET)
+    assert listed.is_allowed
+    upload = asking(put_object="AccessDenied").why_denied(f"s3://{BUCKET}/raw/new.csv", action=PUT_OBJECT)
+    assert upload.facts.tried is None and "try" not in upload.facts.errors
+
+
+def test_another_role_is_judged_by_its_policies_and_never_tried(asking):
+    core = asking(get_object="AccessDenied")
+    core._simulate = lambda principal, actions, resource: dict.fromkeys(actions, PolicyAnswer(MISSING, NOTHING_ALLOWS))
+    report = core.why_denied(f"s3://{BUCKET}/raw/a.csv", principal=ROLE)
+    assert report.facts.tried is None and report.facts.iam_decision == "implicitDeny"
+    assert report.cause == 4 and "s3:GetObject" in report.checks[3].fix_code
+
+
+def test_a_simulator_you_may_not_use_leaves_iam_unknown(asking):
+    def refuse(*_asked):
+        raise ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "SimulatePrincipalPolicy")
+
+    core = asking()
+    core._simulate = refuse
+    report = core.why_denied(f"s3://{BUCKET}/raw/a.csv", principal=ROLE)
+    assert "simulate" in report.facts.errors and report.checks[3].state == UNKNOWN
+
+
+def test_an_action_it_doesnt_know_is_refused_in_words(asking):
+    with pytest.raises(ValueError, match="action must be one of s3:GetObject"):
+        asking().why_denied(f"s3://{BUCKET}/raw/a.csv", action="s3:DeleteObject")

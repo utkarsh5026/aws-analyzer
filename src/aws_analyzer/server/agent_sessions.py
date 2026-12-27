@@ -52,7 +52,7 @@ class SessionLine:
     A session as the list shows it. `more` is what goes under its title: what the agent is doing, what it waits for,
     why it failed, or how its last answer begins. `ahead` is how many questions start before a queued one, `job` the
     question at work ('' for none) and `seconds` how long it has been at it, else how long the last one took. `cost` is
-    None when its model's price isn't known.
+    None when its model's price isn't known. `helpers` is how many helper agents it has at work.
     """
 
     id: str
@@ -66,6 +66,7 @@ class SessionLine:
     seconds: float
     cost: float | None
     updated: str
+    helpers: int = 0
 
 
 def session_address(session_id: str) -> str:
@@ -97,11 +98,12 @@ THINKING = "Thinking over what it found"
 def doing_words(step: Any) -> str:
     """
     What a step says the agent is doing now, in a few words: the call it runs, or its plan's current step. '' when the
-    step says nothing of the kind (a call that ended, its words between calls).
+    step says nothing of the kind (a call that ended, its words between calls, a helper starting:
+    the line counts those).
     """
     from ..agent.window.chat import _tool_words
 
-    if step.kind == "tool" and step.call is not None:
+    if step.kind == "tool" and step.call is not None and not step.call.is_investigation:
         words = _tool_words(step.call, running=True)
         return words[:1].upper() + words[1:]
     if step.kind == "plan":
@@ -145,6 +147,7 @@ class _JobTurn:
         self.session = session
         self.page = page
         self.running: set[int] = set()
+        self.helping: set[int] = set()
 
     def accepted(self, turn: Any) -> None:
         self.jobs.keep(self.job)
@@ -159,8 +162,11 @@ class _JobTurn:
         """
         if step.kind == "tool":
             self.running.add(id(step.call))
+            if step.call.is_investigation:
+                self.helping.add(id(step.call))
         if step.kind == "tool_done":
             self.running.discard(id(step.call))
+            self.helping.discard(id(step.call))
             self.session.doing = self.session.doing if self.running else THINKING
         self.session.doing = doing_words(step) or self.session.doing
         self.job.add("step", step_json(step))
@@ -215,7 +221,8 @@ class AgentSessions:
             id=session.id, title=session.title, about=session.about, state=str(session.state),
             more=_under_title(session, answers), questions=len(answers), ahead=self.board.ahead_of(session),
             job=job.id if job is not None else "", seconds=round(seconds, 2), cost=_session_cost(answers),
-            updated=session.updated_at.isoformat())
+            updated=session.updated_at.isoformat(),
+            helpers=len(turn.listener.helping) if turn is not None else 0)
 
     def all(self) -> dict[str, Any]:
         """

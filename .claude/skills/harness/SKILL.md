@@ -48,7 +48,7 @@ Checked in the code on 25 December 2026, with deepagents 0.7.53.
 | Rewind, fork | LangGraph keeps the checkpoints; nothing uses them | No way to try another path | 4 |
 | Permissions | Read-only guard; Go / Smaller / Skip before big reads; budgets | No standing rules; no "always" | 5 |
 | Modes | `plan=True` writes a plan and carries on | Can't approve the plan first | 5 |
-| Subagents | `investigate`, off by default, one per service | Off; the user can't define their own | 6 |
+| Subagents | `investigate`, one per service: on in the browser, off in a notebook | The user can't define their own | 6 |
 | Commands, runbooks (skills), MCP | Done | None | |
 | Standing instructions | `notes=` takes a file, in Python only | The server never reads one | 7 |
 | Hooks | None | No way to add your own check or notice | 7 |
@@ -301,6 +301,6 @@ started, needs the user.
 | 3: nothing is lost | not started | | |
 | 4: a conversation you can steer | not started | | |
 | 5: control | not started | | |
-| 6: a team | not started | | |
+| 6: a team | in progress | | Part of 6.1: on in the browser (`serve --no-helpers` turns them off), at the user's request, drawn as cards side by side with *Running now* over the question box. Not measured: `/agent-eval` still needs a real model's run, with and without `subagents` |
 | 7: make it yours | in progress | [#531](https://github.com/utkarsh5026/aws-analyzer/pull/531) | 7.4 started: the messaging toolkit, six tools and 11 eval cases. Left: CloudWatch Logs, ECS, Glue, Athena, VPC |
 | 8: working while you don't | not started | | |

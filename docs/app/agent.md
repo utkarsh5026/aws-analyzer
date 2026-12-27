@@ -10,7 +10,7 @@ description: "How to ask aws-analyzer a question about your AWS account in plain
 **Ask the agent**, in the bar, opens the [agent](../agent.md) in a tab: ask a question in plain words, watch it read your account step by step, and get an answer that says where each fact came from.
 { .lede }
 
-Type a question, or pick one of the questions under the box. While it works, its plan ticks itself off and each tool call joins the **Sources** column beside the conversation as it starts, with what it found once it ends; **■ Stop** makes it answer with what it has read so far. The answer reads like a short memo: what it found, then **What to do** as a numbered list, each with a link to the page showing more. Each small number in it is one of the Sources: click it to see what that call read and the data it returned. The line under the answer says how many calls and AWS reads it made, the tokens, the model's cost and the time.
+Type a question, or pick one of the questions under the box. While it works it tells you what it's about to check, and each step shows in plain words with what it found (*Read orders-etl's errors: 24 errors, 3 causes*); **■ Stop** makes it answer with what it has read so far. The answer reads like a short memo: what it found, then **What to do** as a numbered list, each with a link to the page showing more. Each small number in it is one of the steps, folded over the answer: click it to see what that step covered and where to look closer. **Behind the scenes** has the tool, the AWS operations and the data it returned. The line under the answer says how many steps and AWS reads it took, the tokens, the model's cost and the time.
 
 Under the latest answer, **Ask next** offers two or three questions you may want to ask now, written by the model from the conversation (*Which events did orders-etl lose, and can they be replayed?*), never one already asked. The empty box shows the first in grey: **Tab** or **→** takes it, **↑ ↓** pick another, and typing anything replaces it. A click on a question puts it in the box without sending it, so you can change it first. `AgentView(follow_ups=False)` turns them off.
 
@@ -19,6 +19,17 @@ A question follows up on the ones before it. Before a big read it asks first: **
 The model's name sits in the question box, beside Send: click it to pick another for the sessions you start from then on. On a new session a click on a model switches; in one with answers it asks first, then opens a new session, and the old one stays in the list with the model it had. On Amazon Bedrock, which keeps what it sends in AWS, the newest fast, balanced and most capable models come first, then your own inference profiles, then every model the region serves, each with its price. **Requests may go to** keeps them in this region or its geography, or lets them go anywhere. OpenAI, Azure OpenAI, Anthropic, Google Gemini and Ollama are down the left of the same menu.
 
 Type `/` in the box for the agent's [ready-made commands](../agent.md#commands): ↑ ↓ pick one, Tab or Enter fills it in, and the line under the box says what it does and how to type it. Each service's side has an **Ask the agent** list of the commands for it; on a function's, bucket's or knowledge base's page, a click runs the command on that one (`/slow` on orders-etl's page asks about orders-etl), in the agent's tab.
+
+## Helpers, and what's running { #helpers }
+
+For a big question the agent starts helpers: agents of its own that each take a part, side by side.
+{ .gist }
+
+Each helper is a card with its task, its own steps as they happen and what it reported. The answer cites the helpers' steps like its own. They only read, behind the same guard, and count against the same limits; `aws-analyzer serve --no-helpers` turns them off, since they use more of the model.
+
+**Running now**, over the question box, counts what's at work. Click it for a line each: this question's helpers and what each is doing, its own steps, and your other sessions, each with a link and a stop button.
+
+To see it without an account, run `aws-analyzer demo` and ask *Look into each Lambda that failed, side by side*.
 
 ## Several questions at once { #sessions }
 

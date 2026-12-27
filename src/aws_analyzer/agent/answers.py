@@ -143,7 +143,7 @@ def limit_read(tool: str, reason: str, budget: Budget, *, needed: float | None =
     if raised is None:
         return None
     limit, now, to = raised
-    return BigRead(tool, what=f"This question has used its {limit.shown(now)} ({limit.what}), so {tool} can't run.",
+    return BigRead(tool, what=f"This question has used its {limit.shown(now)} ({limit.what}), so it can't read more.",
                    go=f"raise it to {limit.shown(to)} for this question and go on",
                    smaller="answer now with what it found", limit=reason, raise_to=to)
 

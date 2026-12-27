@@ -229,3 +229,24 @@ def test_a_saved_answer_keeps_its_case(view):  # noqa: F811
     assert answer.case.status == "harmless"
     again = answer_from_record(answer_record(answer))
     assert (again.case, again.prompt) == (answer.case, answer.prompt)
+
+
+def test_a_step_citing_a_helper_rests_on_the_reads_that_helper_made():
+    """
+    A helper's conclusion is a model's words, so its ref stands for the calls it made; one that read nothing backs
+    nothing.
+    """
+    helper = ToolCall("investigate", {"service": "lambda"}, result={"conclusion": "it broke"}, ref=5)
+    idle = ToolCall("investigate", {"service": "lambda"}, result={"conclusion": "no idea"}, ref=6)
+    read = ToolCall("function_errors", {"function": "etl"}, result={"errors": 19}, ref=7, within=5)
+    refused = ToolCall("function_logs", {"function": "etl"}, error="AccessDeniedException", ref=8, within=5)
+    calls = {call.ref: call for call in (helper, idle, read, refused)}
+    case = case_of({"headline": "It broke", "status": "found", "steps": [
+        {"id": "a", "title": "A change", "role": "cause", "evidence": [5]},
+        {"id": "b", "title": "An error", "evidence": [6]}]})
+
+    checked, problems = checked_case(case, calls, _nothing_unsaid)
+
+    assert [(step.evidence, step.is_guess) for step in checked.steps] == [((7,), False), ((), True)]
+    assert checked.status == "found"
+    assert any("[6]" in problem for problem in problems)

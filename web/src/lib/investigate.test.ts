@@ -17,7 +17,7 @@ const BAD = { headline: "19 calls failed", detail: "The last today", tone: "bad"
 
 function session(id: string, about: string): SessionLine {
   const plain = { title: id, state: "done" as const, more: "", questions: 1, ahead: 0, job: "", seconds: 1 };
-  return { id, about, ...plain, cost: null, updated: "" };
+  return { id, about, ...plain, cost: null, updated: "", helpers: 0 };
 }
 
 describe("a page's problems", () => {

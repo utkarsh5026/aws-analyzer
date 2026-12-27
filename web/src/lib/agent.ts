@@ -1,7 +1,7 @@
 /**
  * The Agent page's pure side: what it keeps of a question while the agent works (its words, its plan and each tool
  * call, merged as the steps arrive), the trail an answer shows of that work (its thoughts kept from when it was
- * watched), a call as written cut into coloured parts, how each AWS service an agent's call reads is shown, the refs an
+ * watched), that work in stretches with each helper agent's own steps, what runs now, how each AWS service an agent's call reads is shown, the refs an
  * answer's [n] markers name, and the numbers under an answer in words.
  */
 
@@ -46,6 +46,104 @@ export function applyStep(work: Work, step: AgentStep): Work {
 /** The calls in a piece of work, in order. */
 export function workCalls(work: Work): AgentCall[] {
   return work.items.flatMap((item) => (item.kind === "call" ? [item.call] : []));
+}
+
+/** A helper agent's work: the call that started it, and the steps it took itself. */
+export interface Helper {
+  call: AgentCall;
+  steps: AgentCall[];
+}
+
+/** A stretch of the work as it's drawn: the agent's words, steps of its own, or helpers it started side by side. */
+export type WorkBlock =
+  { kind: "message"; text: string } | { kind: "steps"; calls: AgentCall[] } | { kind: "helpers"; helpers: Helper[] };
+
+/**
+ * The work in stretches, in order: steps that follow each other together, and each helper with its own steps under it.
+ * A step whose helper isn't there is shown as the agent's own.
+ */
+export function workBlocks(items: WorkItem[]): WorkBlock[] {
+  const helpers = new Map<number, Helper>();
+  const blocks: WorkBlock[] = [];
+  for (const item of items) {
+    if (item.kind === "thinking") {
+      blocks.push({ kind: "message", text: item.text });
+      continue;
+    }
+    const { call } = item;
+    const owner = call.within ? helpers.get(call.within) : undefined;
+    const last = blocks.at(-1);
+    if (owner) {
+      owner.steps.push(call);
+    } else if (call.helper) {
+      const helper = { call, steps: [] };
+      helpers.set(call.ref, helper);
+      if (last?.kind === "helpers") last.helpers.push(helper);
+      else blocks.push({ kind: "helpers", helpers: [helper] });
+    } else if (last?.kind === "steps") {
+      last.calls.push(call);
+    } else {
+      blocks.push({ kind: "steps", calls: [call] });
+    }
+  }
+  return blocks;
+}
+
+/** Something running now in a question: a helper agent, or a step of the agent's own. */
+export interface RunningTask {
+  key: string;
+  isHelper: boolean;
+  title: string;
+  /** What it's doing, '' for a step, whose title says it. */
+  doing: string;
+  services: string[];
+}
+
+/** What a helper is doing now: its newest running step, else thinking. */
+export function helperDoing(steps: AgentCall[]): string {
+  const running = steps.filter((step) => step.state === "run").at(-1);
+  if (running) return sentence(running.words);
+  return steps.length ? "Thinking over what it found" : "Getting started";
+}
+
+/** What runs now in a question, its helpers first. */
+export function runningTasks(items: WorkItem[]): RunningTask[] {
+  const blocks = workBlocks(items);
+  const helpers = blocks.flatMap((block) => (block.kind === "helpers" ? block.helpers : []));
+  const steps = blocks.flatMap((block) => (block.kind === "steps" ? block.calls : []));
+  return [
+    ...helpers
+      .filter(({ call }) => call.state === "run")
+      .map(({ call, steps: own }) => ({
+        key: call.key,
+        isHelper: true,
+        title: call.helper?.task ?? "",
+        doing: helperDoing(own),
+        services: call.helper?.services ?? [],
+      })),
+    ...steps
+      .filter((call) => call.state === "run")
+      .map((call) => ({
+        key: call.key,
+        isHelper: false,
+        title: sentence(call.words),
+        doing: "",
+        services: call.services,
+      })),
+  ];
+}
+
+/** Words with a capital at the start. */
+export function sentence(words: string): string {
+  return `${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`;
+}
+
+/** 'Worked with 2 helpers · 6 steps' counts: a helper isn't a step, what it did is. */
+export function stepsLine(calls: AgentCall[]): string[] {
+  const helpers = calls.filter((call) => call.helper).length;
+  const parts = [count(calls.length - helpers, "step")];
+  if (helpers) parts.push(count(helpers, "helper"));
+  return parts;
 }
 
 /** A line drawing a service without an architecture icon is badged with, on its AWS category's colour. */
@@ -192,15 +290,15 @@ export function seconds(amount: number): string {
   return `${minutes}m ${String(Math.round(amount % SECONDS_PER_MINUTE)).padStart(2, "0")}s`;
 }
 
-/** One part of the line under an answer ('4 tool calls'), toned when it's about something that went wrong. */
+/** One part of the line under an answer ('4 steps'), toned when it's about something that went wrong. */
 export interface NumberPart {
   text: string;
   tone: "" | "warn" | "bad";
 }
 
-/** The numbers under an answer, as one line's parts: tool calls, AWS reads, tokens, cost and time. */
-export function numbersLine(numbers: AgentNumbers): NumberPart[] {
-  const calls = count(numbers.calls, "tool call");
+/** The numbers under an answer, as one line's parts: steps (a helper is not one), AWS reads, tokens, cost and time. */
+export function numbersLine(numbers: AgentNumbers, helpers = 0): NumberPart[] {
+  const calls = count(numbers.calls - helpers, "step");
   const reads = count(numbers.aws_reads, "AWS read");
   return [
     { text: numbers.failed ? `${calls} (${numbers.failed} failed)` : calls, tone: numbers.failed ? "warn" : "" },
@@ -212,14 +310,14 @@ export function numbersLine(numbers: AgentNumbers): NumberPart[] {
 }
 
 /**
- * What the folded trail of an answer says: 'Worked for 4.2s · 3 tool calls', with how many failed or weren't run,
- * or 'Answered in 4.2s without a tool call'.
+ * What the folded trail of an answer says: 'Worked for 4.2s · 3 steps · 2 helpers', with how many failed or weren't
+ * run, or 'Answered in 4.2s without looking anything up'.
  */
 export function workedLine(calls: AgentCall[], took: number): string {
-  if (!calls.length) return `Answered in ${seconds(took)} without a tool call`;
+  if (!calls.length) return `Answered in ${seconds(took)} without looking anything up`;
   const failed = calls.filter((call) => call.state === "err").length;
   const skipped = calls.filter((call) => call.state === "off").length;
-  const parts = [`Worked for ${seconds(took)}`, count(calls.length, "tool call")];
+  const parts = [`Worked for ${seconds(took)}`, ...stepsLine(calls)];
   if (failed) parts.push(`${failed} failed`);
   if (skipped) parts.push(`${skipped} not run`);
   return parts.join(" · ");
@@ -255,50 +353,12 @@ export function trailOf(calls: AgentCall[], watched: WorkItem[] = []): WorkItem[
   return items;
 }
 
-/** What a part of a call as written is, for its colour: the names CodeMirror's `tok-*` classes give. */
-export type CallPartKind = "" | "function" | "propertyName" | "string" | "number" | "bool" | "operator";
-
-/** A piece of a call as written. */
-export interface CallPart {
-  text: string;
-  kind: CallPartKind;
-}
-
-const CALL_TOKEN = new RegExp(
-  [
-    String.raw`('(?:[^'\\]|\\.)*'?|"(?:[^"\\]|\\.)*"?)`,
-    String.raw`([A-Za-z_]\w*)(?=\s*\()`,
-    String.raw`([A-Za-z_]\w*)(?=\s*=(?!=))`,
-    String.raw`\b(True|False|None)\b`,
-    String.raw`([A-Za-z_]\w*)`,
-    String.raw`(-?\d+(?:\.\d+)?)`,
-    String.raw`([()[\]{},=:])`,
-  ].join("|"),
-  "g",
-);
-const TOKEN_KINDS: CallPartKind[] = ["string", "function", "propertyName", "bool", "", "number", "operator"];
-
-/** A tool call as written ("function_errors('etl', since='24h')") cut into parts to colour, the way Python reads it. */
-export function callParts(call: string): CallPart[] {
-  const parts: CallPart[] = [];
-  let at = 0;
-  for (const match of call.matchAll(CALL_TOKEN)) {
-    const start = match.index ?? 0;
-    if (start > at) parts.push({ text: call.slice(at, start), kind: "" });
-    const group = match.slice(1).findIndex((value) => value !== undefined);
-    parts.push({ text: match[0], kind: TOKEN_KINDS[group] ?? "" });
-    at = start + match[0].length;
-  }
-  if (at < call.length) parts.push({ text: call.slice(at), kind: "" });
-  return parts;
-}
-
 /** Whether a turn went wrong in a way the page should say first: the model or loop failed, or it stopped short. */
 export function troubleOf(turn: AgentTurn): string {
   if (turn.error) return turn.error;
   if (turn.stopped === "stopped") return "Stopped: it answered with what it had read by then.";
   if (turn.stopped)
-    return `It stopped at its budget (${turn.stopped.replace("_", " ")}): the answer leaves out what it didn't read.`;
+    return `It stopped at its budget (${turn.stopped === "tool_calls" ? "steps" : turn.stopped.replace("_", " ")}): the answer leaves out what it didn't read.`;
   return "";
 }
 

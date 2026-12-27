@@ -295,14 +295,24 @@ class _Checking:
 
     def backing(self, evidence: Iterable[int], what: str) -> tuple[int, ...]:
         """
-        The refs among `evidence` whose calls can back `what`.
+        The refs whose calls can back `what`, among `evidence`: a helper's is the reads that helper made.
         """
-        kept = tuple(ref for ref in evidence if _shows(self.calls.get(ref)))
-        lost = [ref for ref in evidence if ref not in kept]
+        shown = {ref: self._reads_behind(ref) for ref in evidence}
+        kept = tuple(dict.fromkeys(read for reads in shown.values() for read in reads))
+        lost = [ref for ref, reads in shown.items() if not reads]
         if lost:
             named = ", ".join(f"[{ref}]" for ref in lost)
             self.problems.append(f"{what} cites {named}, which is no read of yours that worked.")
         return kept
+
+    def _reads_behind(self, ref: int) -> list[int]:
+        """
+        The reads that worked behind a ref: the call itself, or for a task handed to a helper, the calls it made.
+        """
+        call = self.calls.get(ref)
+        if call is not None and call.is_investigation:
+            return [made.ref for made in self.calls.values() if made.within == ref and _shows(made)]
+        return [ref] if _shows(call) else []
 
     def step(self, step: CaseStep) -> CaseStep:
         named = f"Step {step.id!r}"
