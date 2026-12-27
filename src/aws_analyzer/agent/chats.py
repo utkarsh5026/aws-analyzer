@@ -34,6 +34,7 @@ from .answers import AgentAnswer, AgentFinding, BigRead, PlanStep, ToolCall
 from .cases import case_of
 from .grounding import Recheck
 from .llm import Rates
+from .made_files import AgentFile
 from .pages import AgentPage
 from .workspace.charts import Chart
 
@@ -163,6 +164,15 @@ def _page(record: dict[str, Any]) -> AgentPage:
     return page
 
 
+def _file(record: dict[str, Any]) -> AgentFile:
+    """
+    A saved file the agent made, with its bytes and the id it was served by; fields a newer record has and this version
+    doesn't know are left out.
+    """
+    known = {name: value for name, value in record.items() if name in AgentFile.__dataclass_fields__}
+    return AgentFile(**{**known, "data": _picture(record.get("data"))})
+
+
 def _tool_call(record: dict[str, Any]) -> ToolCall:
     """
     A saved tool call, with its asks; fields a newer record has and this version doesn't know are left out.
@@ -213,6 +223,7 @@ def answer_from_record(text: str) -> AgentAnswer:
         plan=[PlanStep(**step) for step in record.get("plan") or []],
         charts=[Chart(**{**chart, "data": _picture(chart.get("data"))}) for chart in record.get("charts") or []],
         pages=[_page(page) for page in record.get("pages") or [] if isinstance(page, dict)],
+        files=[_file(file) for file in record.get("files") or [] if isinstance(file, dict)],
         case=case_of(record.get("case")),
         prompt=str(record.get("prompt") or ""),
         aws_calls=dict(record.get("aws_calls") or {}),

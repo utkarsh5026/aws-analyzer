@@ -65,6 +65,7 @@ from .chats_panel import _CHATS_CSS, _ChatsPanel
 from .drawer import _DRAWER_CSS, Target, _focus_html, focus_questions, target_for
 from .mcp_panel import _MCP_CSS, _McpPanel, mcp_button_label
 from .memory_panel import _MEMORY_CSS, _MemoryPanel
+from .saving_commands import _file_links, _files_blocks
 from .model_panel import _PANEL_CSS, _ModelPanel, shown_model
 from .tool_words import _TOOL_WORDS
 
@@ -1361,6 +1362,9 @@ class _AgentChat(_Window):
             parts.append(f'<div class="ag-ans">{mark}{_answer_text_html(answer.text, refs)}</div>')
         if answer.charts:
             parts.append(f'<div class="ag-charts">{_blocks_html([_Charts(answer.charts)], root=_ROOT)}</div>')
+        if answer.files:
+            shown = [*_files_blocks(answer), *_file_links(answer)]
+            parts.append(f'<div class="ag-charts">{_blocks_html(shown, view.max_rows, root=_ROOT)}</div>')
         if not answer.text and not answer.error:
             parts.append(_blocks_html([_Note("The agent stopped before it wrote an answer: the steps above show what "
                                              "it read.", "warn")], root=_ROOT))

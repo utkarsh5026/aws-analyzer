@@ -18,7 +18,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.deps import _require
 from ..._kit.errors import _error_code
-from ..._kit.fmt import parse_size
+from ..._kit.fmt import human_size, parse_size
 
 from ..helpers import KB, MB, parse_s3_uri, s3_uri
 from ..prices import ARCHIVE_CLASSES
@@ -35,6 +35,14 @@ from ..analysis.duplicates import _UNREADABLE_REASONS
 from ..analysis.details import FileDetails, _describe_into, _error_text
 from .threads import _pool_size, _run_in_threads
 from .streams import _BlockReader, _BodyReader, _RangeReader, _ReadBudget, _stopped
+
+
+def _refuse_past(rows: int, max_rows: int, key: str) -> None:
+    """
+    ValueError when a file holds more rows than are read whole.
+    """
+    if rows > max_rows:
+        raise ValueError(f"{key} holds {rows:,} rows, more than the {max_rows:,} that are read whole")
 
 
 class _FileReads:
@@ -490,6 +498,36 @@ class _FileReads:
             f"Can't tell how to read {key!r} as a table; pass fmt='csv'|'tsv'|'psv'|'json'|'jsonl'|"
             "'parquet'|'orc'|'arrow'|'avro'|'excel'|'npy'"
         )
+
+    def read_data(self, uri: str, *, max_bytes: int, max_rows: int) -> Any:
+        """
+        Everything a data file holds, with the values the file itself has (a whole number with gaps stays whole, where
+        a DataFrame makes it a float): the rows of a parquet, orc, feather or avro file as dicts, a workbook's as
+        {sheet: rows}. ValueError for another format, or a file over `max_bytes` or `max_rows`: it's never read in part.
+        """
+        bucket, key = parse_s3_uri(uri)
+        fmt, codec = detect_format(key)
+        size = self.client.head_object(Bucket=bucket, Key=key)["ContentLength"]
+        if size > max_bytes:
+            raise ValueError(f"{key} is {human_size(size)}, more than the {human_size(max_bytes)} that's read whole")
+        if fmt in ("parquet", "orc", "arrow"):
+            with self._random_access(bucket, key, codec) as handle:
+                table = _read_arrow_table(fmt, handle, None, None)
+            _refuse_past(table.num_rows, max_rows, key)
+            return table.to_pylist()
+        if fmt == "avro":
+            records = self.read_avro(uri, compression=codec or "")
+            _refuse_past(len(records), max_rows, key)
+            return records
+        if fmt != "excel":
+            raise ValueError(f"Can't read {key!r} as rows: parquet, orc, feather, avro and Excel files can be")
+        pd = _require("pandas", "Reading a workbook")
+        with self._random_access(bucket, key, codec) as handle:
+            sheets = pd.read_excel(handle, sheet_name=None, dtype=object, keep_default_na=False)
+        _refuse_past(sum(len(sheet) for sheet in sheets.values()), max_rows, key)
+        return {str(name): [{str(column): None if value is pd.NaT or value == "" else value
+                             for column, value in row.items()} for row in sheet.to_dict("records")]
+                for name, sheet in sheets.items()}
 
     def _seekable(
         self, bucket: str, key: str, *, buffer_size: int = MB
