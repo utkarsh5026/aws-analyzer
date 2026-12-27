@@ -23,6 +23,7 @@ const LEADING_CHECKS: Record<string, string[]> = {
   function: ["explain", "health"],
   code: ["explain-code", "explain"],
   errors: ["why-failing", "what-changed"],
+  changes: ["what-changed", "why-failing"],
   run: ["why-failing"],
   logs: ["why-failing", "unusual"],
   performance: ["slow", "throttles"],
@@ -83,6 +84,8 @@ function functionTabParts(tab: string, args: Record<string, string>): FocusPart[
   if (tab === "logs" && args.search) parts.push(part("search", args.search));
   if (tab === "code" && args.file) parts.push(part("file", args.file, baseName(args.file)));
   if (tab === "code" && args.file && args.line) parts.push(part("line", args.line, `line ${args.line}`));
+  if (tab === "changes" && args.old) parts.push(part("old_version", args.old, `from ${args.old}`));
+  if (tab === "changes" && args.new) parts.push(part("new_version", args.new, `to ${args.new}`));
   if (tab === "code" && args.symbol) parts.push(part("symbol", args.symbol));
   return parts;
 }
@@ -90,7 +93,7 @@ function functionTabParts(tab: string, args: Record<string, string>): FocusPart[
 /** The kind a function's tab is, as the explorer's focus names it (Cost reads as the function as a whole). */
 function functionKind(tab: string, args: Record<string, string>): string {
   if (tab === "logs") return args.request ? "run" : "logs";
-  if (tab === "errors" || tab === "performance" || tab === "code") return tab;
+  if (tab === "errors" || tab === "performance" || tab === "code" || tab === "changes") return tab;
   return "function";
 }
 

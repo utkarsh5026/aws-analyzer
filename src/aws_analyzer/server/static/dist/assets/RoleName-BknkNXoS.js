@@ -1,0 +1,1 @@
+import{Lg as e,Wd as t,Wg as n,ei as r}from"./main-BqB4DBr9.js";n();function i({role:n}){return n?r(`a`,{href:t(n.split(`/`).at(-1)??n),children:r(`code`,{children:n})}):r(e,{children:`none`})}export{i as t};

@@ -17,8 +17,7 @@ import { monthlyMoney, runTime } from "../../lib/functionList";
 import { asksOf, type NimAsk } from "../../lib/nimAnswers";
 import { actionLabel, type ChartDay, chartDays, monthlyTotal, overviewActionRoute } from "../../lib/overview";
 import { hasFailures } from "../../lib/overviewCharts";
-import { functionPage, LAMBDA, PERFORMANCE_TAB, pageForAction } from "../../lib/pages";
-import { routeFor } from "../../lib/route";
+import { CHANGES_TAB, functionPage, LAMBDA, PERFORMANCE_TAB, pageForAction } from "../../lib/pages";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
@@ -72,7 +71,7 @@ function failingAsks(page: FunctionPage, address: string): NimAsk[] {
 function verdictLinks(page: FunctionPage, name: string): VerdictLink[] {
   const links = [];
   if (page.change?.worse) {
-    links.push({ label: "What changed", href: routeFor(LAMBDA, "diff", { name, run: "1" }), isPrimary: false });
+    links.push({ label: "What changed", href: functionPage(name, CHANGES_TAB), isPrimary: false });
   }
   if (isFailing(page)) {
     links.push({ label: "Errors by cause", href: functionPage(name, ERRORS_TAB), isPrimary: true });

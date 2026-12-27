@@ -23,6 +23,7 @@ Questions it answers
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [What's in its code, and where is something used?](#code) <span class="how">its Code tab</span>
 -   [Read several of its files side by side?](#code-editor) <span class="how">Open in editor, or Ctrl P</span>
+-   [It worked last week. What changed?](#changes) <span class="how">its Changes tab</span>
 -   [What's running in Lambda right now?](#live) <span class="how">Lambda › Running now</span>
 
 </div>
@@ -186,6 +187,36 @@ etl.py on line 22, with db.py beside it and the lines worth a look on the left.
 ??? more "What it reads"
 
     `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=`, `.../code/symbol?symbol=` and `.../code/marks`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file, searching or marking reads nothing new from AWS. Nothing in it is run: Python names and the lines worth marking are found by reading the code with Python's `ast`, as `how_it_works()` does. The editor is [CodeMirror](https://codemirror.net), read-only, loaded only when a file is first shown, with each language's support loaded when a file in it is.
+
+### What changed: the Changes tab { #changes }
+
+The Changes tab compares two versions of a function line by line, and says first whether the change can break it by itself.
+{ .gist }
+
+![orders-etl's Changes tab: version 1 compared with $LATEST; the verdict It now calls DynamoDB PutItem, which it didn't before; its versions on a line, v1 and $LATEST joined; then 2 of 7 files changed, +3 −1 lines, no libraries, 1 new AWS call and 1 setting; and the new call with the permission its role needs, dynamodb:PutItem](../images/browser-changes-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Changes tab: version 1 compared with $LATEST; the verdict It now calls DynamoDB PutItem, which it didn't before; its versions on a line, v1 and $LATEST joined; then 2 of 7 files changed, +3 −1 lines, no libraries, 1 new AWS call and 1 setting; and the new call with the permission its role needs, dynamodb:PutItem](../images/browser-changes-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's code now, against the version before it.
+{ .muted }
+
+![Further down the tab: the two changed files on the left, etl.py open beside them with the lines added in green, line 22's table.put_item with a note under it that its role needs dynamodb:PutItem, and the environment variable ORDERS_TABLE as set where it wasn't](../images/browser-changes-code-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Further down the tab: the two changed files on the left, etl.py open beside them with the lines added in green, line 22's table.put_item with a note under it that its role needs dynamodb:PutItem, and the environment variable ORDERS_TABLE as set where it wasn't](../images/browser-changes-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+The file that changed, with the permission its new line needs.
+{ .muted }
+
+- **It starts with the code now (`$LATEST`) against the newest published version that's different.** Pick any two in the lists, or click a version on the line to see what it changed from the one before. A dashed dot is a version published with the same code.
+- **The verdict names what fails runs by itself first:** a Python file with a syntax error it didn't have, or an environment variable taken out that the code still reads. Then AWS calls the code didn't make before, its files, its libraries, or only its settings.
+- **Each changed file is a click away**, handler's file first. *Open in Code* shows the whole file. The versions and the file are in the address, so a link brings someone to the same comparison.
+- **Overview's *What changed* opens it** when calls fail more often since the last change.
+
+!!! tip "Worth knowing"
+
+    Lambda keeps the code of published versions only. A function with none has nothing to compare: the tab gives the `aws lambda publish-version` command to run after each deploy from now on.
+
+??? more "What it reads"
+
+    `GET /api/lambda_functions/functions/<name>/changes?old=&new=`: the function's versions, both versions' settings, and both deployment packages from the short-lived links Lambda's GetFunction gives, as `diff()` does. Nothing in them is run. Environment variables are compared by name, their values never shown, and a secrets file (`.env`) is only said to differ.
 
 ### Why it's failing: the Errors tab { #errors }
 

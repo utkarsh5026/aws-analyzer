@@ -1760,6 +1760,12 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
   closing Go to, then the name, then the editor. file=, line=, q=, symbol=, editor= and beside= are in the address.
+- `lambda_changes.py`: a function's Changes tab (route in `app.py`'s `_add_code_routes`, imported on first use): `GET
+  /api/lambda_functions/functions/<name>/changes?old=&new=` (`ChangesPage`: `diff()`, by default `$LATEST` against the
+  newest version with different code), over the pure `lambda_functions/analysis/version_changes.py` (`changes_verdict`,
+  what fails runs by itself first; `changes_passing`, `version_stops`, `telling_file`). The page is
+  `web/src/ui/lambda/ChangesTab.tsx`, loaded with import() by `LazyChangesTab.tsx`, with `DiffView.tsx`, a file's unified
+  diff with each side coloured on its own (pure side `lib/changes.ts`); old=, new= and file= are in the address.
 - `lambda_invoke.py`: a function's Invoke tab (routes in `invoke_routes.py`, imported on first use): `GET
   /api/lambda_functions/functions/<name>/invoke/setup` (`InvokeSetup`: what it can run, `$LATEST`, aliases and
   versions, and the events to start from, `lambda_functions/analysis/invoke_story.py`'s `starting_events`: the ones its
@@ -2362,7 +2368,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
-  function into its tab, `openRoute` / `pageForCommand` send links and old addresses of every Lambda command but `diff` and `how_it_works`, which have no page yet, to their tab, `lambdaPlaceOfCommand`) has Overview
+  function into its tab, `openRoute` / `pageForCommand` send links and old addresses of every Lambda command but `how_it_works`, which has no page yet, to their tab, `lambdaPlaceOfCommand`) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
   (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,
