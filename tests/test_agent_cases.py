@@ -62,6 +62,15 @@ def test_a_step_no_read_shows_is_a_guess(evidence):
     assert any("change" in problem for problem in problems)
 
 
+def test_a_read_missing_a_part_shows_what_it_did_read_and_rules_nothing_out():
+    partial = ToolCall("state_machine_details", {"state_machine": "refunds"}, error="lambda: AccessDeniedException",
+                       result={"states_total": 2, "errors": {"lambda": "AccessDeniedException"}}, ref=1)
+    sent = {"headline": "It waits", "status": "found", "steps": [_step("wait", "cause", evidence=[1])],
+            "ruled_out": [{"text": "Too little memory", "evidence": [1]}]}
+    case, _ = checked_case(case_of(sent), {1: partial}, _nothing_unsaid)
+    assert (case.status, case.steps[0].is_guess, case.ruled_out) == ("found", False, ())
+
+
 def test_a_cause_a_read_shows_is_found():
     case, problems = _checked({"steps": [_step("change", "cause", evidence=[1])]})
     assert (case.status, case.steps[0].is_guess, problems) == ("found", False, [])

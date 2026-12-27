@@ -23,6 +23,8 @@ from test_web_page import (  # noqa: F401
 
 ORDERS = "#/lambda_functions/@function/orders-etl"
 ACME_PROD = "#/vpc/@vpc/acme-prod"
+PIPELINE = "#/stepfunctions/@machine/order-pipeline"
+BROKEN_ORDER = "#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline"
 HEALTHY = "#/lambda_functions/@function/support-agent-actions"
 ANSWER_MS = 30_000
 HELD_SECONDS = 20
@@ -201,3 +203,36 @@ def test_a_vpc_where_nothing_runs_is_looked_at_deeper(page, served):  # noqa: F8
     page.locator(".aa-iv-ask").wait_for(timeout=ANSWER_MS)
 
     expect(page.locator(".aa-iv-standing")).to_have_text("Nothing to fix")
+
+
+def test_a_state_machines_failures_are_followed_into_the_function_behind_them(page, served):  # noqa: F811
+    _open(page, served, PIPELINE)
+    _investigate(page, "didn't succeed")
+
+    expect(page.locator(".aa-iv-standing")).to_have_text("Cause found")
+    expect(page.locator(".aa-iv-step.aa-cause")).to_contain_text("orders-etl began to need customer_id")
+    expect(page.locator(".aa-iv-fixes .aa-cc").last).to_contain_text("aws stepfunctions redrive-execution")
+
+    page.locator(".aa-pagetabs a", has_text="Definition").click()
+    expect(page.locator(".aa-iv-line")).to_contain_text("Investigate order-pipeline")
+
+
+def test_a_cause_on_the_failures_tab_is_investigated_there(page, served):  # noqa: F811
+    _open(page, served, f"{PIPELINE}?tab=failures")
+    page.locator(".aa-iv-one").first.click()
+    page.locator(".aa-iv-ask").wait_for(timeout=ANSWER_MS)
+
+    expect(page.locator(".aa-iv")).to_have_count(1)
+    expect(page.locator(".aa-iv-title")).to_contain_text("Orders without a customer_id break it")
+
+
+def test_an_execution_is_investigated_on_its_own_page_only(page, served):  # noqa: F811
+    _open(page, served, f"{PIPELINE}?tab=executions&execution=ord-7f3a")
+    expect(page.locator(".aa-sfn-inspector .aa-ov-verdict")).to_be_visible(timeout=ANSWER_MS)
+    expect(page.locator(".aa-sfn-inspector .aa-iv-top")).to_have_count(0)
+
+    _open(page, served, BROKEN_ORDER)
+    expect(page.locator(".aa-iv-top")).to_have_text("Investigate")
+    page.locator(".aa-iv-top").click()
+    page.locator(".aa-iv-ask").wait_for(timeout=ANSWER_MS)
+    expect(page.locator(".aa-iv-title")).to_contain_text("Orders without a customer_id break it")

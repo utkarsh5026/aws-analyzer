@@ -47,7 +47,7 @@ Three work at a time, and the next ones wait in line. All of them share a limit 
 
 ## Have it find a cause { #investigate }
 
-On a Lambda function's or a VPC's page, **Investigate** on a problem has the agent find what's behind it, and shows the case right there.
+On a Lambda function's, a state machine's or a VPC's page, **Investigate** on a problem has the agent find what's behind it, and shows the case right there.
 { .gist }
 
 It's a session like any other, so it's listed here too, with everything it read, and you can ask it more. [What a case shows](lambda.md#investigate) is in Lambda's guide.

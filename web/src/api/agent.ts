@@ -418,6 +418,10 @@ export interface InvestigationAsked {
   issues: { level: string; text: string }[];
   clicked: number;
   about: string;
+  /** The page's kind when it isn't its service's usual one, with the address that finds it and what it's called. */
+  page?: string | undefined;
+  address?: string | undefined;
+  title?: string | undefined;
 }
 
 /** Starts a session that investigates what a page shows. */

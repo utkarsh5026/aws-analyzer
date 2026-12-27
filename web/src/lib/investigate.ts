@@ -31,11 +31,15 @@ export function earlierOnes(own: SessionLine[], shown: string): SessionLine[] {
   return own.filter((session) => session.id !== shown).slice(0, EARLIER_MOST);
 }
 
-/** What a page says is wrong: its findings, else its verdict when that's a warning. */
+/**
+ * What a page says is wrong: its findings, else its verdict when that's a warning. A verdict that something failed goes
+ * with findings that don't warn of it, which are then only what else to know.
+ */
 export function issuesOf(findings: { level: string; message: string }[], verdict: Verdict): Issue[] {
-  if (findings.length) return findings.map((finding) => ({ level: finding.level, text: finding.message }));
-  const isWrong = verdict.tone === "warn" || verdict.tone === "bad";
-  return isWrong ? [{ level: "warn", text: verdictText(verdict) }] : [];
+  const found = findings.map((finding) => ({ level: finding.level, text: finding.message }));
+  const isLeftOut = verdict.tone === "bad" && !found.some((issue) => issue.level === "warn");
+  const isAllThereIs = verdict.tone === "warn" && !found.length;
+  return isLeftOut || isAllThereIs ? [...found, { level: "warn", text: verdictText(verdict) }] : found;
 }
 
 export interface Verdict {
@@ -57,6 +61,12 @@ export function topLabel(issues: Issue[]): string {
 export function causeIssue(cause: { kind: string; message: string; count: number; state_says: string }): Issue {
   const times = cause.count === 1 ? "once" : `${cause.count} times`;
   return { level: "warn", text: `${cause.kind} happened ${times} in its logs, ${cause.state_says}: ${cause.message}` };
+}
+
+/** A kind of failure of a state machine as a problem to look into. */
+export function failureIssue(failure: { title: string; count: number; cause: string }): Issue {
+  const times = failure.count === 1 ? "1 execution" : `${failure.count} executions`;
+  return { level: "warn", text: `${failure.title} (${times})${failure.cause ? `: ${failure.cause}` : ""}` };
 }
 
 /** How a case stands once nothing works on it any more: one that still says it's looking was cut short. */

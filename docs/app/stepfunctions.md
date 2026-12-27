@@ -39,6 +39,25 @@ A state machine's *Failures* tab names the failure to start with, then says what
 
 It reads the newest 50 failed executions, and says so when there were more. An Express workflow's failures come from its log group, so it needs logging on.
 
+## What's behind a problem: Investigate { #investigate }
+
+**Investigate**, on any problem a state machine's page shows, has the agent look for its cause and tell you what to do, without leaving the page.
+{ .gist }
+
+![Investigate on order-pipeline: Cause found, orders without a customer_id break it since orders-etl last changed; a map from the change to the function and an order that came without a customer_id, through LoadOrders failing with KeyError, to a customer who has paid for an order that wasn't loaded; then the changed line, finding what sends such orders and the command that redrives the execution, beside what this doesn't explain and what was ruled out](../images/browser-investigate-sfn-light.webp#only-light){ width="984" height="861" loading=lazy }
+![Investigate on order-pipeline: Cause found, orders without a customer_id break it since orders-etl last changed; a map from the change to the function and an order that came without a customer_id, through LoadOrders failing with KeyError, to a customer who has paid for an order that wasn't loaded; then the changed line, finding what sends such orders and the command that redrives the execution, beside what this doesn't explain and what was ruled out](../images/browser-investigate-sfn-dark.webp#only-dark){ width="984" height="861" loading=lazy }
+
+Why some orders fail at LoadOrders, on demo data.
+{ .muted }
+
+It follows a failure into the Lambda function behind it: its run, its errors and its last change. It also compares the execution with one that worked.
+
+- **Beside the verdict**, the button takes every problem together, or reads *Look deeper* when nothing is wrong.
+- **On the *Failures* tab**, each cause has its own.
+- **On an execution's own page**, it looks into that execution alone.
+
+It only reads: the commands, a redrive included, are yours to run. Where an execution's history or logs are gone, it says what it couldn't check. [What a case shows](lambda.md#investigate) is in Lambda's guide.
+
 ## One execution, in a tab of its own { #execution }
 
 *Own tab* puts one Step Functions execution on a page made for a wide screen. Its *Steps* tab has everything about each step in one view.

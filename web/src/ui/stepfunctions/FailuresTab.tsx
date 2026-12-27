@@ -30,11 +30,13 @@ import {
   placeIn,
   redriveCommands,
 } from "../../lib/failures";
+import { failureIssue, type Issue } from "../../lib/investigate";
 import { machinePage, secondsWords, shareWords } from "../../lib/machinePage";
 import { asksOf } from "../../lib/nimAnswers";
 import { functionPage } from "../../lib/pages";
 import { AXIS, Command, MONO, PANEL, PANEL_HEAD } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
+import { InvestigateOne } from "../investigate/Investigations";
 import { B_NOTE, OV_ENTER, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { CAUSE, LAMBDA, RANK, RUN, STATE } from "../overview/causeLook";
@@ -348,7 +350,16 @@ function Executions({ failure, machine, days }: { failure: FailureCase; machine:
   );
 }
 
-function CauseDetail({ failure, machine, days }: { failure: FailureCase; machine: string; days: DayWindow }) {
+interface CauseDetailProps {
+  failure: FailureCase;
+  machine: string;
+  days: DayWindow;
+  /** Every cause as a problem to look into, and this one's number among them, from 1. */
+  issues: Issue[];
+  number: number;
+}
+
+function CauseDetail({ failure, machine, days, issues, number }: CauseDetailProps) {
   const redrive = redriveCommands(failure);
   return (
     <section class={`${PANEL} aa-sfn-cause-detail`} aria-label={failure.title}>
@@ -361,6 +372,9 @@ function CauseDetail({ failure, machine, days }: { failure: FailureCase; machine
           {failure.cause}
         </pre>
       ) : null}
+      <div class="tw:mb-3.5">
+        <InvestigateOne issues={issues} clicked={number} />
+      </div>
       <h4 class={GROUP}>What to do</h4>
       <ol class="tw:m-0 tw:pl-[18px] tw:text-[.88rem] tw:leading-[1.6] tw:[&>li+li]:mt-1">
         {failure.steps.map((step) => (
@@ -411,11 +425,13 @@ function verdictLinks(failure: FailureCase | undefined, machine: string, days: D
 
 function Body({ tab, days, cause }: { tab: Tab; days: DayWindow; cause: string }) {
   const picked = pickedCase(tab.cases, cause);
+  const issues = tab.cases.map(failureIssue);
   const pick = (failure: FailureCase) => location.replace(failureRoute(tab.machine, failure.key, days));
   return (
     <>
       <VerdictPanel
         verdict={tab.verdict}
+        issues={issues}
         asks={tab.unsuccessful ? asksOf(tab.answers) : []}
         links={verdictLinks(tab.cases[0], tab.machine, days)}
       />
@@ -444,7 +460,14 @@ function Body({ tab, days, cause }: { tab: Tab; days: DayWindow; cause: string }
                 />
               ))}
             </section>
-            <CauseDetail key={picked.key} failure={picked} machine={tab.machine} days={days} />
+            <CauseDetail
+              key={picked.key}
+              failure={picked}
+              machine={tab.machine}
+              days={days}
+              issues={issues}
+              number={tab.cases.indexOf(picked) + 1}
+            />
           </div>
         </>
       ) : null}

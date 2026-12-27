@@ -40,6 +40,7 @@ import fake_s3_lake
 import fake_live_execution
 import fake_logs
 import fake_stepfunctions
+from fake_sfn_investigator import AcmeWorkflows
 
 from aws_analyzer import __version__
 from aws_analyzer._kit.blocks import _Title
@@ -128,7 +129,9 @@ def _demo_views() -> dict:
     demo.seed_dynamodb()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
-    SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3", "vpc"],
+    SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
+    workflows = AcmeWorkflows(SERVED_VIEWS["stepfunctions"].core)
+    SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3", "vpc", workflows],
                                      lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
     SERVED_AGENT["view"].core._clients["bedrock"] = bedrock_clients["clients"]["bedrock"]
     s3_core = S3Analyzer(region="us-east-1")
@@ -269,7 +272,6 @@ def served() -> Iterator[str]:
         _demo_module().seed_vpc()
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
-        SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         SERVED_VIEWS["opensearch"] = _opensearch_view()
         SERVED_VIEWS["athena"] = _athena_view()
         SERVED_VIEWS["ecs"] = _ecs_view()

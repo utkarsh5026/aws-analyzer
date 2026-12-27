@@ -117,6 +117,7 @@ packages = ["src/aws_analyzer"]
 "tests/fake_redshift.py" = "aws_analyzer/server/demo_data/fake_redshift.py"
 "tests/fake_case_parts.py" = "aws_analyzer/server/demo_data/fake_case_parts.py"
 "tests/fake_investigator.py" = "aws_analyzer/server/demo_data/fake_investigator.py"
+"tests/fake_sfn_investigator.py" = "aws_analyzer/server/demo_data/fake_sfn_investigator.py"
 "tests/fake_vpc_investigator.py" = "aws_analyzer/server/demo_data/fake_vpc_investigator.py"
 "tests/fake_live_execution.py" = "aws_analyzer/server/demo_data/fake_live_execution.py"
 "tests/fake_logs.py" = "aws_analyzer/server/demo_data/fake_logs.py"

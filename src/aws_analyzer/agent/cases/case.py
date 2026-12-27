@@ -273,13 +273,18 @@ def case_of(sent: Any) -> AgentCase | None:
 
 def _shows(call: ToolCall | None) -> bool:
     """
-    Whether a call can back a step: it ran, worked, and is a read rather than the agent's own words.
+    Whether a call can back a step: it ran, returned something, and is a read rather than the agent's own words. One
+    that couldn't read a part of it (its result's `errors`) still shows what it did read.
     """
-    return call is not None and call.ok and not call.is_own_words
+    if call is None or call.is_own_words:
+        return False
+    result = call.result if isinstance(call.result, dict) else {}
+    is_partial = call.refused is None and bool(result.get("errors")) and "error" not in result
+    return call.ok or is_partial
 
 
 def _is_whole(call: ToolCall) -> bool:
-    return not (call.coverage or {}).get("cut_short")
+    return call.ok and not (call.coverage or {}).get("cut_short")
 
 
 class _Checking:

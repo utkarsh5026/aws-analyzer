@@ -42,7 +42,8 @@ class PageIssue:
 class CaseRequest:
     """
     An investigation to make: the kind of thing ('Lambda function'), its name and region, the page's verdict, the
-    problems it shows, and which of them was clicked (its number, from 1; 0 for all of them).
+    problems it shows, and which of them was clicked (its number, from 1; 0 for all of them). `title` is what the page calls it, when its name is
+    an ARN.
     """
 
     kind: str
@@ -51,6 +52,7 @@ class CaseRequest:
     verdict: str = ""
     issues: tuple[PageIssue, ...] = ()
     clicked: int = 0
+    title: str = ""
 
     @property
     def issue(self) -> PageIssue | None:
@@ -71,11 +73,12 @@ def case_label(request: CaseRequest) -> str:
     """
     The question as the conversation shows it: 'Investigate orders-etl: 3 runs timed out'.
     """
+    called = request.title or request.name
     if request.issue is not None:
-        return f"Investigate {request.name}: {_headline(request.issue.text)}"
+        return f"Investigate {called}: {_headline(request.issue.text)}"
     if any(issue.level == "warn" for issue in request.issues):
-        return f"Investigate everything wrong with {request.name}"
-    return f"Look deeper into {request.name}"
+        return f"Investigate everything wrong with {called}"
+    return f"Look deeper into {called}"
 
 
 def _page_data(request: CaseRequest) -> str:

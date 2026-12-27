@@ -45,6 +45,16 @@ export function executionPage(machine: string, execution: ExecutionRef, step = "
   });
 }
 
+/** The execution as the agent is asked about it: a name its tools take, and the page it's on. */
+export function investigatedAs(route: Route): {
+  name: string;
+  page: { kind: string; address: string; title: string };
+} {
+  const { machine = "", ref = "", started = "" } = route.args;
+  const address = executionPage(machine, { name: route.name, arn: ref, start: started });
+  return { name: ref || `${machine}/${route.name}`, page: { kind: EXECUTION_KIND, address, title: route.name } };
+}
+
 /** The same page on another step. */
 export function onStep(route: Route, step: string): string {
   return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, step });

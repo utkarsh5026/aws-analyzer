@@ -57,6 +57,7 @@ import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { InvestigationSlot, Investigations, WithoutInvestigate } from "../investigate/Investigations";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
 import {
   B_NOTE,
@@ -475,16 +476,28 @@ function TabBody(props: {
   if (tab.key === OVERVIEW_TAB)
     return <OverviewBody page={page} names={names} offered={offered} colouring={colouring} />;
   if (tab.key === FAILURES_TAB) return <FailuresTab page={page} args={props.args} readings={props.readings} />;
-  if (tab.key === START_TAB) return <StartTab page={page} args={props.args} />;
+  if (tab.key === START_TAB) {
+    return (
+      <>
+        <InvestigationSlot />
+        <WithoutInvestigate>
+          <StartTab page={page} args={props.args} />
+        </WithoutInvestigate>
+      </>
+    );
+  }
   return (
-    <DefinitionTab
-      page={page}
-      args={props.args}
-      onGraph={(name) => {
-        colouring.set({ picked: name });
-        location.hash = machinePage(page.machine.name, OVERVIEW_TAB, page);
-      }}
-    />
+    <>
+      <InvestigationSlot />
+      <DefinitionTab
+        page={page}
+        args={props.args}
+        onGraph={(name) => {
+          colouring.set({ picked: name });
+          location.hash = machinePage(page.machine.name, OVERVIEW_TAB, page);
+        }}
+      />
+    </>
   );
 }
 
@@ -632,15 +645,17 @@ export function MachinePage({ service, route }: { service: Service; route: Route
         ) : null}
         {tab.key === OVERVIEW_TAB ? <PastDays days={days} now="Its definition and settings" /> : null}
         {page ? (
-          <TabBody
-            tab={tab}
-            page={page}
-            names={names}
-            offered={actions.offered}
-            colouring={colouring}
-            args={route.args}
-            readings={readings}
-          />
+          <Investigations key={page.machine.name} service={STEPFUNCTIONS} name={page.machine.name} tab={tab.key}>
+            <TabBody
+              tab={tab}
+              page={page}
+              names={names}
+              offered={actions.offered}
+              colouring={colouring}
+              args={route.args}
+              readings={readings}
+            />
+          </Investigations>
         ) : null}
       </div>
     </ActionsContext.Provider>

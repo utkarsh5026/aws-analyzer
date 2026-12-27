@@ -4,6 +4,7 @@ import {
   caseAbout,
   causeIssue,
   earlierOnes,
+  failureIssue,
   investigationsOf,
   isCaseCall,
   issuesOf,
@@ -22,17 +23,29 @@ function session(id: string, about: string): SessionLine {
 
 describe("a page's problems", () => {
   it("are its findings, else its verdict when that's a warning", () => {
-    expect(issuesOf([{ level: "info", message: "It logs a lot" }], BAD)).toEqual([
-      { level: "info", text: "It logs a lot" },
-    ]);
+    const late = { level: "warn", message: "It timed out" };
+    expect(issuesOf([late], BAD)).toEqual([{ level: "warn", text: "It timed out" }]);
+    expect(issuesOf([], { ...BAD, tone: "warn" })).toHaveLength(1);
     expect(issuesOf([], BAD)).toEqual([{ level: "warn", text: "19 calls failed. The last today" }]);
     expect(issuesOf([], CALM)).toEqual([]);
+  });
+
+  it("keep a failure only the verdict tells", () => {
+    const note = { level: "info", message: "It can still be redriven" };
+    expect(issuesOf([note], BAD).map((issue) => issue.level)).toEqual(["info", "warn"]);
+    expect(issuesOf([note], { ...BAD, tone: "warn" })).toHaveLength(1);
   });
 
   it("are investigated, and a page without a warning looked at deeper", () => {
     expect(topLabel([{ level: "warn", text: "x" }])).toBe("Investigate");
     expect(topLabel([{ level: "info", text: "x" }])).toBe("Look deeper");
     expect(topLabel([])).toBe("Look deeper");
+  });
+
+  it("can be a kind of failure of a state machine", () => {
+    const failure = { title: "LoadOrders fails with KeyError", count: 3, cause: "KeyError: 'id'" };
+    expect(failureIssue(failure).text).toBe("LoadOrders fails with KeyError (3 executions): KeyError: 'id'");
+    expect(failureIssue({ ...failure, count: 1, cause: "" }).text).toBe("LoadOrders fails with KeyError (1 execution)");
   });
 
   it("can be a cause from the logs", () => {

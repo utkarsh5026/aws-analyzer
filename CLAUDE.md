@@ -1297,13 +1297,15 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   words a `CaseRequest` (the thing, the page's problems as data inside `<page>`, the one clicked or none);
   `for_cases(agent, issues)` gives that agent `CaseToolkit` (`"case"`, in no other agent), whose one tool, `show_case`,
   the model calls again and again, so the case fills in live (`AgentStep('case')`, `_Run.case`, `AgentAnswer.case`).
-  `checked_case` holds it to the calls' results: a step no complete read shows, or that says what no tool returned, is a
+  `checked_case` holds it to the calls' results: a step no read shows (one that missed a section still shows the rest), or that says what no tool returned, is a
   guess; a cause that's a guess makes 'found' 'likely'; what a cut-short read ruled out is left out. On the web page it's
   a session (`server/agent_cases.py`, `POST /api/agent/investigations`). **Another service** is a line in `INVESTIGABLE`
   and `<Investigations service name tab>` round its page (`web/src/ui/investigate/`, pure side `lib/investigate.ts` and
   `lib/caseMap.ts`): `VerdictPanel` and `Fixes` then have the buttons and the panel by themselves.
-  Lambda functions and VPCs have it; a tab without a verdict places `<InvestigationSlot />`.
-  `tests/fake_investigator.py` plays the model for the demo and the tests (`fake_vpc_investigator.py` for VPCs, on
+  Lambda functions, VPCs, state machines and executions have it; a tab without a verdict places `<InvestigationSlot />`.
+  `INVESTIGABLE` names each kind of page; one its name doesn't find (an execution's) sends its address with
+  `<Investigations page=...>`, and `<WithoutInvestigate>` takes the buttons off a part that has a page of its own.
+  `tests/fake_investigator.py` plays the model for the demo and the tests (`fake_vpc_investigator.py` for VPCs, `fake_sfn_investigator.py` for Step Functions, on
   `fake_case_parts.py`).
 - **The runtime** (`runtime.py`, `as_tool`) wraps every toolkit's tools alike: it records a `ToolCall` on the
   question's `_Run`, checks the `Budget` first (`budget.py`'s `check_budget`: tool calls, time, cost; a toolkit that

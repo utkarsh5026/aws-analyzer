@@ -1,6 +1,7 @@
 """
 A stand-in for the model behind a page's Investigate button, on demo.py's Lambda functions (and, through
-fake_vpc_investigator.py, on acme's VPCs): `next_case_step(messages)` is what a model would do next, worked out from the problem the page sent and what its tools have answered so far. Its reads
+fake_vpc_investigator.py and fake_sfn_investigator.py, on acme's VPCs and state machines): `next_case_step(messages)` is
+what a model would do next, worked out from the problem the page sent and what its tools have answered so far. Its reads
 are real (moto answers them), and every name and number it gives comes from them. It knows four stories: calls failing
 since a change, runs close to their timeout, what a function's logs cost, and a function with nothing wrong; about
 anything else it says it didn't find the cause.
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from fake_case_parts import CaseMove, Told, chain, show_case, step, told_in
+from fake_sfn_investigator import next_sfn_step
 from fake_vpc_investigator import next_vpc_step
 
 ONLY_THIS = ("This demo's agent is a script, not a model, so it can't go further into this. On your own account "
@@ -206,6 +208,8 @@ def next_case_step(messages: list[Any]) -> CaseMove:
         return CaseMove(answer=ONLY_THIS)
     if told.kind == "VPC":
         return next_vpc_step(told)
+    if told.kind.startswith("Step Functions"):
+        return next_sfn_step(told)
     about = {"function": told.name, **({"region": told.region} if told.region else {})}
     if "function_details" not in told.results:
         return CaseMove("I'll start with how it's set up and what its errors say.",

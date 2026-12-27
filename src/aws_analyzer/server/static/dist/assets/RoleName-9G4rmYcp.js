@@ -1,0 +1,1 @@
+import{Ef as e,Z_ as t,_i as n,iv as r}from"./main-DYc5e7YA.js";r();function i({role:r}){return r?n(`a`,{href:e(r.split(`/`).at(-1)??r),children:n(`code`,{children:r})}):n(t,{children:`none`})}export{i as t};

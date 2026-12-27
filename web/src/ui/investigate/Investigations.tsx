@@ -89,10 +89,17 @@ interface InvestigationsProps {
   name: string;
   /** The tab shown: an investigation is whole on the one it was asked from. */
   tab: string;
+  /** The page itself, when its name doesn't find it: its kind, its address (`#/...`) and what it's called. */
+  page?: { kind: string; address: string; title: string };
   children: ComponentChildren;
 }
 
-export function Investigations({ service, name, tab, children }: InvestigationsProps) {
+/** Part of an investigated page with no button of its own: what's in it has a page where it can be investigated. */
+export function WithoutInvestigate({ children }: { children: ComponentChildren }) {
+  return <InvestigateContext.Provider value={null}>{children}</InvestigateContext.Provider>;
+}
+
+export function Investigations({ service, name, tab, page, children }: InvestigationsProps) {
   const about = caseAbout(service, name);
   const own = investigationsOf(sessions.value ?? [], about);
   const [chosen, setChosen] = useState("");
@@ -116,7 +123,8 @@ export function Investigations({ service, name, tab, children }: InvestigationsP
     setStarting(true);
     setProblem("");
     const region = catalog.value?.region ?? "";
-    startInvestigation({ service, name, region, verdict, issues, clicked, about })
+    const place = page ? { page: page.kind, address: page.address.replace(/^#\//, ""), title: page.title } : {};
+    startInvestigation({ service, name, region, verdict, issues, clicked, about, ...place })
       .then(({ session }) => {
         putSession(session);
         pick(session.id);

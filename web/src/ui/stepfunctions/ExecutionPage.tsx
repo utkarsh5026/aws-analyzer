@@ -23,6 +23,7 @@ import {
   canTellEnd,
   EXECUTION_TABS,
   executionReadAddress,
+  investigatedAs,
   LOGS_VIEW,
   onStep,
   onView,
@@ -38,6 +39,7 @@ import {
   machineLabelFor,
   machinePage,
   machinePageForAction,
+  STEPFUNCTIONS,
   secondsWords,
   shareWords,
 } from "../../lib/machinePage";
@@ -45,6 +47,7 @@ import type { Route } from "../../lib/route";
 import { startPage } from "../../lib/startExecution";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
+import { InvestigationSlot, Investigations } from "../investigate/Investigations";
 import {
   B_NOTE,
   CRUMBS,
@@ -474,6 +477,7 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
   }, [tab, opened]);
   const machine = view?.machine ?? route.args.machine ?? "";
   const actions = useMachineActions(service, [machine], daysOf(route.args));
+  const named = investigatedAs(route);
   return (
     <ActionsContext.Provider value={actions}>
       <Head service={service} route={route} view={view} status={status} tab={tab} />
@@ -484,25 +488,30 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
             Executions tab.
           </p>
         )}
-        {base && tab === LOGS_VIEW ? (
-          <LiveLogs key={route.name} route={route} onStatus={setLiveStatus} />
-        ) : base && tab === COMPARE_VIEW ? (
-          <CompareTab
-            route={route}
-            view={view}
-            readings={readings}
-            offered={actions.offered}
-            onRead={() => setReadings(readings + 1)}
-          />
-        ) : (
-          <StepsTab
-            route={route}
-            view={view}
-            read={read}
-            offered={actions.offered}
-            onRead={() => setReadings(readings + 1)}
-          />
-        )}
+        <Investigations key={named.name} service={STEPFUNCTIONS} name={named.name} tab={tab} page={named.page}>
+          {base && tab === LOGS_VIEW ? (
+            <>
+              <InvestigationSlot />
+              <LiveLogs key={route.name} route={route} onStatus={setLiveStatus} />
+            </>
+          ) : base && tab === COMPARE_VIEW ? (
+            <CompareTab
+              route={route}
+              view={view}
+              readings={readings}
+              offered={actions.offered}
+              onRead={() => setReadings(readings + 1)}
+            />
+          ) : (
+            <StepsTab
+              route={route}
+              view={view}
+              read={read}
+              offered={actions.offered}
+              onRead={() => setReadings(readings + 1)}
+            />
+          )}
+        </Investigations>
       </div>
     </ActionsContext.Provider>
   );

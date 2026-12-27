@@ -37,6 +37,7 @@ import {
 import { machinePage, secondsWords, shareWords, statusWords } from "../../lib/machinePage";
 import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
+import { WithoutInvestigate } from "../investigate/Investigations";
 import { CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, STRIP, Stat, VerdictPanel } from "../overview/Parts";
@@ -442,15 +443,17 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
             onPick={pick}
           />
           {picked ? (
-            <ExecutionInspector
-              machine={page.machine.name}
-              address={executionAddress(page.machine.arn, picked)}
-              graph={page.graph}
-              before={stepThrough(kept, picked, -1)}
-              after={stepThrough(kept, picked, 1)}
-              picks={picks}
-              fixPlace={fixPlace}
-            />
+            <WithoutInvestigate>
+              <ExecutionInspector
+                machine={page.machine.name}
+                address={executionAddress(page.machine.arn, picked)}
+                graph={page.graph}
+                before={stepThrough(kept, picked, -1)}
+                after={stepThrough(kept, picked, 1)}
+                picks={picks}
+                fixPlace={fixPlace}
+              />
+            </WithoutInvestigate>
           ) : null}
         </div>
       ) : null}

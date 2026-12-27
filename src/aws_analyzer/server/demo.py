@@ -227,7 +227,8 @@ def seed_scene() -> DemoScene:
     now = datetime.now(timezone.utc)
     demo = _data("demo")
     analyzers = _analyzers(demo, now)
-    agent = AgentView(mode="html", progress="off", toolkits=["lambda", "s3", "vpc"], subagents=True,
+    workflows = _data("fake_sfn_investigator").AcmeWorkflows(analyzers["stepfunctions"])
+    agent = AgentView(mode="html", progress="off", toolkits=["lambda", "s3", "vpc", workflows], subagents=True,
                       lambda_clients=analyzers["lambda_functions"]._given, chat_model=demo._demo_model(ONLY_ANSWERS, thinks_for=THINKS_FOR))
     agent.core._clients["bedrock"] = analyzers["bedrock_chat"]._clients["bedrock"]
     agent.core._new_chat_model = lambda: demo._demo_model(ONLY_ANSWERS, thinks_for=THINKS_FOR).model_copy(
