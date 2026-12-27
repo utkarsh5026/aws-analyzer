@@ -1250,8 +1250,13 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   timeline; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
   `kit.css` and `kit.js` (which only adds clicks: without it everything shows). **Another piece** is a `draw_<name>` there,
   its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css`. `html=` is a whole document of the model's
-  own. The result's `not_in_your_results` lists the names and numbers in the pieces no tool returned (`unsaid_in`;
-  `PAGE_TOOL` is own words, never evidence). `function_errors`' `over_time` rows are what a columns piece takes.
+  own. **A change is a new version**: `change_page(page, what, changes)` sends only the pieces that change
+  (`page_changes.py`, pure: `apply_changes`, `next_version`; versions share an `AgentPage.series`, and one question makes
+  at most one version of a page), and the app's Change this is `PageChange`, a question the server words
+  (`POST /api/agent/sessions/<id>/change`; what it quotes of the page, after `PAGE_DATA_MARK`, backs nothing). Each
+  piece's element is `#aa-piece-<n>`; `?change=1` adds `pick.js`, whose button tells the app only a piece's number, which
+  `lib/artifacts.ts`'s `pickedPart` checks, since a page's scripts can post anything. The result's `not_in_your_results` lists the names and numbers in the pieces no tool returned (`unsaid_in`;
+  `PAGE_TOOLS` are own words, never evidence). `function_errors`' `over_time` rows are what a columns piece takes.
   A page holds text anyone could have written, so it never goes into the app's page: `server/agent_sessions.py` serves
   it at `GET /api/agent/pages/<id>` (the page's cookie only, never `?token=`, which its scripts could read) as
   `framed_html` (`PAGE_STYLE`, the kit's style and script) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin,
@@ -1259,7 +1264,8 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `web/src/ui/agent/ArtifactFrame.tsx` draws it in a sandboxed `<iframe>`, never in a tab of its own (it could go
   elsewhere there). `/artifact report|walkthrough|summary` (`built_in_commands/global/artifact.md`) asks for one of what
   was found, and so does `MakeArtifact.tsx` under an answer; `ArtifactCard.tsx` is the card that opens it,
-  `ArtifactPanel.tsx` the panel beside the conversation (`useArtifact`; the Ask drawer opens it full window), pure side
+  `ArtifactPanel.tsx` the panel beside the conversation (`useArtifact`; the Ask drawer opens it full window; `ChangeBox.tsx`,
+  `VersionMenu.tsx`), pure side
   `lib/artifacts.ts`. `tests/fake_artist.py` plays the model for the demo and the page tests. A notebook only names the
   pages (`view.py`'s `_pages_note`).
 - **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.

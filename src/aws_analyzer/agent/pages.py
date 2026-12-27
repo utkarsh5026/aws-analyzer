@@ -24,7 +24,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from .page_kit import kit_script, kit_style, pieces_html
+from .page_kit import kit_script, kit_style, pick_script, pieces_html
 
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_TITLE_CHARACTERS = 120
@@ -100,13 +100,23 @@ _FILE_NAME_CHARACTERS = 60
 @dataclass
 class AgentPage:
     """
-    A page the agent wrote for an answer (show_page): its title, the HTML as it wrote it, and the id the server
-    serves it by (/api/agent/pages/<id>).
+    A page the agent made for an answer (show_page, change_page): its title, its HTML, and the id the server serves it
+    by (/api/agent/pages/<id>). `pieces` is the data it was drawn from ([] when the agent wrote the HTML itself).
+    Versions of one page share a `series` (its first version's id) and count up from 1: `what` says what a version
+    changed, and `changed` which piece to look at first (from 1; 0 for none).
     """
 
     title: str
     html: str
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    pieces: list[dict[str, Any]] = field(default_factory=list)
+    series: str = ""
+    version: int = 1
+    what: str = ""
+    changed: int = 0
+
+    def __post_init__(self) -> None:
+        self.series = self.series or self.id
 
     @property
     def size(self) -> int:
@@ -141,7 +151,9 @@ def pieces_page(title: str, pieces: Any) -> AgentPage:
     An AgentPage drawn from pieces (page_kit's PIECES). ValueError, saying which piece and what to send, when one
     can't be drawn.
     """
-    return page_of(title, pieces_html(pieces))
+    page = page_of(title, pieces_html(pieces))
+    page.pieces = pieces
+    return page
 
 
 def _with_base_style(html: str) -> str:
@@ -157,10 +169,11 @@ def _with_base_style(html: str) -> str:
     return html[:cut] + base + html[cut:]
 
 
-def framed_html(page: AgentPage) -> str:
+def framed_html(page: AgentPage, *, can_change: bool = False) -> str:
     """
     The page as the server sends it: a whole document (a fragment wrapped in one), with the shared look (PAGE_FONTS,
-    PAGE_STYLE, the kit's) first in its head and the kit's script before its end.
+    PAGE_STYLE, the kit's) first in its head and the kit's script before its end. `can_change` adds the Change this
+    button on each of its pieces, which tells the app around the frame which one was picked.
     """
     html = page.html
     if not _DOCUMENT_START.match(html):
@@ -168,7 +181,7 @@ def framed_html(page: AgentPage) -> str:
                 f'content="width=device-width, initial-scale=1"></head><body>{html}</body></html>')
     html = _with_base_style(html)
     ends = list(_BODY_END.finditer(html))
-    scripts = kit_script()
+    scripts = kit_script() + (pick_script() if can_change and page.pieces else "")
     if not ends:
         return html + scripts
     cut = ends[-1].start()

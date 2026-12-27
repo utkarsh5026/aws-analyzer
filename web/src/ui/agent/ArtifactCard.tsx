@@ -5,6 +5,7 @@
 
 import { useState } from "preact/hooks";
 import type { AgentPageInfo } from "../../api/agent";
+import { versionWords } from "../../lib/artifacts";
 import { ArtifactFrame, FullWindow } from "./ArtifactFrame";
 
 const CARD = [
@@ -42,7 +43,11 @@ export function ArtifactCard({
         <span class="tw:min-w-0">
           <span class="tw:block tw:font-medium tw:leading-[1.35]">{page.title}</span>
           <span class="tw:block tw:mt-0.5 tw:text-muted tw:text-[.84rem]">
-            {isOpen ? "Open beside this" : "Open the artifact"}
+            {page.version > 1
+              ? `Version ${page.version}: ${versionWords(page)}`
+              : isOpen
+                ? "Open beside this"
+                : "Open the artifact"}
           </span>
         </span>
       </button>

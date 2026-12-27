@@ -23,7 +23,8 @@ const NIM_PX = 58;
 
 const CORNER = [
   "aa-corner tw:fixed tw:right-[calc(18px_+_var(--right-side))] tw:bottom-4.5 tw:z-35 tw:flex tw:items-end tw:gap-2.5",
-  "tw:pointer-events-none",
+  "tw:pointer-events-none tw:[html:has(.aa-artifact-change)_&]:bottom-[124px]",
+  "tw:[html:has(.aa-artifact-changing)_&]:bottom-[70px]",
 ].join(" ");
 const NOTICES = [
   "aa-notices tw:flex tw:flex-col tw:gap-2 tw:w-[min(360px,calc(100vw_-_100px))] tw:m-0 tw:p-0 tw:list-none",

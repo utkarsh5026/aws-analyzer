@@ -2,6 +2,7 @@
 A stand-in for the model behind /artifact, on demo.py's Lambda functions: `next_artifact_step(messages)` is what a
 model would do next to make the page asked for (report, walkthrough or summary), from the function whose errors the
 conversation read. What it hasn't read it reads first, and every name and number on its pages comes from the results.
+Asked to change a page (Change this), it can make a part shorter or take it out, and says so when asked for more.
 """
 
 from __future__ import annotations
@@ -13,6 +14,12 @@ from typing import Any
 
 _ASKED = re.compile(r"What was asked for: *(\w*)")
 _KINDS = ("walkthrough", "summary")
+_CHANGE = re.compile(r'^The user has your page "(?P<page>.*)" \(version (?P<version>\d+)\) open', re.MULTILINE)
+_SAID = re.compile(r"^What they said: (.*)$", re.MULTILINE)
+_PICKED = re.compile(r"^They picked piece (\d+)", re.MULTILINE)
+_HELD = re.compile(r"^(?:Piece \d+|Its pieces):\n(.*)$", re.MULTILINE)
+_CANT = ("I left the page as it was. This demo's answers are scripted, so here I can only make a part shorter or remove "
+         "it. With a real model, ask for any change.")
 _FIXES = {
     "KeyError": {
         "name": "Rows with no customer ID", "fix": "Set those rows aside instead of stopping",
@@ -164,12 +171,51 @@ def _missing(messages: list[Any], kind: str) -> list[tuple[str, dict[str, Any]]]
     return []
 
 
+def _shorter(piece: dict[str, Any]) -> dict[str, Any]:
+    """
+    A piece with only what it can't do without: no line under its title, and no asides in its lists.
+    """
+    kept = {key: value for key, value in piece.items() if key not in ("text", "chart") or piece["piece"] in ("source", "text")}
+    if "chart" in piece:
+        kept["chart"] = {key: value for key, value in piece["chart"].items() if key != "lanes"}
+    if piece["piece"] == "causes":
+        kept["causes"] = [{key: value for key, value in cause.items() if key not in ("why", "after", "error")}
+                          for cause in piece["causes"]]
+    if piece["piece"] == "todo":
+        kept["steps"] = [{key: value for key, value in step.items() if key != "how"} for step in piece["steps"]]
+    return kept
+
+
+def _next_change(asked: str, page: str, version: int, is_made: bool) -> ArtifactMove:
+    """
+    The next move of a change to a page: the call that makes it, then a sentence saying what changed.
+    """
+    said = _SAID.search(asked).group(1).lower()
+    picked = _PICKED.search(asked)
+    first = int(picked.group(1)) if picked else 1
+    is_removal = picked is not None and ("remove" in said or "take it out" in said)
+    if not is_removal and "short" not in said:
+        return ArtifactMove(text=_CANT)
+    what = "Took a part out" if is_removal else ("Shorter part" if picked else "Shorter throughout")
+    if is_made:
+        return ArtifactMove(text=f"**{page}** has a new version: {what.lower()}. The rest is as it was.")
+    held = json.loads(_HELD.search(asked).group(1))
+    pieces = [held] if picked else held
+    changes = ([{"at": first, "remove": True}] if is_removal
+               else [{"at": at, "with": _shorter(piece)} for at, piece in enumerate(pieces, start=first)])
+    return ArtifactMove(calls=[("change_page", {"page": page, "version": version, "what": what, "changes": changes})])
+
+
 def next_artifact_step(messages: list[Any]) -> ArtifactMove | None:
     """
-    The next move towards the page the last question asks for; None when it doesn't ask for one.
+    The next move towards the page the last question asks for, or the change to one; None when it asks for neither.
     """
     start = max(i for i, message in enumerate(messages) if message.type == "human")
     asked = str(messages[start].content)
+    change = _CHANGE.search(asked)
+    if change:
+        is_made = any(message.type == "tool" and message.name == "change_page" for message in messages[start:])
+        return _next_change(asked, change["page"], int(change["version"]), is_made)
     if "Command: /artifact" not in asked:
         return None
     word = _ASKED.search(asked)

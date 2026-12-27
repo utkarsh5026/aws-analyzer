@@ -384,6 +384,11 @@ export function pageAddress(id: string, download = false): string {
   return download ? `${address}?download=1` : address;
 }
 
+/** The address of a page whose parts can be changed, opened at one of them (from 1; 0 for its top). */
+export function changeableAddress(id: string, part: number): string {
+  return `${pageAddress(id)}?change=1${part ? `#aa-piece-${part}` : ""}`;
+}
+
 /** An answer's key in the conversation: its thread and number. */
 export function turnKey(turn: AgentTurn): string {
   return `${turn.thread}:${turn.number}`;

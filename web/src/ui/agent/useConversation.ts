@@ -18,7 +18,9 @@ import {
   type AskedSession,
   askSession,
   type CommandScope,
+  changePage,
   type OpenedSession,
+  type PageChange,
   readSession,
   readSetup,
   resumeSession,
@@ -71,6 +73,8 @@ export interface Conversation {
   changed: (setup: AgentSetup) => void;
   ask: (question: string, scope?: CommandScope, focus?: AskedFocus) => Promise<void>;
   choose: (choice: Choice) => Promise<void>;
+  /** Asks for a change to a page one of the answers made. */
+  change: (change: PageChange) => Promise<void>;
   stop: () => void;
 }
 
@@ -240,8 +244,11 @@ export function useConversation(session: string, about: string, onStarted: (line
       });
   }, [session]);
 
-  /** Sends a question or a choice, and follows it unless the user has gone to another session meanwhile. */
-  const send = async (request: () => Promise<AskedSession>, work: Work) => {
+  /**
+   * Sends a question, a change or a choice, and follows it unless the user has gone to another session meanwhile.
+   * Without `work`, it starts from the question as the server words it.
+   */
+  const send = async (request: () => Promise<AskedSession>, work?: Work) => {
     const from = shown.current;
     setHeld((now) => ({ ...now, notes: [], unanswered: null }));
     try {
@@ -249,7 +256,10 @@ export function useConversation(session: string, about: string, onStarted: (line
       putSession(line);
       if (shown.current !== from) return;
       shown.current = line.id;
-      follow(line.id, job.id, work, { startedAt: Date.now(), isQueued: line.state === "queued" });
+      follow(line.id, job.id, work ?? startWork(job.arguments.question ?? ""), {
+        startedAt: Date.now(),
+        isQueued: line.state === "queued",
+      });
       if (!from) onStarted(line);
     } catch (error) {
       if (shown.current === from) setHeld((now) => ({ ...now, notes: [(error as Error).message] }));
@@ -273,10 +283,12 @@ export function useConversation(session: string, about: string, onStarted: (line
     return send(() => resumeSession(id, choice), work);
   };
 
+  const change = (asked: PageChange) => send(() => changePage(shown.current ?? "", asked));
+
   const stop = useCallback(() => {
     const job = heldNow.current.asking?.job;
     if (job) stopQuestion(job).catch(() => undefined);
   }, []);
 
-  return { ...held, setup, problem: held.problem || setupProblem, changed: setSetup, ask, choose, stop };
+  return { ...held, setup, problem: held.problem || setupProblem, changed: setSetup, ask, choose, change, stop };
 }

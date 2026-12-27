@@ -8,15 +8,17 @@
  */
 
 import { Download, X } from "lucide-preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { AgentPageInfo } from "../../api/agent";
-import { pageAddress } from "../../lib/agent";
+import { changeableAddress, pageAddress } from "../../lib/agent";
 import { resolveTheme } from "../../lib/theme";
 import { themeChoice } from "../../state";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
 
 const SANDBOX = "allow-scripts allow-modals allow-downloads";
+const PICKED_MESSAGE = "aa-picked";
+const FRAME = "tw:block tw:w-full tw:h-full tw:border-0 tw:bg-surface";
 export const ARTIFACT_HEAD = [
   "aa-artifact-head tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-[52px] tw:px-4 tw:border-b tw:border-line",
   "tw:bg-page",
@@ -28,20 +30,62 @@ const OVERLAY = [
   "tw:[animation:aa-ag-reveal_.2s_ease-out] tw:motion-reduce:[animation:none]",
 ].join(" ");
 
-/** The page itself. `isPicture` draws it as a picture of itself: nothing in it can be reached or clicked. */
-export function ArtifactFrame({ page, isPicture = false }: { page: AgentPageInfo; isPicture?: boolean }) {
-  const theme = resolveTheme(themeChoice.value, matchMedia("(prefers-color-scheme: dark)").matches);
+function frameTheme(): "light" | "dark" {
+  return resolveTheme(themeChoice.value, matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+/**
+ * The page with Change this on each of its parts, opened at the part this version changed. `picked` is outlined in it,
+ * and `onMessage` hears what the page says (nobody checked its scripts, so whoever listens checks it).
+ */
+export function ChangeableFrame({
+  page,
+  picked,
+  onMessage,
+}: {
+  page: AgentPageInfo;
+  picked: number;
+  onMessage: (message: unknown) => void;
+}) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const latest = useRef(onMessage);
+  latest.current = onMessage;
+  useEffect(() => {
+    const heard = (event: MessageEvent) => {
+      if (event.source === frame.current?.contentWindow) latest.current(event.data);
+    };
+    addEventListener("message", heard);
+    return () => removeEventListener("message", heard);
+  }, []);
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ kind: PICKED_MESSAGE, piece: picked }, "*");
+  }, [picked, page.id]);
   return (
     <iframe
       key={page.id}
-      class={`tw:block tw:w-full tw:h-full tw:border-0 tw:bg-surface${isPicture ? " tw:pointer-events-none" : ""}`}
+      ref={frame}
+      class={FRAME}
+      src={changeableAddress(page.id, page.changed)}
+      sandbox={SANDBOX}
+      title={page.title}
+      style={{ colorScheme: frameTheme() }}
+    />
+  );
+}
+
+/** The page itself. `isPicture` draws it as a picture of itself: nothing in it can be reached or clicked. */
+export function ArtifactFrame({ page, isPicture = false }: { page: AgentPageInfo; isPicture?: boolean }) {
+  return (
+    <iframe
+      key={page.id}
+      class={`${FRAME}${isPicture ? " tw:pointer-events-none" : ""}`}
       src={pageAddress(page.id)}
       sandbox={isPicture ? "allow-scripts" : SANDBOX}
       title={isPicture ? `A picture of ${page.title}` : page.title}
       loading={isPicture ? "lazy" : "eager"}
       tabIndex={isPicture ? -1 : 0}
       aria-hidden={isPicture}
-      style={{ colorScheme: theme }}
+      style={{ colorScheme: frameTheme() }}
     />
   );
 }

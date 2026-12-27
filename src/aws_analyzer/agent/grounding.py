@@ -52,6 +52,7 @@ from .budget import _REFUSED
 
 if TYPE_CHECKING:
     from .answers import AgentAnswer, ToolCall
+from .page_changes import PAGE_DATA_MARK
 
 _MAX_DEPTH = 12
 _RATIO_VALUES = 80
@@ -362,9 +363,9 @@ def _evidence_of(calls: Iterable[ToolCall], asked: Iterable[str] = ()) -> _Evide
 def _asked_of(answer: AgentAnswer) -> list[str]:
     """
     The question as the model was sent it: its words (and the prompt sent in their place), and each part of what the
-    user had open.
+    user had open. What a page to change holds is left out: the agent wrote it, so it backs nothing.
     """
-    asked = [text for text in (answer.question, answer.prompt) if text]
+    asked = [text.partition(PAGE_DATA_MARK)[0] for text in (answer.question, answer.prompt) if text]
     if answer.focus is None:
         return asked
     return [*asked, *(f"{part.key} {part.value} {part.text}" for part in answer.focus.parts)]

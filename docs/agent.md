@@ -608,6 +608,8 @@ agent.ask("/artifact summary for my manager")
 
 In `aws-analyzer serve`, **Make an artifact** under an answer asks for one: a *Report* (what happened, why, what to do), a *Walkthrough* (how it works or fails, a step at a time) or a *Summary for someone else* (short, with no code and no AWS words). It opens beside the conversation, where *Full window* shows it over the whole tab and *Download* saves its HTML. After `/artifact` you can also say what the page should show. The agent makes one by itself when you ask it to show or explain something.
 
+**Change this** appears on each part as you point at it: click it and say what you want, or pick *Shorter*, *Plainer words* or *More detail*. **Change**, at the top, is about the whole page. Only what you asked about changes, and every change is a new version: the version menu goes back to any of them, and a change you ask for there starts from that one. Asking in the conversation works too, in a notebook as well: `agent.ask("Make the causes shorter")`.
+
 The agent sends the data and aws-analyzer draws the page, so it looks the same whichever model you use: a headline over its chart, numbers, columns over time with a lane per cause, ranked bars, a square per item, causes with the code to copy, a walkthrough, a timeline, a table and a to-do list. For something those can't show, it can write the HTML itself, with libraries such as D3 or Mermaid from public CDNs. Every page holds only what the agent's tools returned: after each one, the agent is told which names and numbers in it no tool gave, to correct them. A notebook can't run a page's scripts, so there the answer names the page and `answer.pages` holds its HTML.
 
 !!! tip "Worth knowing"
@@ -615,7 +617,7 @@ The agent sends the data and aws-analyzer draws the page, so it looks the same w
 
 ??? more "Pages as data, and their limits"
 
-    `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html`, and the `.id` the server serves it by. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title replaces it. Saved chats keep their pages. `AgentView(pages=False)` leaves the tool out.
+    `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html`, and the `.id` the server serves it by. `.pieces` is the data it was drawn from; versions of one page share a `.series`, count up in `.version`, and `.what` says what each changed. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title makes its next version. A page the agent wrote as HTML of its own can only be changed as a whole. Saved chats keep every version. `AgentView(pages=False)` leaves the tool out.
 
 
 ## Notes it keeps between conversations { #memory }

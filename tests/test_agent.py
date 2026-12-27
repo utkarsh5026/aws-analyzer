@@ -764,7 +764,7 @@ def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     core = AgentAnalyzer(region=REGION, toolkits=["lambda", notes])
     assert [t.name for t in core.toolkits] == ["lambda", "notes", "mcp", "pages", "runbooks"] and core.toolkit("notes") is notes
     assert notes.agent is core and isinstance(core.toolkit("lambda"), LambdaToolkit)
-    assert [t.__name__ for t in core.tools()][-4:] == ["read_note", "list_notes", "show_page", "read_runbook"]
+    assert [t.__name__ for t in core.tools()][-4:] == ["list_notes", "show_page", "change_page", "read_runbook"]
     assert core.reads["read_note"] == ("notes:GetNote",) and "function_health" in core.reads
 
     # The agent's runtime runs its tools: results made JSON-ready, errors turned into results.
@@ -3465,7 +3465,7 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     assert core.workspace is workspace
     assert isinstance(core.toolkit("python"), PythonToolkit) and core.toolkit("python").workspace is workspace
     names = [fn.__name__ for fn in core.tools()]
-    assert names[-5:] == ["run_python", "workspace_files", "show_chart", "show_page", "read_runbook"] and "save_function_code" in names
+    assert names[-6:] == ["run_python", "workspace_files", "show_chart", "show_page", "change_page", "read_runbook"] and "save_function_code" in names
     assert core.reads["save_function_code"][0] == "lambda:GetFunction" and core.reads["run_python"] == ()
     prompt = core.instructions()
     assert "run_python runs code you write in a sandbox" in prompt and "save_function_code puts its files" in prompt

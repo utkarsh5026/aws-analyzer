@@ -261,7 +261,7 @@ function OpenSession({ session }: { session: string }) {
           </div>
         </div>
       </div>
-      <ArtifactPanel shown={artifact} />
+      <ArtifactPanel shown={artifact} onChange={asking ? undefined : conversation.change} />
     </div>
   );
 }

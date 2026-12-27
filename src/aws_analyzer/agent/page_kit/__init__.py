@@ -7,6 +7,7 @@ page looks designed whichever model wrote it. pieces_html() checks and draws a l
 - stories.py: walkthrough, timeline
 - reading.py: how their fields are read, and PieceError, what to send instead
 - kit.css and kit.js: how they look, and what a click does (pick a cause, step through, copy)
+- pick.js: Change this on each piece, in the app's frame
 
 Pure but for reading its own files. Everything the model sends is escaped but an `html` piece, which only the page's
 sandbox holds (pages.py's PAGE_POLICY). PIECES_GUIDE is what the model is told about them.
@@ -14,6 +15,7 @@ sandbox holds (pages.py's PAGE_POLICY). PIECES_GUIDE is what the model is told a
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterator
@@ -50,6 +52,7 @@ PIECES_GUIDE = """\
   html {html}: a drawing of your own, only when no piece fits.
 - tone is "bad", "warn" or "ok"."""
 _FOLDER = Path(__file__).parent
+_FIRST_TAG = re.compile(r"^<([a-z]+)")
 
 
 @lru_cache(maxsize=1)
@@ -68,9 +71,18 @@ def kit_script() -> str:
     return f"<script>{(_FOLDER / 'kit.js').read_text(encoding='utf-8')}</script>"
 
 
+@lru_cache(maxsize=1)
+def pick_script() -> str:
+    """
+    The Change this button on each piece, as a <script>, for the app's own frame only.
+    """
+    return f"<script>{(_FOLDER / 'pick.js').read_text(encoding='utf-8')}</script>"
+
+
 def _drawn(piece: Any, at: int) -> str:
     """
-    One piece drawn; PieceError says which one can't be, and why.
+    One piece drawn, its element marked with its number (#aa-piece-2, data-aa-piece); PieceError says which one can't
+    be, and why.
     """
     if not isinstance(piece, dict):
         raise PieceError(f"Piece {at} isn't an object: send {{\"piece\": \"hero\", \"headline\": ...}}")
@@ -78,9 +90,10 @@ def _drawn(piece: Any, at: int) -> str:
     if kind not in PIECES:
         raise PieceError(f"Piece {at} is {kind!r}, which isn't one: use {', '.join(PIECES)}")
     try:
-        return PIECES[kind](piece)
+        html = PIECES[kind](piece)
     except PieceError as error:
         raise PieceError(f"Piece {at} ({kind}): {error}") from None
+    return _FIRST_TAG.sub(rf'<\1 id="aa-piece-{at}" data-aa-piece="{at}"', html, count=1)
 
 
 def pieces_html(pieces: Any) -> str:

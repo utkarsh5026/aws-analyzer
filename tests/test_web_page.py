@@ -3660,6 +3660,48 @@ def test_a_walkthrough_artifact_steps_through_and_the_first_page_is_kept(page, s
     expect(page.locator(".aa-artifact-card")).to_have_count(2)
 
 
+def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    page.locator(".aa-ag-input").fill("/artifact report")
+    page.locator(".aa-ag-input").press("Enter")
+    panel, shown = page.locator(".aa-artifact"), page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-fix:visible")).to_contain_text("ends the whole run")
+    expect(panel.locator(".aa-versions")).to_have_count(0)
+
+    shown.locator("#aa-piece-2").hover()
+    shown.locator("#aa-piece-2 > .aa-change").click()
+    box = panel.locator(".aa-artifact-change input")
+    expect(box).to_have_attribute("placeholder", re.compile("“Three separate problems"))
+    expect(box).to_be_focused()
+    expect(shown.locator("#aa-piece-2.aa-picked")).to_have_count(1)
+    box.press("Escape")
+    expect(box).to_have_count(0)
+    expect(shown.locator(".aa-picked")).to_have_count(0)
+    shown.locator("#aa-piece-2").hover()
+    shown.locator("#aa-piece-2 > .aa-change").click()
+    panel.get_by_role("button", name="Shorter").click()
+
+    expect(panel.locator(".aa-versions")).to_contain_text("Version 2 of 2")
+    expect(shown.locator(".aa-fix:visible")).not_to_contain_text("ends the whole run")
+    expect(shown.locator("h1")).to_contain_text("orders-etl failed")
+    expect(page.locator(".aa-ag-question").last).to_contain_text("Change “Three separate problems")
+    expect(page.locator(".aa-artifact-card").last).to_contain_text("Version 2: Shorter part")
+
+    panel.locator(".aa-versions > button").click()
+    panel.locator(".aa-version-menu button", has_text="Version 1").click()
+    expect(shown.locator(".aa-fix:visible")).to_contain_text("ends the whole run")
+    panel.get_by_role("button", name="Change", exact=True).click()
+    expect(box).to_have_attribute("placeholder", "What should change in this page, from version 1?")
+    box.fill("make it blue")
+    box.press("Enter")
+    expect(page.locator(".aa-ag-turn").last).to_contain_text("I left the page as it was")
+    expect(panel.locator(".aa-versions")).to_contain_text("Version 1 of 2")
+
+
 def test_the_ask_drawer_makes_an_artifact_and_shows_it_full_window(page, served):
     _forget_sessions()
     page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")

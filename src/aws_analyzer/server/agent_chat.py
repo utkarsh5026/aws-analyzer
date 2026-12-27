@@ -258,9 +258,13 @@ def _charts_json(answer: Any) -> list[dict[str, str]]:
 def _pages_json(answer: Any) -> list[dict[str, Any]]:
     """
     The pages it designed to show with the answer: each one's id (GET /api/agent/pages/<id> serves it), title and
-    size in bytes.
+    size in bytes, which version of its series it is, what that changed and where, and what its parts are called.
     """
-    return [{"id": page.id, "title": page.title, "size": page.size} for page in getattr(answer, "pages", [])]
+    from ..agent.page_changes import piece_title
+
+    return [{"id": page.id, "title": page.title, "size": page.size, "series": page.series, "version": page.version,
+             "what": page.what, "changed": page.changed, "parts": [piece_title(piece) for piece in page.pieces]}
+            for page in getattr(answer, "pages", [])]
 
 
 def _numbers_json(answer: Any) -> dict[str, Any]:

@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { AgentCall, AgentTurn } from "../api/agent";
+import type { AgentCall, AgentPageInfo, AgentTurn } from "../api/agent";
 import { startWork, type Work } from "./agent";
-import { artifactRequest, freshPage, isMaking, makingOf } from "./artifacts";
+import {
+  artifactRequest,
+  changePlaceholder,
+  freshPage,
+  isChanging,
+  isMaking,
+  makingOf,
+  pickedPart,
+  versionsOf,
+  versionWords,
+} from "./artifacts";
 
 const turn = (number: number, pages: string[] = []) =>
   ({
@@ -57,5 +67,55 @@ describe("freshPage", () => {
     expect(freshPage(turns, new Set(["t:1"]))).toBeNull();
     expect(freshPage([turn(1)], new Set(["t:1"]))).toBeNull();
     expect(freshPage([], new Set())).toBeNull();
+  });
+});
+
+const version = (number: number, more: Partial<AgentPageInfo> = {}): AgentPageInfo => ({
+  id: `p${number}`,
+  title: "Why",
+  size: 1,
+  series: "p1",
+  version: number,
+  what: "",
+  changed: 0,
+  parts: ["One", "Two"],
+  ...more,
+});
+
+describe("changing a page", () => {
+  it("is known from the question, or from the call in a chat", () => {
+    expect(isChanging(working("Change “Two” in “Why”: shorter"))).toBe(true);
+    expect(isMaking(working("Change “Why”: shorter"))).toBe(true);
+    expect(isChanging(working("Make it shorter", { name: "change_page", state: "run" }))).toBe(true);
+    expect(isChanging(working("/artifact report"))).toBe(false);
+    expect(makingOf(working("Change “Why”: shorter")).now).toBe("Working out the change");
+  });
+
+  it("takes only the number of one of the page's parts from the page", () => {
+    expect(pickedPart({ kind: "aa-change", piece: 2 }, version(1))).toBe(2);
+    for (const bad of [null, "2", { piece: 2 }, { kind: "aa-change" }, { kind: "aa-change", piece: "2" }]) {
+      expect(pickedPart(bad, version(1))).toBeNull();
+    }
+    for (const piece of [0, 3, 1.5, Number.NaN]) {
+      expect(pickedPart({ kind: "aa-change", piece }, version(1))).toBeNull();
+    }
+  });
+
+  it("says what it's about, and the version when it's an old one", () => {
+    expect(changePlaceholder(version(1), 2, 1)).toBe("What should change in “Two”?");
+    expect(changePlaceholder(version(1), 0, 3)).toBe("What should change in this page, from version 1?");
+  });
+});
+
+describe("versions", () => {
+  it("are one page's, the newest first, each saying what it changed", () => {
+    const turns = [
+      { pages: [version(1), version(1, { id: "x", series: "x" })] },
+      { pages: [version(2, { what: "Shorter" })] },
+      { pages: [version(3)] },
+    ] as unknown as AgentTurn[];
+    const versions = versionsOf(turns, version(1));
+    expect(versions.map((page) => page.id)).toEqual(["p3", "p2", "p1"]);
+    expect(versions.map(versionWords)).toEqual(["Changed", "Shorter", "As first made"]);
   });
 });
