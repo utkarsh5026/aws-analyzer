@@ -29,6 +29,7 @@ const LOGO_WORDS: [string, string][] = [
   ["nvidia", "nvidia"],
   ["google", "google"],
   ["openai", "openai"],
+  ["ollama", "ollama"],
   ["zhipu", "zhipu"],
   ["z.ai", "zhipu"],
 ];

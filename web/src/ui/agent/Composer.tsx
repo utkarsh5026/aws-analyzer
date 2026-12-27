@@ -1,13 +1,15 @@
 /**
  * Where a question is typed: a box that grows with what's typed, Enter sends (Shift+Enter starts a new line), and a
  * round button that sends, or stops the agent while it works. `large` is the hero's, front and centre on an empty
- * conversation; the other sits under the conversation. A / opens the list of the agent's commands: ↑ ↓ move through
+ * conversation; the other sits under the conversation. `model` is the button beside Send that names the model and
+ * changes it (ModelMenu.tsx). A / opens the list of the agent's commands: ↑ ↓ move through
  * it, Enter or Tab puts the one picked in the box, Esc closes it; under the box, a command typed says what it does,
  * how it's typed and, with a scope, the thing it runs on. After an answer, the empty box shows the question picked of
  * the ones it offers to ask next (`followUps`, `active`) in grey: Tab or → takes it, ↑ ↓ pick another (lib/followUps).
  */
 
 import { ArrowUp, Square, X } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AgentCommandInfo, CommandScope } from "../../api/agent";
 import { commandUsage, completed, namedCommand, slashMatches } from "../../lib/agentCommands";
@@ -179,6 +181,7 @@ export function Composer({
   followUps = [],
   active = 0,
   onActive,
+  model,
 }: {
   busy: boolean;
   disabled?: boolean;
@@ -197,6 +200,8 @@ export function Composer({
   followUps?: string[];
   active?: number;
   onActive?: (index: number) => void;
+  /** The model's button, beside Send. */
+  model?: ComponentChildren;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(0);
@@ -317,6 +322,7 @@ export function Composer({
           }}
         />
       </div>
+      {model}
       {busy ? (
         <button class={`${SEND} aa-stop`} type="submit" aria-label="Stop: answer with what it read so far">
           <Square size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />

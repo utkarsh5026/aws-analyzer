@@ -1,0 +1,1 @@
+import{$r as e,Lg as t,Ud as n,Wg as r}from"./main-BCiF4CwL.js";r();function i({role:r}){return r?e(`a`,{href:n(r.split(`/`).at(-1)??r),children:e(`code`,{children:r})}):e(t,{children:`none`})}export{i as t};

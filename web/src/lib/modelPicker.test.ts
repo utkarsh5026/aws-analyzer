@@ -2,21 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { AgentModels, PickerModel } from "../api/agent";
 import type { ModelRoute } from "../api/models";
 import {
-  ALL,
-  companyChips,
-  defaultRoute,
-  findPicked,
+  anywhereNote,
   flatLines,
-  globalTradeOff,
-  isLinePicked,
-  linePicked,
+  isBeyond,
+  leftOut,
   looksLikeAnId,
-  pickedId,
+  modelTitle,
   pickerGroups,
-  quickPickModels,
-  routeChoice,
-  whereWords,
-  YOURS,
+  reachChoices,
+  routeWithin,
+  SUGGESTED_TITLE,
+  startingReach,
   YOURS_TITLE,
 } from "./modelPicker";
 
@@ -64,6 +60,19 @@ const llama = model({
     }),
   ],
 });
+const nova = model({
+  id: "amazon.nova-pro-v1:0",
+  name: "Nova Pro",
+  routes: [
+    route({
+      invoke_id: "amazon.nova-pro-v1:0",
+      kind: "on demand",
+      label: "This region",
+      sends_to: "ap-south-1",
+      is_default: true,
+    }),
+  ],
+});
 const DATA: AgentModels = {
   region: "ap-south-1",
   read_at: "2026-12-05T10:00:00+00:00",
@@ -74,79 +83,78 @@ const DATA: AgentModels = {
   ],
   providers: [
     { provider: "Anthropic", models: [sonnet] },
+    { provider: "Amazon", models: [nova] },
     { provider: "Meta", models: [llama] },
   ],
   problems: [],
 };
 
 describe("pickerGroups", () => {
-  it("lists your profiles first, then each company's models", () => {
-    const groups = pickerGroups(DATA, "", ALL);
-    expect(groups.map((group) => group.title)).toEqual([YOURS_TITLE, "Anthropic", "Meta"]);
-    expect(groups[0]?.lines[0]?.model?.name).toBe("Claude Sonnet 4.5");
+  it("lists the suggested first, then your profiles, then each company's others, each model once", () => {
+    const groups = pickerGroups(DATA, "", "geography");
+    expect(groups.map((group) => group.title)).toEqual([SUGGESTED_TITLE, YOURS_TITLE, "Amazon"]);
+    expect(groups[0]?.lines.map((line) => [line.name, line.note])).toEqual([["Claude Sonnet 4.5", "Balanced"]]);
+    expect(groups[1]?.lines.map((line) => [line.name, line.note, line.sends])).toEqual([
+      ["agent-sonnet-team", "Calls Claude Sonnet 4.5", TEAM],
+    ]);
   });
 
-  it("finds a profile by the model it points to, and a model by a way to call it", () => {
-    expect(flatLines(pickerGroups(DATA, "team", ALL)).map((line) => line.kind)).toEqual(["profile"]);
-    expect(flatLines(pickerGroups(DATA, "sonnet global", ALL)).map((line) => line.kind)).toEqual(["model"]);
+  it("leaves out the models that can't call tools, until they're searched for", () => {
+    expect(leftOut(DATA)).toBe(1);
+    const [line] = flatLines(pickerGroups(DATA, "llama", "geography"));
+    expect([line?.sends, line?.note]).toEqual(["", "Can't call tools, which the agent needs"]);
   });
 
-  it("narrows to a company, or to your profiles", () => {
-    expect(pickerGroups(DATA, "", "Meta").map((group) => group.title)).toEqual(["Meta"]);
-    expect(pickerGroups(DATA, "", YOURS).map((group) => group.title)).toEqual([YOURS_TITLE]);
+  it("finds a profile by the model it points to, and a model by an ID it's called with", () => {
+    expect(flatLines(pickerGroups(DATA, "team", "geography")).map((line) => line.kind)).toEqual(["profile"]);
+    expect(flatLines(pickerGroups(DATA, "global.anthropic", "geography")).map((line) => line.kind)).toEqual(["model"]);
   });
 
   it("offers an ID or ARN nothing matches as typed", () => {
-    const [group] = pickerGroups(DATA, "us.amazon.nova-premier-v1:0", ALL);
-    expect(group?.lines[0]?.kind).toBe("typed");
-    expect(pickerGroups(DATA, "gpt five", ALL)).toEqual([]);
+    const [group] = pickerGroups(DATA, "us.amazon.nova-premier-v1:0", "geography");
+    expect(group?.lines[0]?.sends).toBe("us.amazon.nova-premier-v1:0");
+    expect(pickerGroups(DATA, "gpt five", "geography")).toEqual([]);
     expect(looksLikeAnId(TEAM) && !looksLikeAnId("sonnet")).toBe(true);
   });
 });
 
-describe("what is picked", () => {
-  it("picks a model's usual way to call it, never one of your profiles", () => {
-    const line = flatLines(pickerGroups(DATA, "", "Anthropic"))[0];
-    expect(line && pickedId(linePicked(line))).toBe(`apac.${SONNET}`);
+describe("how far requests may travel", () => {
+  it("offers what the region's models do, and starts with the way the one in use goes", () => {
+    expect(reachChoices(DATA).map((choice) => choice.title)).toEqual([
+      "Only ap-south-1",
+      "Asia Pacific regions",
+      "Anywhere",
+    ]);
+    expect(startingReach(DATA)).toBe("geography");
+    expect(startingReach({ ...DATA, in_use: `global.${SONNET}` })).toBe("global");
   });
 
-  it("marks a model picked through any of its ways, and a profile only through itself", () => {
-    const [profile, line] = flatLines(pickerGroups(DATA, "sonnet", ALL));
-    const throughGlobal = findPicked(DATA, `global.${SONNET}`);
-    expect(line && isLinePicked(line, throughGlobal)).toBe(true);
-    expect(profile && isLinePicked(profile, throughGlobal)).toBe(false);
-    expect(profile && isLinePicked(profile, findPicked(DATA, TEAM))).toBe(true);
+  it("calls each model the way that keeps within it", () => {
+    expect(routeWithin(sonnet, "geography")?.invoke_id).toBe(`apac.${SONNET}`);
+    expect(routeWithin(sonnet, "global")?.invoke_id).toBe(`global.${SONNET}`);
+    expect(routeWithin(nova, "global")?.sends_to).toBe("ap-south-1");
   });
 
-  it("finds a route by what it sends, else keeps the text", () => {
-    expect(findPicked(DATA, TEAM).route?.label).toBe("agent-sonnet-team");
-    expect(findPicked(DATA, "openai-thing").typed).toBe("openai-thing");
-    expect(defaultRoute(sonnet)?.label).toBe("Asia Pacific");
+  it("warns on a model that can't be kept as near as asked", () => {
+    const nearest = routeWithin(sonnet, "region");
+    expect(nearest && isBeyond(nearest, "region")).toBe(true);
+    const [line] = flatLines(pickerGroups(DATA, "", "region"));
+    expect([line?.note, line?.isWarning]).toEqual(["Goes to Asia Pacific regions", true]);
   });
 
-  it("offers only quick picks that can call tools", () => {
-    expect(quickPickModels(DATA).map((each) => each.model.name)).toEqual(["Claude Sonnet 4.5"]);
-  });
-
-  it("has a chip for your profiles and each company", () => {
-    expect(companyChips(DATA).map((chip) => chip.title)).toEqual(["All", "Your profiles", "Anthropic", "Meta"]);
+  it("weighs going anywhere against leaving the geography", () => {
+    expect(anywhereNote(DATA)).toBe(
+      "Anywhere is about 9% cheaper, but what the agent reads may leave Asia Pacific regions.",
+    );
+    expect(anywhereNote({ ...DATA, picks: [] })).toBe("");
   });
 });
 
-describe("where requests go", () => {
-  it("says it in words", () => {
-    const [near, global, yours] = sonnet.routes;
-    expect(near && whereWords(near)).toBe("Stays in Asia Pacific regions");
-    expect(global && routeChoice(global)).toBe("Anywhere (Global)");
-    expect(yours && routeChoice(yours)).toBe("agent-sonnet-team");
-    const onDemand = llama.routes[0];
-    expect(onDemand && routeChoice(onDemand)).toBe("Only ap-south-1");
-  });
-
-  it("weighs Global's price against leaving the geography", () => {
-    expect(globalTradeOff(sonnet)).toBe(
-      "Global is 9% cheaper, but may send what the agent reads outside Asia Pacific.",
-    );
-    expect(globalTradeOff(llama)).toBe("");
+describe("modelTitle", () => {
+  it("names a Bedrock family in words, a profile by its last part and any other model as given", () => {
+    expect(modelTitle("bedrock", "claude-haiku-4-5")).toBe("Claude Haiku 4.5");
+    expect(modelTitle("bedrock", "claude-opus-5")).toBe("Claude Opus 5");
+    expect(modelTitle("bedrock", TEAM)).toBe("k3x9agent");
+    expect(modelTitle("openai", "gpt-4.1-mini")).toBe("gpt-4.1-mini");
   });
 });

@@ -22,6 +22,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🤖 **Browser: the agent's model is picked in the question box** ([#554](https://github.com/utkarsh5026/aws-analyzer/pull/554))
+  - Click the model's name beside Send, then a model: new sessions answer with it, and the ones you have keep theirs.
+  - One searchable list with prices, suggested models first; one switch says how far requests may travel.
+  - The other providers are in the same menu, each saying where what the agent reads goes.
 - ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
   - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
   - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
@@ -44,6 +48,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - One read of all your tables now says which are unused, expire items, or lack recovery or deletion protection.
 - 🤖 **Agent: compares what idle knowledge bases cost** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
   - The list of knowledge bases has each one's cost while nobody asks anything, so it needn't open them one by one.
+- 🤖 **Agent: no longer installs orjson** ([#557](https://github.com/utkarsh5026/aws-analyzer/pull/557))
+  - Its newest release has a critical vulnerability and no fix; saved chats and memory now use meteorjson, a patched fork.
+  - `pip uninstall orjson` removes the old copy, if nothing else you use needs it.
 
 ## [0.90.0] - 2026-12-26
 
