@@ -70,16 +70,19 @@ class SearchPage:
     """
     The lines of a package's own source files that hold `pattern` (or match it, with `regex`), each with the lines
     around it, how many matched in all and in how many files, how many files were read, and the files left out with
-    why (too big, binary). `note` says why nothing could be searched.
+    why (too big, binary). Any case matches unless `match_case`. `did_you_mean` holds the code's closest words when
+    nothing matched, and `note` says why nothing could be searched.
     """
 
     pattern: str
     regex: bool
+    match_case: bool
     matches: list[CodeMatch]
     total: int
     files_matched: int
     files_searched: int
     skipped: list[str]
+    did_you_mean: list[str]
     note: str | None
 
 
@@ -97,6 +100,7 @@ class SymbolPage:
     total_uses: int
     files_read: int
     skipped: list[str]
+    did_you_mean: list[str]
     note: str | None
 
 
@@ -129,8 +133,8 @@ def code_page(core: LambdaAnalyzer, ref: FunctionRef, *, file: str | None = None
     )
 
 
-def search_page(core: LambdaAnalyzer, ref: FunctionRef, pattern: str, *, regex: bool = False,
-                files: str | None = None) -> SearchPage:
+def search_page(core: LambdaAnalyzer, ref: FunctionRef, pattern: str, *, regex: bool = False,  # noqa: PLR0913
+                files: str | None = None, match_case: bool = False) -> SearchPage:
     """
     The lines of a function's code that hold `pattern`, from search_code(): its own source files, or those files=
     names (libraries too). A blank pattern or one over LONGEST_SEARCH characters can't be searched for.
@@ -139,10 +143,10 @@ def search_page(core: LambdaAnalyzer, ref: FunctionRef, pattern: str, *, regex: 
         raise ValueError("Type something to search the code for.")
     if len(pattern) > LONGEST_SEARCH:
         raise ValueError(f"A search is at most {LONGEST_SEARCH} characters; this one is {len(pattern)}.")
-    search = core.search_code(ref.name, pattern, regex=regex, files=files or None, limit=MOST_MATCHES,
-                              region=ref.region)
-    return SearchPage(search.pattern, search.regex, search.matches, search.total, search.files_matched,
-                      search.files_searched, search.skipped, search.note)
+    search = core.search_code(ref.name, pattern, regex=regex, files=files or None, match_case=match_case,
+                              limit=MOST_MATCHES, region=ref.region)
+    return SearchPage(search.pattern, search.regex, search.match_case, search.matches, search.total, search.files_matched,
+                      search.files_searched, search.skipped, search.did_you_mean, search.note)
 
 
 def symbol_page(core: LambdaAnalyzer, ref: FunctionRef, name: str) -> SymbolPage:
@@ -154,7 +158,7 @@ def symbol_page(core: LambdaAnalyzer, ref: FunctionRef, name: str) -> SymbolPage
         raise ValueError("Name a function, class or variable to look for.")
     report = core.find_symbol(ref.name, name.strip(), limit=MOST_USES, region=ref.region)
     return SymbolPage(report.name, report.definitions, report.uses, report.total_uses, report.files_read,
-                      report.skipped, report.note)
+                      report.skipped, report.did_you_mean, report.note)
 
 
 def marks_page(core: LambdaAnalyzer, ref: FunctionRef) -> MarksPage:

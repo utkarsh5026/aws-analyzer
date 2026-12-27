@@ -308,7 +308,7 @@ Everything is read-only. Anything the notebook's role can't read shows up as a n
 
 ??? question "“No API named …”"
 
-    Names are case-sensitive and APIs are regional. The note lists the closest names; `apis()` lists them all. Use `APIGatewayView(APIGatewayAnalyzer(region="eu-west-1"))` for another region.
+    Names match in any case, and APIs are regional. The note lists the closest names; `apis()` lists them all. Use `APIGatewayView(APIGatewayAnalyzer(region="eu-west-1"))` for another region.
 
 ??? question "“Stage … keeps no access log”"
 

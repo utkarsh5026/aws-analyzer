@@ -6,7 +6,6 @@ first time it's needed). Never prints, and never starts, stops or redrives an ex
 
 from __future__ import annotations
 
-import difflib
 import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -17,6 +16,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import day_end
 from .._kit.errors import _error_code, _Hint, _NotThere
 from .._kit.fmt import _as_count, _fmt_dt, _utcnow, parse_time
+from .._kit.names import close_names, same_name
 from .._kit.preflight import JobAccess, _PermissionAsker, as_role, job_access
 
 from .helpers import EXECUTION_ARN_RE, FAILED_STATUSES, STATE_MACHINE_ARN_RE, execution_arn, parse_execution_ref
@@ -190,7 +190,7 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
 
     def resolve(self, ref: str) -> str:
         """
-        A state machine's ARN from its name or ARN; an unknown name raises _NotThere with the closest names.
+        A state machine's ARN from its name (in any case) or ARN; an unknown name raises _NotThere with the closest names.
         """
         text = (ref or "").strip()
         if STATE_MACHINE_ARN_RE.match(text):
@@ -199,9 +199,10 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
         if names is None:
             self.list_state_machines()
             names = self._names or {}
-        if text in names:
-            return names[text]
-        close = difflib.get_close_matches(text, list(names), n=3, cutoff=0.5)
+        real = same_name(text, names)
+        if real is not None:
+            return names[real]
+        close = close_names(text, names)
         hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
         raise _NotThere(f"No state machine named {text!r} in {self.region}.{hint} overview() lists them.")
 

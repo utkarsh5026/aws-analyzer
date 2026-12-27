@@ -17,6 +17,7 @@ _LISTED rows.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -25,8 +26,8 @@ from ..budget import Budget
 from ..results import _window, model_findings
 from .base import Toolkit
 from .baselines import (
-    DAY, NO_BASELINE, NO_DATA, OFF, OFF_RATIO, WEEK, Alarm, Comparison, Window, alarm_list_findings, comparison_findings,
-    compare, make_window, parse_resource, pick_metrics, ratio, resource_of, says,
+    DAY, NO_BASELINE, NO_DATA, OFF, OFF_RATIO, WEEK, Alarm, Comparison, ResourceRef, Window,
+    alarm_list_findings, comparison_findings, compare, make_window, parse_resource, pick_metrics, ratio, resource_of, says,
 )
 from .cloudwatch_reads import MetricRead, MetricReader, NoMetrics, Resource
 
@@ -204,6 +205,23 @@ Amazon CloudWatch: what normal looks like
         return {"resource": resource, "regions": [region], "error": str(exc), "close_names": exc.close,
                 "hint": "Use one of close_names, check the kind (lambda:, sagemaker:, ...) or try another region."}
 
+    def _read_numbers(self, ref: ResourceRef, metric: str, window: Window,
+                      where: str) -> tuple[Resource, list[MetricRead], list[Any]]:
+        """
+        A resource, the numbers asked for and each one's three Series. One with no points at all may be named in
+        another case than CloudWatch's, and is then read again under its real name.
+        """
+        core = self.analyzer
+        found = core.resolve(ref, where)
+        reads = _metric_reads(found, metric)
+        series = core.read(reads, found.namespace, window, where)
+        if any(part.points for trio in series for part in trio):
+            return found, reads, series
+        real = core.real_name(found, where)
+        if real == found.name:
+            return found, reads, series
+        return self._read_numbers(replace(ref, name=real), metric, window, where)
+
     def compare_metric(self, resource: str, metric: str = "", at: str = "", minutes: int = 60,
                        region: str = "") -> dict[str, Any]:
         """
@@ -223,11 +241,7 @@ Amazon CloudWatch: what normal looks like
         where = str(region or "").strip() or ref.region or core.region
         window = make_window(_end_of(at), minutes)
         try:
-            found = core.resolve(ref, where)
-            reads = _metric_reads(found, metric)
-            series = core.read(reads, found.namespace, window, where)
-            if not any(part.points for trio in series for part in trio):
-                core.has_metrics(found, where)
+            found, reads, series = self._read_numbers(ref, metric, window, where)
         except NoMetrics as exc:
             return self._missing(exc, ref.text, where)
         self._count_cloudwatch(len(reads) * _QUERIES_PER_NUMBER)
@@ -251,7 +265,7 @@ Amazon CloudWatch: what normal looks like
         ('p95 > 1,000 ms for 3 of 3 periods of 5 minutes'), what it watches (as compare_metric's resource=), whether
         it tells anyone (notifies, actions_enabled) and why it's in its state; with how many are in each state and
         findings (alarms firing, ones that tell no one). state: 'ALARM' (default), 'OK', 'INSUFFICIENT_DATA' or ''
-        for all. prefix: only alarms whose names start with it. region: '' for the agent's.
+        for all. prefix: only alarms whose names start with it, in any case. region: '' for the agent's.
         """
         core = self.analyzer
         where = str(region or "").strip() or core.region

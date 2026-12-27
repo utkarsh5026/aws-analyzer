@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..._kit.logfilter import LONGEST_PATTERN, any_case
 from .lines import field_text, json_fields
 
 _TOKEN_RE = re.compile(r'(-?)([A-Za-z_@][\w.@-]*(?:>=|<=|[:<>]))?"([^"]*)"|(\S+)')
@@ -27,9 +28,7 @@ _COMPARED: dict[str, Callable[[float, float], bool]] = {
 }
 _IS = ":"
 _OR = "OR"
-_PLAIN_CHARACTERS = frozenset(":_#=@/;,-")
 _PHRASE_SENT = 60
-_LONGEST_PATTERN = 1024
 
 ERROR_PATTERN = "%" + "|".join((
     "[Ee][Rr][Rr][Oo][Rr]", "[Ee]xception", "[Tt]raceback", "FATAL", "CRITICAL", "SEVERE", r"timed\x20out",
@@ -161,24 +160,8 @@ class LineQuery:
         longest = [max(side.needles, key=len)[:_PHRASE_SENT] for side in self.sides]
         if not all(word.isascii() for word in longest):
             return anything
-        pattern = "%" + "|".join(_any_case(word) for word in dict.fromkeys(longest)) + "%"
-        return pattern if len(pattern) <= _LONGEST_PATTERN else anything
-
-
-def _any_case(word: str) -> str:
-    """
-    A word as a CloudWatch regular expression that takes either case: 'key.x' -> '[Kk][Ee][Yy]\\x2E[Xx]'. Characters
-    it doesn't allow as they are go by their code.
-    """
-    parts = []
-    for char in word:
-        if char.isalpha():
-            parts.append(f"[{char.upper()}{char.lower()}]")
-        elif char.isdigit() or char in _PLAIN_CHARACTERS:
-            parts.append(char)
-        else:
-            parts.append(f"\\x{ord(char):02X}")
-    return "".join(parts)
+        pattern = "%" + "|".join(any_case(word) for word in dict.fromkeys(longest)) + "%"
+        return pattern if len(pattern) <= LONGEST_PATTERN else anything
 
 
 def _add_word(side: _Side, word: str, *, is_excluded: bool) -> None:

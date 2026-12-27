@@ -163,7 +163,12 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   column's header, so never write "UTC" after a time; CloudWatch's daily numbers stay in UTC days and say so, and naive
   times `parse_time` reads are in that zone; `tests/conftest.py` sets UTC back after each test), `days.py` (pure: a window of whole UTC days, `days` of them up to `until`: `day_end`, `hours_window`, `listed_window`,
   `days_covered` for a month's estimate, `last_days` and `over_days` in words, `read_until`), `text.py` (`_esc`,
-  `_clip`, `_pad`, `_width`, `_text_bar`, and the windows' search: `search_rank`, `_marked`), `deps.py` (`_require`, `_in_notebook`), `loglevels.py` (pure: when a log line
+  `_clip`, `_pad`, `_width`, `_text_bar`, and the windows' search: `search_rank`, `_marked`), `deps.py` (`_require`, `_in_notebook`), `names.py` (pure: how
+  every service finds a thing by the name someone typed: `matches_name` for `match=`, `same_name` for one that differs
+  only by case, `close_names` / `did_you_mean` for a typo, `near_words`; **a name is never looked up by its exact case
+  alone, and a typo gets the closest names, never another thing's answer**), `logfilter.py` (pure: CloudWatch's filter
+  patterns are case-sensitive, so a searched phrase is sent as `any_case_pattern` and each line checked again with
+  `holds_text`), `loglevels.py` (pure: when a log line
   says it worked, `fields_say_success`, `text_says_success`: a SUCCESS level or an HTTP 2xx, never its words), `errors.py`
   (`_error_code`, `_error_name`, `_why`, `_Hint`), `answers.py` (pure: `QuickAnswer`, what Nim says beside a verdict on
   the web page, each service's made in its own `answers.py`), `blocks.py` (the
@@ -1147,9 +1152,11 @@ functions); a test patches a name in the module that looks it up (`harness._hide
 - **Toolkits** (`toolkits/`): what the agent can read, one `Toolkit` subclass per AWS service (`base.py` says what one
   gives). `LambdaToolkit` (`lambda_tools.py`) has ten tools (`find_functions`, `function_health`, `function_errors`,
   `function_logs`, `function_performance`, `function_details`, `function_code`, and the three that read code the way
-  coding tools do: `function_source` like `sed -n`, `search_code` like `grep -rn` and `find_symbol` like a language
-  server, on `LambdaAnalyzer.code()`, `search_code()` and `find_symbol()`, whose pure side is
-  `lambda_functions/analysis/source.py`: files up to `SOURCE_FILE_BYTES` read whole, a package unzipped and
+  coding tools do: `function_source` like `sed -n`, `search_code` like ripgrep (any case, patterns over several lines,
+  `show='files'`, `context=`, pages with `start=`, the function each match is in, close words when nothing matches) and
+  `find_symbol` like a language server, summarized by `lambda_search.py`, on `LambdaAnalyzer.code()`, `search_code()` and `find_symbol()`, whose pure side is
+  `lambda_functions/analysis/code_search.py` (`search_package`), `scopes.py` (`Scopes.name_at`, the function a line is
+  in, for any language) and `source.py`: files up to `SOURCE_FILE_BYTES` read whole, a package unzipped and
   parsed once by `SourceIndex` / `source_index`, and `file_outline`, which `function_source(lines='outline')` and a
   file over 500 lines without `lines` give), building blocks over `LambdaAnalyzer`
   methods, not one per question: methods of the toolkit that its `tools()` lists. Their type hints and
@@ -1825,7 +1832,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   /api/lambda_functions/functions/<name>/code?file=` (`CodePage`: every file with its kind, 'own', 'library', 'secret'
   or 'other', from `analysis/source.py`'s `file_kinds`; the handler's file; one file's text from `code(file=)`, a
   secrets file's never; `package_findings` and `package_marks`, what the cards are toned by, shared with the `code`
-  report), `.../code/search?q=&regex=&files=` (`SearchPage`, `search_code()`), `.../code/symbol?symbol=`
+  report), `.../code/search?q=&regex=&match_case=&files=` (`SearchPage`, `search_code()`), `.../code/symbol?symbol=`
   (`SymbolPage`, `find_symbol()`) and `.../code/marks` (`MarksPage`: `code_map()` through
   `lambda_functions/analysis/codemap/marks.py`'s pure `line_marks`, a `LineMark` per AWS call and per line a finding is
   about, in a sentence). The package is downloaded once and kept by the analyzer. The page is
@@ -2647,6 +2654,9 @@ notebook cell and this page isn't opened from one.
   back by a `threading.Event`, as the explorer's tests do (a sweep's too); `python_script`'s output is run with `exec`
   against a `Fake` client put in `sys.modules["boto3"]`. `save_runs()` / `load_runs()` tests `monkeypatch.chdir` into
   `tmp_path`.
+- `tests/test_agent_forgiving.py` asks every service's tools for a thing in capitals and with a typo (a new tool that
+  takes a name gets its line in `NAMED`), and `tests/test_agent_searches.py` its log, S3 and code searches, both on
+  `tests/agent_world.py`'s `demo_agent_tools`, the evals' demo account.
 - `tests/test_agent.py` runs the tools on moto (with `test_lambda_functions`' `create`, `put_logs` and
   `lambda_clients`, whose `policies=` gives a function the resource policy `s3_triggers` reads; the `buckets` fixture
   uploads its files before it sets a bucket's notifications, so moto doesn't try to run the function), a toy `Notes` toolkit with no AWS behind it to show what a new service's toolkit plugs into, and

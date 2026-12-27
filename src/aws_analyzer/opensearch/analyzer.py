@@ -6,8 +6,6 @@ dataclasses in models. Never prints.
 from __future__ import annotations
 
 import base64
-import difflib
-import fnmatch
 import hashlib
 import json
 import os
@@ -25,8 +23,9 @@ from botocore.httpsession import URLLib3Session
 from botocore.utils import get_environ_proxies
 
 from .._kit.analyzer import _BaseAnalyzer
-from .._kit.errors import _error_code, _error_name, _why
+from .._kit.errors import _error_code, _error_name, _Hint, _why
 from .._kit.fmt import _as_int, _utcnow
+from .._kit.names import close_names, did_you_mean, matches_name, same_name
 from .._kit.text import _clip
 
 from .prices import EMBEDDING_MODELS, OPENSEARCH_PRICES, _EMBEDDING_ALIASES, usual_model
@@ -325,14 +324,14 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
         self, *, match: str | None = None, metrics: bool = True, progress: Callable[..., None] | None = None
     ) -> Overview:
         """
-        Every domain and Serverless collection in the region (match='prod-*' keeps matching names), the account's
+        Every domain and Serverless collection in the region (match='prod-*' keeps matching names, in any case), the account's
         Serverless capacity limits, and with metrics=True the OCUs it used in the last 24 hours (CloudWatch).
         Lists that can't be read are recorded in `errors`.
         """
         result = Overview(region=self.region)
 
         def wanted(name: str) -> bool:
-            return match is None or fnmatch.fnmatchcase(name, match)
+            return matches_name(name, match)
 
         try:
             names = [n for n in self.domain_names() if wanted(n)]
@@ -411,7 +410,7 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
                 names += lister()
             except (ClientError, BotoCoreError):
                 pass
-        close = [n for n in names if n.lower() == name.lower()] or difflib.get_close_matches(name, names, n=3)
+        close = close_names(name, names)
         hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
         couldnt = f" (couldn't check {'; '.join(problems)})" if problems else ""
         return (
@@ -555,12 +554,29 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
         except OpenSearchError as exc:
             info.errors["counts"] = f"{exc.status or ''} {exc.kind}".strip()
 
+    def _real_index(self, store: Any, index: str, missing: OpenSearchError) -> str:
+        """
+        The index whose name differs from `index` only by case. Without one, raises a _Hint with the closest names, or
+        `missing` itself when there are none.
+        """
+        try:
+            names = [info.name for info in self.cat_indices(store)]
+        except OpenSearchError:
+            raise missing from None
+        real = same_name(index, names)
+        if real not in (None, index):
+            return real
+        close = close_names(index, names)
+        if not close:
+            raise missing
+        raise _Hint(f"There's no index {index!r} in {store.name}.{did_you_mean(close)}") from missing
+
     def index(self, target: Any, index: str, *, counts: bool = True) -> IndexInfo:
         """
         Everything about one index: its counts and size (_cat/indices), mapping (fields and vector fields) and
         settings, and with counts=True how many documents have each vector field and (outside Serverless) its
-        segments. Parts that can't be read are recorded in `errors`; an index that doesn't exist raises
-        OpenSearchError (404).
+        segments. Its name is taken in any case. Parts that can't be read are recorded in `errors`; an index that
+        doesn't exist raises OpenSearchError (404), or a _Hint with the closest names.
         """
         store = self.resolve(target)
         info = IndexInfo(index)
@@ -569,8 +585,10 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
             if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
                 info = index_from_cat(rows[0])
         except OpenSearchError as exc:
-            if exc.status in (None, 401, 403) or exc.kind == "index_not_found_exception":
+            if exc.status in (None, 401, 403):
                 raise
+            if exc.kind == "index_not_found_exception":
+                return self.index(store, self._real_index(store, index, exc), counts=counts)
             info.errors["_cat/indices"] = f"{exc.status} {exc.kind}"
         mappings = self.request(store, f"{_path(index)}/_mapping") or {}
         real = info.name if info.name in mappings else next(iter(mappings), index)

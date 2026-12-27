@@ -658,22 +658,26 @@ class CodePackage:
 class CodeMatch:
     """
     A line of a deployment package a search found: its file and line number, its text, and the lines around it as
-    (number, text), itself included.
+    (number, text), itself included. A pattern that matched over several lines ends on `end_line`, and `within` is the
+    function, method or class the line is in ('' at the top of the file, or where it can't be told).
     """
 
     file: str
     line: int
     text: str
     context: list[tuple[int, str]] = field(default_factory=list)
+    end_line: int = 0
+    within: str = ""
 
 
 @dataclass
 class CodeSearch:
     """
     What search_code() found, like grep -rn: the matching lines (up to its limit, in file order, the handler's file
-    first), how many lines matched in all (`total`) and in how many files, how many files it read, and the files it
-    left out with why (`skipped`: too big, binary). `note` says why nothing could be searched (a container image,
-    no link to the code).
+    first, from match number `start` on), how many matched in all (`total`), in how many files and in each
+    (`by_file`), how many files it read, and the files it left out with why (`skipped`: too big, binary). When nothing
+    matched, `did_you_mean` holds words of the code spelled like the ones searched for. `note` says why nothing could
+    be searched (a container image, no link to the code).
     """
 
     function: Function
@@ -686,6 +690,18 @@ class CodeSearch:
     files_searched: int = 0
     skipped: list[str] = field(default_factory=list)
     note: str | None = None
+    match_case: bool = False
+    start: int = 1
+    by_file: dict[str, int] = field(default_factory=dict)
+    did_you_mean: list[str] = field(default_factory=list)
+
+    @property
+    def next_start(self) -> int | None:
+        """
+        The number of the first match after the ones `matches` holds, or None when they're the last.
+        """
+        after = self.start + len(self.matches)
+        return after if self.matches and after <= self.total else None
 
     @property
     def truncated(self) -> bool:
@@ -733,7 +749,7 @@ class SymbolReport:
     What find_symbol() found, like a language server's go to definition and find references: where a name is
     defined, the lines that use it (up to its limit; `total_uses` counts them all), how many Python files it read,
     the files it couldn't read with why (`skipped`: a syntax error, too big), and `note` when there was nothing to
-    read (not Python, a container image).
+    read (not Python, a container image). When the name is nowhere, `did_you_mean` holds the closest ones in the code.
     """
 
     function: Function
@@ -744,6 +760,7 @@ class SymbolReport:
     files_read: int = 0
     skipped: list[str] = field(default_factory=list)
     note: str | None = None
+    did_you_mean: list[str] = field(default_factory=list)
 
 
 @dataclass

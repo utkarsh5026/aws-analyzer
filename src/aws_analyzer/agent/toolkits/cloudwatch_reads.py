@@ -10,13 +10,13 @@ makes per region). The maths is baselines.py's, pure.
 
 from __future__ import annotations
 
-import difflib
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
 from ..._kit.analyzer import _BaseAnalyzer
+from ..._kit.names import close_names, same_name
 from .baselines import DAY, FINE_SECONDS, RESOURCE_KINDS, WEEK, Alarm, MetricSpec, ResourceKind, ResourceRef, Series, Window
 from .baselines import parse_alarm
 
@@ -118,19 +118,19 @@ class MetricReader(_BaseAnalyzer):
             params["Dimensions"] = dimensions
         return [m for page in client.get_paginator("list_metrics").paginate(**params) for m in page.get("Metrics", [])]
 
-    def _close_names(self, client: Any, kind: ResourceKind, wanted: str) -> list[str]:
+    def _known_names(self, client: Any, kind: ResourceKind) -> list[str]:
         """
-        The names CloudWatch has numbers for, of the kind asked about, that look like `wanted`.
+        The names CloudWatch has numbers for, of the kind asked about.
         """
         names = set()
         for metric in self._list_metrics(client, kind.namespace, kind.metrics[0].name):
             for dimension in metric.get("Dimensions", []):
                 if dimension.get("Name") == kind.dimension:
                     names.add(_short_name(kind, dimension.get("Value", "")))
-        return difflib.get_close_matches(_short_name(kind, wanted), sorted(names), n=_CLOSE_NAMES, cutoff=0.4)
+        return sorted(names)
 
     def _missing(self, client: Any, kind: ResourceKind, name: str, region: str) -> NoMetrics:
-        close = self._close_names(client, kind, name)
+        close = close_names(_short_name(kind, name), self._known_names(client, kind), n=_CLOSE_NAMES, cutoff=0.4)
         hint = f" Close names: {', '.join(close)}." if close else ""
         return NoMetrics(f"CloudWatch has no numbers for {kind.title} {name!r} in {region} over the last two weeks."
                          f"{hint}", close)
@@ -143,7 +143,7 @@ class MetricReader(_BaseAnalyzer):
             return name
         for metric in self._list_metrics(client, kind.namespace, kind.metrics[0].name):
             for dimension in metric.get("Dimensions", []):
-                if dimension.get("Value", "").endswith(f":stateMachine:{name}"):
+                if dimension.get("Value", "").lower().endswith(f":statemachine:{name}".lower()):
                     return dimension["Value"]
         raise self._missing(client, kind, name, region)
 
@@ -160,7 +160,10 @@ class MetricReader(_BaseAnalyzer):
             if set(dims) == wanted:
                 found.append(dims)
         if not found:
-            raise self._missing(client, kind, name, region)
+            real = same_name(name, self._known_names(client, kind))
+            if real in (None, name):
+                raise self._missing(client, kind, name, region)
+            return self._found_sets(client, kind, real, region)
         return sorted(found, key=lambda dims: tuple(sorted(dims.items())))
 
     def resolve(self, ref: ResourceRef, region: str | None = None) -> Resource:
@@ -222,18 +225,23 @@ class MetricReader(_BaseAnalyzer):
         windows = self._map(lambda shift: self._read_window(client, reads, namespace, window, shift), list(_SHIFTS))
         return [(windows[0][i], windows[1][i], windows[2][i]) for i in range(len(reads))]
 
-    def has_metrics(self, resource: Resource, region: str | None = None) -> None:
+    def real_name(self, resource: Resource, region: str | None = None) -> str:
         """
-        Raises NoMetrics, with close names, when CloudWatch files no numbers of the resource's kind under its name
-        (a typo: Lambda publishes nothing for a function that doesn't exist).
+        The name CloudWatch files a resource's numbers under: its own, or the one that differs only by case. Raises
+        NoMetrics, with close names, when there's neither (a typo: Lambda publishes nothing for a function that
+        doesn't exist).
         """
         kind = resource.kind
         if kind is None:
-            return
+            return resource.name
         client = self.cloudwatch(region)
         dimension = resource.dimension_sets[0][0]
-        if not self._list_metrics(client, kind.namespace, kind.metrics[0].name, _dimension_list((dimension,))):
+        if self._list_metrics(client, kind.namespace, kind.metrics[0].name, _dimension_list((dimension,))):
+            return resource.name
+        real = same_name(resource.name, self._known_names(client, kind))
+        if real in (None, resource.name):
             raise self._missing(client, kind, resource.name, region or self.region)
+        return real
 
     def alarms_for(self, read: MetricRead, namespace: str, region: str | None = None) -> list[Alarm]:
         """
@@ -248,17 +256,16 @@ class MetricReader(_BaseAnalyzer):
     def alarms(self, *, state: str = "", prefix: str = "", region: str | None = None) -> tuple[list[Alarm], bool]:
         """
         The region's alarms (metric and composite), in `state` ('ALARM', 'OK', 'INSUFFICIENT_DATA' or '' for all),
-        whose names start with `prefix`, from DescribeAlarms page by page; and whether it stopped at _LISTED_ALARMS.
+        whose names start with `prefix` in any case, from DescribeAlarms page by page; and whether it stopped at _LISTED_ALARMS.
         """
         params: dict[str, Any] = {"AlarmTypes": ["MetricAlarm", "CompositeAlarm"]}
         if state:
             params["StateValue"] = state
-        if prefix:
-            params["AlarmNamePrefix"] = prefix
         found: list[Alarm] = []
         for page in self.cloudwatch(region).get_paginator("describe_alarms").paginate(**params):
             for raw in [*page.get("MetricAlarms", []), *page.get("CompositeAlarms", [])]:
-                found.append(_alarm_in_its_unit(raw))
+                if raw["AlarmName"].lower().startswith(prefix.lower()):
+                    found.append(_alarm_in_its_unit(raw))
             if len(found) >= _LISTED_ALARMS:
                 return found[:_LISTED_ALARMS], True
         return found, False

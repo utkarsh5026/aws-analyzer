@@ -6,7 +6,6 @@ prints, and never runs a query: starting one writes its results to S3, so the re
 
 from __future__ import annotations
 
-import difflib
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -16,6 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 from .._kit.analyzer import _BaseAnalyzer
 from .._kit.errors import _error_code, _Hint
 from .._kit.fmt import _as_count, _utcnow, parse_time
+from .._kit.names import close_names
 
 from .analysis import parse_crawler, parse_query, parse_results, parse_table, parse_workgroup, queries_reading
 from .helpers import QUERY_ID_RE, parse_table_ref, split_s3
@@ -360,7 +360,7 @@ class AthenaAnalyzer(_BaseAnalyzer):
             if _error_code(exc) != "EntityNotFoundException":
                 raise
             names = [d["Name"] for d in self._pages(self._glue().get_databases, "DatabaseList")]
-            close = difflib.get_close_matches(database.lower(), names, n=3, cutoff=0.5)
+            close = close_names(database, names)
             hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
             raise _Hint(f"No database named {database!r} in {self.region}.{hint} catalog() lists them.") from None
         return [self._database(item)]
@@ -420,7 +420,7 @@ class AthenaAnalyzer(_BaseAnalyzer):
             names = [t["Name"] for t in self._pages(self._glue().get_tables, "TableList", DatabaseName=database)]
         except ClientError:
             return _Hint(f"No database named {database!r} in {self.region}: catalog() lists them.")
-        close = difflib.get_close_matches(name, names, n=3, cutoff=0.5)
+        close = close_names(name, names)
         hint = f" Did you mean {', '.join(repr(f'{database}.{c}') for c in close)}?" if close else ""
         return _Hint(f"No table {name!r} in database {database!r}.{hint} catalog({database!r}) lists them.")
 

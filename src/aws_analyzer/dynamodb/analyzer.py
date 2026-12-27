@@ -5,12 +5,12 @@ Never prints, and never writes to a table.
 
 from __future__ import annotations
 
-import fnmatch
 import heapq
 import math
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Iterable, Iterator
 
@@ -18,8 +18,9 @@ from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import day_end
-from .._kit.errors import _error_name
+from .._kit.errors import _error_code, _error_name
 from .._kit.fmt import _as_count, _as_int, _plural, _utcnow
+from .._kit.names import matches_name, same_name
 
 from .prices import DYNAMODB_PRICES
 from .helpers import from_dynamo_item, item_size, read_units, to_dynamo
@@ -161,12 +162,12 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
     ) -> list[TableReport]:
         """
         describe() (and CloudWatch usage unless metrics=False) for every table, checked in parallel.
-        match: only tables whose name matches this glob, e.g. 'prod-*'.
+        match: only tables whose name matches this glob ('prod-*') or holds this word, in any case.
         """
         names = [
             n
             for n in self.list_table_names()
-            if match is None or fnmatch.fnmatchcase(n, match)
+            if matches_name(n, match)
         ]
         if metrics and names:
             self._cloudwatch()  # boto3 sessions aren't thread-safe: make the client before the threads start
@@ -195,16 +196,57 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         Keys, indexes, billing and DynamoDB's item count / size estimate (one DescribeTable call, cached).
         """
         if refresh or table not in self._tables:
-            self._tables[table] = parse_table(
-                self.client.describe_table(TableName=table)["Table"]
-            )
+            self._tables[table] = parse_table(self._described(table))
         return self._tables[table]
+
+    def _described(self, table: str) -> dict[str, Any]:
+        """
+        DescribeTable's answer for a table named in any case: a name that isn't there is looked up among the region's
+        tables, and read as the one that differs only by case.
+        """
+        try:
+            return self.client.describe_table(TableName=table)["Table"]
+        except ClientError as exc:
+            if _error_code(exc) != "ResourceNotFoundException":
+                raise
+            real = self._name_like(table)
+            if real is None:
+                raise
+        return self.client.describe_table(TableName=real)["Table"]
+
+    def _name_like(self, table: str) -> str | None:
+        """
+        The table whose name differs from `table` only by case, or None (also when tables can't be listed).
+        """
+        try:
+            real = same_name(table, self.list_table_names())
+        except (ClientError, BotoCoreError):
+            return None
+        return real if real != table else None
+
+    def _real_names(self, table: str, index: str | None) -> tuple[str, str | None]:
+        """
+        A table and one of its indexes as DynamoDB spells them.
+        """
+        real = self._real_name(table)
+        return real, self.table(real).index(index).name if index else index
+
+    def _real_name(self, table: str) -> str:
+        """
+        A table's name as DynamoDB spells it, for a request that carries it; as given when it can't be described, so
+        the request itself says why.
+        """
+        try:
+            return self.table(table).name
+        except (ClientError, BotoCoreError):
+            return table
 
     def describe(self, table: str) -> TableInfo:
         """
         Everything about a table: table() plus TTL, point-in-time recovery and tags.
         """
         info = self.table(table, refresh=True)
+        table = info.name
 
         def get(section: str, call: Callable[[], Any]) -> Any:
             try:
@@ -252,6 +294,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         table and each of its global indexes, which CloudWatch counts apart: over the last `hours`, or over whole UTC
         days of them up to the day `until`. Needs cloudwatch:GetMetricData.
         """
+        table = self.table(table).name
         now = _utcnow()
         end = now if until is None else day_end(until, now)
         start = end - timedelta(hours=hours)
@@ -380,7 +423,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         """
         primary = self.primary_key(table, key)
         resp = self.client.get_item(
-            TableName=table,
+            TableName=self.table(table).name,
             Key={k: to_dynamo(v) for k, v in primary.items()},
             ConsistentRead=consistent,
         )
@@ -406,14 +449,14 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         consistent: bool = False,
     ) -> dict[str, Any]:
         params = {
-            "TableName": table,
+            "TableName": self._real_name(table),
             **_expression_params(
                 where=build_filter(where),
                 attributes=self._projection(table, index, attributes),
             ),
         }
         if index:
-            params["IndexName"] = index
+            params["IndexName"] = self.table(table).index(index).name
         if consistent:
             params["ConsistentRead"] = True
         return params
@@ -435,6 +478,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         Up to n items from the start of the table (or index), or after `start_key` (a page's last_key).
         With `where`, keeps reading until n items match; scan_limit caps how many items are read.
         """
+        table, index = self._real_names(table, index)
         params = self._scan_params(table, index, where, attributes, consistent)
         return self._read(
             "scan",
@@ -468,9 +512,10 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         sort narrows the sort key: a value, or ('begins_with', 'ORDER#'), ('between', a, b), ('>=', x) ...
         descending=True starts from the highest sort key.
         """
+        table, index = self._real_names(table, index)
         condition = key_condition(self.table(table), partition, sort, index=index)
         params = {
-            "TableName": table,
+            "TableName": self.table(table).name,
             "ScanIndexForward": not descending,
             **_expression_params(
                 key=condition,
@@ -479,7 +524,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
             ),
         }
         if index:
-            params["IndexName"] = index
+            params["IndexName"] = self.table(table).index(index).name
         if consistent:
             params["ConsistentRead"] = True
         return self._read(
@@ -566,7 +611,9 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         What a read written in DynamoDB's own expressions finds (native.py), up to n items, examining at most scan_limit.
         ValueError says what's wrong with one DynamoDB would refuse, before it's sent.
         """
-        problems = read_problems(self.table(read.table), read)
+        table, index = self._real_names(read.table, read.index or None)
+        read = replace(read, table=table, index=index or "")
+        problems = read_problems(self.table(table), read)
         if problems:
             raise ValueError(" ".join(problems))
         if read.operation == GET:
@@ -606,6 +653,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         n, scan_limit = _as_int(n, "n"), _as_count(scan_limit, "scan_limit")
         if n < 1:
             raise ValueError("n must be at least 1")
+        table, index = self._real_names(table, index)
         segments = segments or min(n, 100)
         params = dict(
             self._scan_params(table, index, where, attributes), TotalSegments=segments
@@ -815,6 +863,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         How often each value of `attribute` (a dotted path reaches into maps) occurs among the first
         `limit` items read (None = the whole table). On the partition key: the size of each item collection.
         """
+        table, index = self._real_names(table, index)
         stats = ReadStats()
         items = self.iter_items(
             table, where=where, index=index, limit=limit, progress=progress, stats=stats
@@ -838,6 +887,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         read (None = the whole table).
         """
         n = _as_int(n, "n")
+        table, index = self._real_names(table, index)
         page = ItemPage(
             table=table,
             index=index,
@@ -876,6 +926,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         key shapes and item sizes. spread=True samples across the whole table (see sample);
         spread=False reads from the start of it.
         """
+        table, index = self._real_names(table, index)
         if spread:
             page = self.sample(table, n, where=where, index=index, progress=progress)
         else:

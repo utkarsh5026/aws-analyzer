@@ -427,7 +427,7 @@ def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
 def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
     A Lambda function's Code tab (lambda_code.py): GET /api/lambda_functions/functions/<name>/code?file= (its package's
-    files and one file's text), .../code/search?q=&regex=&files= (the lines that hold some text) and
+    files and one file's text), .../code/search?q=&regex=&match_case=&files= (the lines that hold some text) and
     .../code/symbol?symbol= (where a Python name is defined and used) and .../code/marks (the lines worth marking: each
     AWS call and each line a finding is about), and its Changes tab (lambda_changes.py): GET .../changes?old=&new= (what
     differs between two versions), each with ?region= too.
@@ -445,10 +445,10 @@ def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
         return _page_answer(lambda: _lambda_code().code_page(core(), ref(name, region), file=file or None), name)
 
     @app.get(f"{base}/code/search", dependencies=[Depends(check_token)])
-    def code_search(name: str, q: str, regex: bool = False, files: str = "",
+    def code_search(name: str, q: str, regex: bool = False, files: str = "", match_case: bool = False,  # noqa: PLR0913
                     region: str | None = None) -> dict[str, Any]:
         return _page_answer(lambda: _lambda_code().search_page(core(), ref(name, region), q, regex=regex,
-                                                               files=files or None), name)
+                                                               files=files or None, match_case=match_case), name)
 
     @app.get(f"{base}/code/symbol", dependencies=[Depends(check_token)])
     def code_symbol(name: str, symbol: str, region: str | None = None) -> dict[str, Any]:

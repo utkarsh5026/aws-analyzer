@@ -192,7 +192,7 @@ class SageMakerView(_JobCommands, _BaseView):
             for words in ("recordnotfound", "does not exist", "could not find")
         ):
             return (
-                f"{text} Names are case-sensitive, and SageMaker is regional (this is {self.core.region}); "
+                f"{text} SageMaker is regional (this is {self.core.region}); "
                 "running() lists what's running, training_jobs() the training jobs and pipelines() the pipelines."
             )
         if (

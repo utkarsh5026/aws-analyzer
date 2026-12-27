@@ -7,7 +7,6 @@ queue. So it shows counts, ages and settings, not what's in a queue.
 
 from __future__ import annotations
 
-import difflib
 import threading
 from datetime import date
 from typing import Any, Callable
@@ -16,6 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
 from .._kit.errors import _error_code, _error_name, _Hint, _why
+from .._kit.names import close_names, same_name
 
 from .analysis import dead_letters_from, feeders_of, follow_map, parse_consumer, parse_queue, parse_rule
 from .analysis import parse_json, parse_subscription, parse_topic
@@ -52,7 +52,7 @@ def _sources_from_redrives(queues: list[Queue]) -> None:
 
 
 def _closest(name: str, names: list[str]) -> str:
-    close = difflib.get_close_matches(name, names, n=3, cutoff=0.5)
+    close = close_names(name, names)
     return f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
 
 
@@ -281,7 +281,8 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         if ref.kind not in ("", "topic"):
             raise _Hint(f"{name} is a {ref.kind}, not a topic: {ref.kind}_info({ref.name!r}) shows it.")
         arns = self.topic_arns()
-        found = next((arn for arn in arns if arn_name(arn) == ref.name), None)
+        real = same_name(ref.name, [arn_name(arn) for arn in arns])
+        found = next((arn for arn in arns if arn_name(arn) == real), None)
         if found is None:
             raise _Hint(f"No topic named {ref.name!r} in {self.region}.{_closest(ref.name, [arn_name(a) for a in arns])}"
                         " overview() lists them.")
@@ -344,7 +345,8 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
                 if _error_code(exc) != "ResourceNotFoundException":
                     raise
         everything = self.rules()
-        found = [r for r in everything if r.name == ref.name]
+        real = same_name(ref.name, [r.name for r in everything])
+        found = [r for r in everything if r.name == real]
         if len(found) == 1:
             return found[0]
         if found:
@@ -441,7 +443,11 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         except ClientError as exc:
             if _error_code(exc) not in _MISSING_QUEUE:
                 raise
-        names = [url.rsplit("/", 1)[-1] for url in self.queue_urls()]
+        urls = {url.rsplit("/", 1)[-1]: url for url in self.queue_urls()}
+        names = list(urls)
+        real = same_name(ref.name, names)
+        if real is not None:
+            return urls[real]
         raise _Hint(f"No queue named {ref.name!r} in {self.region}.{_closest(ref.name, names)} overview() lists them.")
 
     def sources_of(self, queue: Queue) -> list[str]:
@@ -569,6 +575,10 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
             if found:
                 return kind, label, found
         names = [named for pairs in candidates.values() for named, _ in pairs]
+        real = same_name(label, names)
+        if real is not None and real != label:
+            kind = next(kind for kind, pairs in candidates.items() if real in dict(pairs))
+            return kind, real, dict(candidates[kind])[real]
         raise _Hint(f"No queue, topic, rule or bus named {ref.name!r} in {self.region}.{_closest(ref.name, names)} "
                     "overview() lists them.")
 

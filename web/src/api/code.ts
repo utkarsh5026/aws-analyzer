@@ -53,16 +53,23 @@ export interface CodeMatch {
   line: number;
   text: string;
   context: [number, string][];
+  /** The match's last line, when it runs over several. */
+  end_line: number;
+  /** The function, method or class the line is in, '' outside them all. */
+  within: string;
 }
 
 export interface SearchPage {
   pattern: string;
   regex: boolean;
+  match_case: boolean;
   matches: CodeMatch[];
   total: number;
   files_matched: number;
   files_searched: number;
   skipped: string[];
+  /** The closest words in the code, when nothing was found. */
+  did_you_mean: string[];
   note: string | null;
 }
 
@@ -92,6 +99,8 @@ export interface SymbolPage {
   total_uses: number;
   files_read: number;
   skipped: string[];
+  /** The closest words in the code, when nothing was found. */
+  did_you_mean: string[];
   note: string | null;
 }
 

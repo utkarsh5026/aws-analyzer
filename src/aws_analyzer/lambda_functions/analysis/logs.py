@@ -239,6 +239,16 @@ class LogPage:
     errors: dict[str, str] = field(default_factory=dict)
     windows_found: int = 0
     windows_read: int = 0
+    whole_from: datetime | None = None
+
+    def read_windows(self, windows: list[tuple[str, datetime, datetime]], most: int) -> None:
+        """
+        Notes that only the newest `most` of a search's places (hit_windows) are read whole. whole_from is then the
+        moment from which every run found was: of an older one, only the matching line may be known.
+        """
+        self.windows_found = len(windows)
+        self.windows_read = min(len(windows), most)
+        self.whole_from = windows[most][2] if len(windows) > most else None
 
     @property
     def runs(self) -> list[LogRun]:

@@ -30,8 +30,8 @@ words: text that must be in the run's log lines. CloudWatch looks for it over th
 even over weeks: use it for any text the request names.
 - Words next to each other are one phrase. Join phrases with AND, OR and NOT in capitals, group with ( ), and quote a
   phrase beside an operator: "card declined" AND refund. AND holds when the phrases are on different lines of a run.
-- Upper and lower case matter. Write an ID or an error's name exactly (KeyError). For an ordinary word whose case you
-  can't know, give the likely ways: (payment OR Payment OR PAYMENT).
+- Upper and lower case don't matter: write each word once. A word may be written another way in the logs, so give
+  those: (timeout OR "timed out").
 - Quote text that holds = < > or ~: "status=500".
 - Only text the request names or plainly means. Never add a word such as "error" for a condition `where` can say.
 

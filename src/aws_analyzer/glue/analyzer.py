@@ -17,6 +17,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import listed_window
 from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
+from .._kit.names import close_names, did_you_mean, same_name
 
 from .analysis.parsing import parse_job, parse_run, parse_trigger
 from .helpers import PYTHON_SHELL
@@ -166,9 +167,23 @@ class GlueAnalyzer(_BaseAnalyzer):
         try:
             return parse_job(self.client.get_job(JobName=name)["Job"])
         except ClientError as exc:
-            if _error_code(exc) in _MISSING:
-                raise _Hint(f"There's no Glue job called {name} in {self.region}.") from exc
-            raise
+            if _error_code(exc) not in _MISSING:
+                raise
+            return self._closest(name, exc)
+
+    def _closest(self, name: str, missing: ClientError) -> GlueJob:
+        """
+        The job whose name differs from `name` only by case, else a _Hint with the closest names.
+        """
+        try:
+            names = self.job_names()
+        except (ClientError, BotoCoreError):
+            names = []
+        real = same_name(name, names)
+        if real not in (None, name):
+            return parse_job(self.client.get_job(JobName=real)["Job"])
+        raise _Hint(f"There's no Glue job called {name} in {self.region}."
+                    f"{did_you_mean(close_names(name, names))}") from missing
 
     def job(self, name: str, *, since: datetime | None = None, until: datetime | None = None) -> JobFacts:
         """
@@ -179,7 +194,7 @@ class GlueAnalyzer(_BaseAnalyzer):
         job = self._named(name)
         ends = min(until or now, now)
         facts = JobFacts(job, self.region, since=since or ends - timedelta(days=LIST_DAYS), until=ends)
-        facts.triggers = self._try(facts.errors, "triggers", lambda: self.triggers().get(name, []), [])
+        facts.triggers = self._try(facts.errors, "triggers", lambda: self.triggers().get(job.name, []), [])
         self._fill_runs(facts, RUNS_ON_PAGE)
         measured = next((run for run in facts.runs if run.is_good and self._is_measured(job, run)), None)
         if measured is not None:
@@ -228,7 +243,8 @@ class GlueAnalyzer(_BaseAnalyzer):
         One run, with the job's runs over the 30 days before it (to say what's usual and what changed) and those since,
         and its Spark metrics when it was measured. Raises _Hint when there's no such job or run.
         """
-        job, run = self._named(name), self._run(name, run_id)
+        job = self._named(name)
+        run = self._run(job.name, run_id)
         facts = JobFacts(job, self.region, until=_utcnow())
         facts.since = (run.started or _utcnow()) - _AROUND
         self._fill_runs(facts, _AROUND_RUNS)
@@ -285,7 +301,8 @@ class GlueAnalyzer(_BaseAnalyzer):
         failed and its output for one that didn't. `missing` says why there are none. Raises _Hint when there's no such
         job or run, or stream.
         """
-        job, run = self._named(name), self._run(name, run_id)
+        job = self._named(name)
+        run = self._run(job.name, run_id)
         log = RunLog(self._streams(job, run))
         if not log.streams:
             log.missing = "It wrote no log yet." if run.is_going else \

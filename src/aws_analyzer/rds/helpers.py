@@ -57,6 +57,7 @@ def parse_database_ref(text: str) -> DatabaseRef:
         if found:
             return DatabaseRef(kind, found["name"])
     kind, _, name = text.rpartition("/")
+    kind = kind.lower()
     if not name or (kind and kind not in DATABASE_KINDS):
         raise ValueError("Name a database as 'instance/<name>' or 'cluster/<name>', like 'instance/orders-db'.")
     return DatabaseRef(kind, name)

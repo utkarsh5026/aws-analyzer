@@ -232,3 +232,9 @@ def test_a_refused_part_leaves_the_rest(world):
     facts = core.job(fake_glue.DEDUPE)
     assert set(facts.errors) == {"triggers", "metrics"} and facts.runs
     assert core.jobs().errors.keys() == {"triggers"}
+
+
+def test_a_job_in_another_case_is_found_and_a_typo_gets_the_closest(core):
+    assert core.job(fake_glue.DEDUPE.upper()).job.name == fake_glue.DEDUPE
+    with pytest.raises(_Hint, match=f"Did you mean '{fake_glue.DEDUPE}'"):
+        core.job(fake_glue.DEDUPE[1:])

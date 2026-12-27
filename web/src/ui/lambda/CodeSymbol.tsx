@@ -12,6 +12,7 @@ import { B_NOTE, GHOST, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
+import { CloseWords } from "./CloseWords";
 import { codeRoute, go, symbolAddress } from "./codeLinks";
 
 const CODE_SYMBOLBOX = [
@@ -94,6 +95,7 @@ export function SymbolPanel({ name, args, closesOnEscape = true }: SymbolPanelPr
       {page && !page.note && !page.definitions.length ? (
         <p class={QUIET}>{`Not defined in its own code: it comes from a library or Python itself.`}</p>
       ) : null}
+      {page ? <CloseWords words={page.did_you_mean} to={(word) => codeRoute(name, args, { symbol: word })} /> : null}
       {page?.definitions.map((definition) => (
         <a key={`${definition.file}:${definition.line}`} class={CODE_DEF} href={at(definition.file, definition.line)}>
           <span class={QUIET}>{`${definition.kind} · ${definition.file}:${definition.line}`}</span>
