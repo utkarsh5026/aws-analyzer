@@ -2324,7 +2324,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`Start.tsx`: the model and what it reads with each service's badge, the box, questions as rows, the shared checks),
   then the conversation in one column, drawn as the notebook's chat window draws it: each question in a bubble on the
   right (`Answer.tsx`'s `Asked`), and beside the agent's mark its work (`Work.tsx`'s `Trail`: the plan, its thoughts,
-  kept per answer by `useConversation`'s `watched`, and each tool call as code, `lib/agent.ts`'s `callParts`, with the
+  kept per answer by `useConversation`'s `watched`, each helper agent as a card with its own steps, `lib/agent.ts`'s `workBlocks`, `RunningNow.tsx` over the box listing what runs now, `serve --no-helpers` turning helpers off, and each tool call as a sentence, the tool's name only under Behind the scenes, with the
   badges of the services it reads, `parts.tsx`'s `ServiceBadge`: an architecture icon, else a Lucide drawing on its AWS
   category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,

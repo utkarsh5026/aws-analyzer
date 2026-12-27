@@ -1782,8 +1782,7 @@ def test_a_used_up_limit_asks_to_raise_it_for_the_question(seeded):
     assert core.ask_more and not make(interrupt_on=False).ask_more
     asked = core.ask("What failed and why?").waiting[0].waiting
     assert asked.limit == "tool_calls" and asked.raise_to == 2
-    assert asked.what == ("This question has used its 1 tool call (tool calls per question), so function_errors "
-                          "can't run.")
+    assert asked.what == ("This question has used its 1 tool call (tool calls per question), so it can't read more.")
     assert asked.go == "raise it to 2 tool calls for this question and go on"
     view = AgentView(core, mode="text", progress="off")
     assert "It stopped at a limit of its budget" in view._render_text(view._waiting_blocks(core._paused.answer), 50)
@@ -4136,7 +4135,7 @@ def test_big_reads_say_what_each_choice_reads_and_costs():
 
     read = listing_read("find_files", "s3://acme-raw/", Budget(ask_keys=20_000, s3_keys=100_000), held=41_200,
                         price=0.005)
-    assert read.what == ("find_files has listed 20,000 keys under s3://acme-raw/ and there are more; the bucket "
+    assert read.what == ("It has listed 20,000 keys under s3://acme-raw/ and there are more; the bucket "
                          "holds about 41,200 files.")
     assert read.go == "list the rest, up to 100,000 keys (about 22 more requests, <$0.01)"
     assert read.smaller.startswith("stop at the 20,000 keys listed so far") and read.cost == pytest.approx(22 * 5e-6)
@@ -4144,7 +4143,7 @@ def test_big_reads_say_what_each_choice_reads_and_costs():
                                                                          price=0.005).go
     save = save_read("s3://acme-raw/docs/", files=40, size=180 * 2**20, smaller_files=3, smaller_size=9 * 2**20,
                      limit=10 * 2**20, price=0.0004)
-    assert save.what.startswith("save_s3_files would copy 40 files (180.0 MB) from s3://acme-raw/docs/")
+    assert save.what.startswith("It would copy 40 files (180.0 MB) from s3://acme-raw/docs/")
     assert save.go.startswith("copy all 40 files (180.0 MB") and save.smaller == "copy 3 files (9.0 MB), up to 10.0 MB"
     none = save_read("s3://a/", files=1, size=50 * 2**20, smaller_files=0, smaller_size=0, limit=10 * 2**20, price=0)
     assert none.smaller == "copy none: each is bigger than 10.0 MB"
@@ -4176,7 +4175,7 @@ def test_a_long_log_read_stops_to_ask_and_goes_on_with_the_choice(seeded):
     answer = core.ask("Errors this week?", on_step=told.append)
     assert answer.text == "" and answer.stopped is None and [c.name for c in answer.waiting] == ["function_errors"]
     asked = answer.waiting[0].waiting
-    assert asked.what.startswith("function_errors would read 7.0 days of etl-nightly's logs")
+    assert asked.what.startswith("It would read 7.0 days of etl-nightly's logs")
     assert "more than the 3-day limit" in asked.what and (asked.go, asked.smaller) == ("read all 7.0 days",
                                                                                          "read the last 3 days")
     assert core.waiting == answer.waiting and [s.kind for s in told] == ["tool", "asking"]
@@ -4247,7 +4246,7 @@ def test_a_deep_listing_asks_past_ask_keys(buckets):
     core = with_s3(model, budget={"ask_keys": 2})
     answer = core.ask("What's in acme-raw?")
     asked = answer.waiting[0].waiting
-    assert asked.what == ("find_files has listed 2 keys under s3://acme-raw/ and there are more; the bucket holds "
+    assert asked.what == ("It has listed 2 keys under s3://acme-raw/ and there are more; the bucket holds "
                           "about 4 files.")
     assert asked.go == "list the rest, up to 500,000 keys (about 1 more request, <$0.01)"
     answer = core.resume("smaller")
@@ -4272,7 +4271,7 @@ def test_a_large_save_asks_before_it_copies(buckets, tmp_path):
     core = with_s3(model, python=Folder(tmp_path), budget={"ask_bytes": 20})
     answer = core.ask("Copy acme-raw")
     asked = answer.waiting[0].waiting
-    assert asked.what.startswith("save_s3_files would copy 4 files (") and "more than 20 B" in asked.what
+    assert asked.what.startswith("It would copy 4 files (") and "more than 20 B" in asked.what
     assert asked.smaller == "copy 3 files (15 B), up to 20 B"
     done = core.resume("smaller")
     saved = done.calls[0].result
@@ -4286,7 +4285,7 @@ def test_a_save_that_finds_more_files_than_asked_for_asks_to_copy_them_all(bucke
                      says("Saved them."))
     core = with_s3(model, python=Folder(tmp_path))
     asked = core.ask("Copy acme-raw").waiting[0].waiting
-    assert asked.what == "save_s3_files found 4 files under s3://acme-raw/ to copy; it was asked for 2."
+    assert asked.what == "It found 4 files under s3://acme-raw/ to copy; it was asked for 2."
     assert asked.go.startswith("copy all 4 files (") and asked.smaller == "copy the first 2 in key order"
     assert core.resume("go").calls[0].result["files_saved"] == 4
 
@@ -4305,7 +4304,7 @@ def test_count_read_says_what_go_copies():
 
     capped = count_read("s3://logs/2026/10/26/", asked=100, files=500, size=5 * 2**20, most=500, found=1_840,
                         price=0.0004)
-    assert capped.what == "save_s3_files found 1,840 files under s3://logs/2026/10/26/ to copy; it was asked for 100."
+    assert capped.what == "It found 1,840 files under s3://logs/2026/10/26/ to copy; it was asked for 100."
     assert capped.go.startswith("copy 500 files (5.0 MB") and "the budget's save_files" in capped.go
     room = count_read("s3://a/", asked=1, files=3, size=30, most=500, found=9, price=0)
     assert room.go.startswith("copy the 3 files that fit in the workspace")
@@ -4838,7 +4837,7 @@ def test_the_agent_reads_a_runbook_and_the_report_says_it_followed_it(seeded, ca
     assert "Runbook: lambda-failing" in out and "read_runbook('lambda-failing')" in out
     assert "lambda-failing: A Lambda function is failing" in system_text(model)
     assert "# A Lambda function is failing" in model.prompts[1][-1].content
-    assert "reading the runbook lambda-failing" in _tool_html(ToolCall("read_runbook", {"name": "lambda-failing"},
+    assert "opening its guide lambda-failing" in _tool_html(ToolCall("read_runbook", {"name": "lambda-failing"},
                                                                        first="name"), running=True)
 
 

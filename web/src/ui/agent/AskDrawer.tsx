@@ -28,6 +28,7 @@ import { Composer } from "./Composer";
 import { NoAnswer } from "./NoAnswer";
 import { OpenLink } from "./opening";
 import { AgentMark, NOTE } from "./parts";
+import { RunningNow } from "./RunningNow";
 import { useConversation } from "./useConversation";
 import { Working } from "./Working";
 
@@ -60,8 +61,8 @@ const BODY = [
   "aa-ask-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:py-5 tw:px-4 tw:[scrollbar-width:thin]",
   "tw:[&_.aa-ag-question]:text-[.94rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.95rem]",
   "tw:[&_.aa-ag-reply]:grid-cols-[minmax(0,1fr)] tw:[&_.aa-ag-reply>.aa-ag-mark]:hidden",
-  "tw:[&_.aa-ag-asked]:max-w-[92%] tw:[&_.aa-ag-fixes_ol]:px-3 tw:[&_.aa-ag-trail]:[--ag-in:34px]",
-  "tw:[&_.aa-ag-call-head]:grid-cols-[28px_auto_minmax(0,1fr)_auto] tw:[&_.aa-ag-detail]:grid-cols-[minmax(0,1fr)]",
+  "tw:[&_.aa-ag-asked]:max-w-[92%] tw:[&_.aa-ag-fixes_ol]:px-3",
+  "tw:[&_.aa-ag-detail]:grid-cols-[minmax(0,1fr)]",
   "tw:[&_.aa-ag-detail_dt]:-mb-1.5 tw:[&_.aa-ag-detail_dt]:text-[.74rem]",
   "tw:[&_.aa-ag-answer_.aa-md]:leading-[1.62] tw:[&_.aa-ag-finding]:grid-cols-[22px_minmax(0,1fr)]",
   "tw:[&_.aa-ag-finding_.aa-ag-open]:col-start-2 tw:[&_.aa-ag-finding_.aa-ag-open]:row-start-2",
@@ -425,6 +426,7 @@ function Drawer({ focus }: { focus: PageFocus }) {
         <OpenLink.Provider value={open}>{body()}</OpenLink.Provider>
       </div>
       <div class={DOCK}>
+        <RunningNow session={session} items={asking?.work.items ?? []} />
         <Composer
           key={`${about}|${session}`}
           busy={Boolean(asking)}
