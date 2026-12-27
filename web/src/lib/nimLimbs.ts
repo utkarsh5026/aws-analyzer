@@ -76,6 +76,7 @@ const HAND_ON_HIP: Stance = {
 const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
   thinking: { arm: bendTo({ out: -13, down: 1 }, "out") },
   asking: { arm: bendTo({ out: 30, down: -18 }, "low") },
+  waiting: { arm: { root: 20, joint: 95 } },
   napping: {
     arm: bendTo({ out: 20, down: 22 }, "out"),
     lensArm: bendTo({ out: 28, down: 20 }, "out"),
@@ -83,7 +84,6 @@ const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
   },
   cheering: {
     arm: bendTo({ out: 34, down: -26 }, "low"),
-    grip: "open",
     lensArm: bendTo({ out: 34, down: -24 }, "low"),
     legs: [BRACED, BRACED],
   },
@@ -93,13 +93,13 @@ const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
     lensArm: bendTo({ out: 36, down: 6 }, "low"),
     legs: [SITTING, SITTING],
   },
-  puzzled: { arm: bendTo({ out: 26, down: -35 }, "low"), grip: "open", legs: [STANDING, KNOCK_KNEED] },
+  puzzled: { arm: bendTo({ out: 29, down: 0 }, "low"), legs: [STANDING, KNOCK_KNEED] },
   empty: {
     arm: bendTo({ out: 40, down: -12 }, "low"),
     grip: "open",
     lensArm: bendTo({ out: 38, down: -10 }, "low"),
   },
-  locked: { arm: bendTo({ out: 23, down: 3 }, "out"), legs: [BRACED, BRACED] },
+  locked: { arm: bendTo({ out: 30, down: 2 }, "low"), legs: [BRACED, BRACED] },
   offline: { arm: bendTo({ out: 16, down: 10 }, "out"), legs: [KNOCK_KNEED, STANDING] },
 };
 

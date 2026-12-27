@@ -46,17 +46,18 @@
   .aa-is-thinking .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 2s; }
   .aa-is-thinking.aa-dressed .aa-nim-lens { animation-name: none; }
 
-  /* Waiting: foot going, and a look at its watch now and then. */
+  /* Waiting: foot going, and a sip of its coffee now and then. */
   .aa-is-waiting .aa-nim-torso { animation-name: aa-nim-breathe; animation-duration: 3.2s; }
   .aa-is-waiting .aa-nim-leg.aa-right { animation-name: aa-nim-bend; animation-duration: .42s; --aa-by: 13deg; }
-  .aa-is-waiting .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-watch-arm; animation-duration: 4.8s; }
-  .aa-is-waiting .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-watch-wrist; animation-duration: 4.8s; }
+
+  .aa-is-waiting .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-sip-arm; animation-duration: 4.8s; }
+  .aa-is-waiting .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-sip-forearm; animation-duration: 4.8s; }
 
   /* Asking: it holds up its sign, leans in and waits, a foot tapping. */
   .aa-is-asking .aa-nim-self { animation-name: none; }
   .aa-is-asking .aa-nim-torso { animation-name: aa-nim-lean-in; animation-duration: 3.6s; }
   .aa-is-asking .aa-nim-head { animation-name: aa-nim-cock; animation-duration: 3.6s; }
-  .aa-is-asking .aa-nim-sign { animation-name: aa-nim-show; animation-duration: 3.6s; }
+  .aa-is-asking .aa-nim-held { animation-name: aa-nim-show; animation-duration: 3.6s; }
   .aa-is-asking .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 1.2s; }
 
   /* Napping: sat down, one foot dreaming of running. */
@@ -66,13 +67,14 @@
   .aa-is-napping .aa-nim-shin.aa-right { animation-name: aa-nim-twitch; animation-duration: 3.4s; }
   .aa-is-napping .aa-nim-lens { animation-name: none; }
 
-  /* Cheering: star jumps. */
+  /* Cheering: it jumps, and up goes the trophy. */
   .aa-is-cheering .aa-nim-self { animation-name: aa-nim-jump; animation-duration: .8s; }
   .aa-is-cheering .aa-nim-torso { animation-name: none; }
   .aa-is-cheering .aa-nim-shadow { animation-name: aa-nim-shadow; animation-duration: .8s; --aa-rounds: 4; }
   .aa-is-cheering .aa-nim-joint { animation-name: aa-nim-star-jump; animation-duration: .8s; --aa-rounds: 4; }
   .aa-is-cheering:hover :is(.aa-nim-shadow, .aa-nim-joint) { --aa-rounds: infinite; }
-  .aa-is-cheering .aa-nim-arm { --aa-by: -78deg; }
+  .aa-is-cheering .aa-nim-arm { --aa-by: -30deg; }
+  .aa-is-cheering .aa-nim-arm.aa-right { --aa-by: -78deg; }
   .aa-is-cheering .aa-nim-forearm { --aa-by: 24deg; }
   .aa-is-cheering .aa-nim-leg { --aa-by: 14deg; --aa-up: 30deg; }
   .aa-is-cheering .aa-nim-shin { --aa-by: -22deg; --aa-up: 12deg; }
@@ -81,21 +83,22 @@
   /* Worried: something to look at, not to panic over. It holds up a warning, and glances at it. */
   .aa-is-worried .aa-nim-torso { animation-name: aa-nim-lean-in; animation-duration: 3.6s; }
   .aa-is-worried .aa-nim-head { animation-name: aa-nim-loll; animation-duration: 3.6s; }
-  .aa-is-worried .aa-nim-sign { animation-name: aa-nim-show; animation-duration: 3.6s; }
+  .aa-is-worried .aa-nim-held { animation-name: aa-nim-show; animation-duration: 3.6s; }
 
-  /* Flopped: a tantrum on the floor, fists and feet. */
+  /* Flopped: a tantrum on the floor, a fist and both feet, and a white flag waved. */
   .aa-is-flopped .aa-nim-torso { animation-name: aa-nim-storm; animation-duration: 2.4s; }
   .aa-is-flopped .aa-nim-joint { animation-name: aa-nim-bend; animation-duration: .44s; --aa-rounds: 16; }
   .aa-is-flopped .aa-nim-arm { --aa-by: -62deg; }
   .aa-is-flopped .aa-nim-forearm { --aa-by: -24deg; }
+  .aa-is-flopped .aa-nim-arm:not(.aa-right) { --aa-by: -14deg; }
+  .aa-is-flopped .aa-nim-forearm:not(.aa-right) { --aa-by: 26deg; }
   .aa-is-flopped .aa-nim-leg { --aa-by: 24deg; }
   .aa-is-flopped .aa-nim-shin { --aa-by: -34deg; }
   .aa-is-flopped :is(.aa-nim-arm:not(.aa-right), .aa-nim-arm:not(.aa-right) .aa-nim-joint, .aa-nim-leg.aa-right, .aa-nim-leg.aa-right .aa-nim-joint) { animation-delay: -.22s; }
   .aa-is-flopped .aa-nim-lens { animation-name: none; }
 
-  /* Puzzled: scratching its head, one foot turning in the dust. */
+  /* Puzzled: its map the wrong way up, whichever way it holds it, one foot turning in the dust. */
   .aa-is-puzzled .aa-nim-torso { animation-name: aa-nim-tilt; animation-duration: 3s; }
-  .aa-is-puzzled .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: .3s; --aa-by: 20deg; --aa-rounds: 30; }
   .aa-is-puzzled .aa-nim-shin.aa-right { animation-name: aa-nim-bend; animation-duration: 1.5s; --aa-by: 18deg; }
 
   /* Empty: it lifts both hands: nothing here. */
@@ -105,9 +108,9 @@
   .aa-is-empty .aa-nim-forearm { --aa-by: 40deg; }
   .aa-is-empty .aa-nim-lens { animation-name: none; }
 
-  /* Locked: feet braced, pulling at the padlock. */
+  /* Locked: feet braced, trying its key in the padlock. */
   .aa-is-locked .aa-nim-torso { animation-name: aa-nim-heave; animation-duration: 2.8s; }
-  .aa-is-locked .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: 20deg; }
+  .aa-is-locked .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: 9deg; }
   .aa-is-locked .aa-nim-leg { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: 12deg; }
   .aa-is-locked .aa-nim-shin { animation-name: aa-nim-yank; animation-duration: 2.8s; --aa-by: -20deg; }
 
@@ -158,8 +161,6 @@
   70% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
 }
 @keyframes aa-nim-gesture { 0%, 100% { rotate: calc(var(--aa-side) * var(--aa-to)); } 35%, 70% { rotate: calc(var(--aa-side) * (var(--aa-to) + var(--aa-by))); } 50% { rotate: calc(var(--aa-side) * var(--aa-to)); } }
-@keyframes aa-nim-watch-arm { 0%, 50%, 86% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 76% { rotate: calc(var(--aa-side) * 46deg); } }
-@keyframes aa-nim-watch-wrist { 0%, 50%, 86% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 76% { rotate: calc(var(--aa-side) * -138deg); } }
 
 /* One hand's typing: quick keys, then up and down on Enter. */
 @keyframes aa-nim-type-enter {

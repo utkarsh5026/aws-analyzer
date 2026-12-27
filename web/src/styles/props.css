@@ -1,0 +1,38 @@
+/* What Nim has with it (ui/nim/Props.tsx). A held thing turns about the hand, whose place is the same in every arm. */
+
+.aa-nim-held { transform-origin: 33.3% 118.3%; }
+.aa-nim :is(.aa-nim-cloth, .aa-nim-map) { transform-box: fill-box; transform-origin: 50% 50%; }
+.aa-nim .aa-nim-cloth { transform-origin: 100% 50%; }
+.aa-nim :is(.aa-nim-bulb, .aa-nim-light) { transform-origin: 95.8% 10%; }
+.aa-nim-light { opacity: 0; }
+.aa-nim-teddy { transform-origin: 20% 116%; }
+.aa-nim-dizzy { transform-origin: 50% 7%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .aa-nim-light { animation-name: aa-nim-light; animation-duration: 4s; }
+  .aa-nim-bulb { animation-name: aa-nim-idea; animation-duration: 4s; }
+  .aa-nim-teddy { animation-name: aa-nim-cuddle; animation-duration: 3.4s; }
+  .aa-nim-dizzy { animation-name: aa-nim-dizzy; animation-duration: 2.4s; animation-timing-function: linear; }
+  .aa-nim .aa-nim-cloth { animation: aa-nim-cloth .44s ease-in-out var(--aa-rounds); }
+  .aa-nim .aa-nim-map { animation: aa-nim-turn-map 4.8s ease-in-out var(--aa-rounds); }
+  .aa-is-locked .aa-nim-held { animation-name: aa-nim-try-key; animation-duration: 2.8s; }
+  .aa-is-waiting .aa-nim-held { animation-name: aa-nim-sip; animation-duration: 4.8s; }
+}
+
+@keyframes aa-nim-light { 0%, 38%, 44%, 50%, 56% { opacity: 0; } 41%, 53%, 60%, 92% { opacity: 1; } 47% { opacity: .5; } 100% { opacity: 0; } }
+@keyframes aa-nim-idea { 0%, 56%, 100% { scale: 1; } 62% { scale: 1.12; } 70% { scale: 1; } }
+@keyframes aa-nim-cuddle { 0%, 100% { rotate: -3deg; } 60% { rotate: 5deg; } }
+@keyframes aa-nim-dizzy {
+  0% { translate: -34% -14%; scale: .8; }
+  25% { translate: 0 -11%; scale: 1.1; }
+  50% { translate: 34% -14%; scale: .8; }
+  75% { translate: 0 -20%; scale: .55; opacity: .5; }
+  100% { translate: -34% -14%; scale: .8; }
+}
+@keyframes aa-nim-cloth { 0%, 100% { scale: 1 1; rotate: -4deg; } 50% { scale: .86 1.06; rotate: 7deg; } }
+@keyframes aa-nim-turn-map { 0%, 30% { rotate: 0deg; } 40%, 48% { rotate: 90deg; } 58%, 84% { rotate: 180deg; } 94%, 100% { rotate: 360deg; } }
+@keyframes aa-nim-try-key { 0%, 46%, 100% { rotate: 0deg; } 8%, 24%, 40% { rotate: 14deg; } 16%, 32% { rotate: -12deg; } }
+/* A sip: up to its mouth, the cup tipping less than the arm does. */
+@keyframes aa-nim-sip { 0%, 48%, 90%, 100% { rotate: 0deg; } 60% { rotate: -52deg; } 66%, 76% { rotate: -20deg; } }
+@keyframes aa-nim-sip-arm { 0%, 48%, 90%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 78% { rotate: calc(var(--aa-side) * -45deg); } }
+@keyframes aa-nim-sip-forearm { 0%, 48%, 90%, 100% { rotate: calc(var(--aa-side) * var(--aa-at)); } 60%, 78% { rotate: calc(var(--aa-side) * 218deg); } }

@@ -1,13 +1,13 @@
 /**
  * Nim, the page's mascot: a small cloud that looks at things through a magnifying glass. It's the somebody in every
  * animation: it plays the lead in each service's scene (ui/scenes/), and on its own it says how things went with its
- * weather, so a mood reads before its face does: sun when something worked, a storm when it failed, fog when nothing
+ * weather, so a mood reads before its face does: sun when something worked, a storm when it failed, a map when nothing
  * was found, a padlock when AWS said no, a pulled plug when the server is gone (lib/nim.ts picks the mood).
  *
- * It wears a navy AWS cap, but for the hard hat it works in when it's small and the nightcap it sleeps in.
+ * It wears a navy AWS cap, but for the hard hat it mends the plug in, and works in when it's small, and the nightcap it sleeps in.
  *
  * It has arms and legs that bend at the elbow and knee (Limbs.tsx), so a mood is acted with all of it: it jumps with
- * its hands up, sits down and kicks, scratches its head. Small, it's a portrait of its head and shoulders.
+ * its hands up, sits down and kicks, turns its map round (Props.tsx is what it holds). Small, it's a portrait of its head and shoulders.
  *
  * Each layer is an <svg> box of its own on the same 120-unit grid, because a browser moves boxes on its compositor and
  * not the shapes in one. How they move is in styles/nim.css, by their names; a layer's own place is where it rests, so
@@ -21,8 +21,9 @@ import type { Mood } from "../../lib/nim";
 import { stanceOf } from "../../lib/nimLimbs";
 import { mascotShown } from "../../state";
 import { Layer } from "./Layer";
-import { FreeArm, type Held, Leg, LensArm, TypingArm } from "./Limbs";
+import { FreeArm, Leg, LensArm, TypingArm } from "./Limbs";
 import { MoodIcon } from "./MoodIcon";
+import { Bulb, DizzyStars, type Held, Plaster, Teddy } from "./Props";
 
 const INK = "var(--nim-ink)";
 const EDGE = "var(--nim-edge)";
@@ -77,7 +78,7 @@ const CODE_BITS = [
   { text: ";", x: 8, y: 34, size: 24 },
 ];
 
-/** What's behind the cloud: the sun, or the moon and its stars. */
+/** What's behind the cloud: the sun, the moon and its stars, or the padlock its key goes in. */
 const SKIES: Partial<Record<Mood, ComponentChildren>> = {
   cheering: (
     <>
@@ -97,6 +98,13 @@ const SKIES: Partial<Record<Mood, ComponentChildren>> = {
         <circle cx="97" cy="22" r="20" fill="var(--nim-sun)" />
       </Layer>
     </>
+  ),
+  locked: (
+    <Layer name="lock">
+      <path d="M1 111 v-6 a9 9 0 0 1 18 0 v6" stroke={EDGE} stroke-width="4.5" {...LINE} />
+      <rect x="-6" y="110" width="32" height="25" rx="5" fill={GOLD} stroke={EDGE} stroke-width="3" />
+      <path d="M10 121 v5" stroke={INK} stroke-width="5" {...LINE} />
+    </Layer>
   ),
   napping: (
     <>
@@ -129,12 +137,12 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       {[
         [105, 33, 3.5],
         [113, 21, 5],
-        [122, 5, 7.5],
       ].map(([x, y, r], index) => (
         <Layer key={x} name="thought" at={index * 0.28}>
           <circle cx={x} cy={y} r={r} fill="var(--nim-body)" stroke={EDGE} stroke-width="2" />
         </Layer>
       ))}
+      <Bulb />
     </>
   ),
   waiting: (
@@ -168,6 +176,7 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
   napping: (
     <>
+      <Teddy />
       {[
         [106, 20, 14],
         [112, 6, 18],
@@ -201,17 +210,9 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
     </>
   ),
   puzzled: (
-    <>
-      {["M-4 87 H52 M20 107 H84", "M46 97 H122"].map((path, index) => (
-        <Layer key={path} name={index ? "fog aa-back" : "fog"}>
-          <path d={path} stroke={EDGE} stroke-width="9" {...LINE} />
-          <path d={path} stroke={GLASS} stroke-width="6" {...LINE} />
-        </Layer>
-      ))}
-      <Layer name="wonder">
-        <Words text="?" x={102} y={24} size={30} />
-      </Layer>
-    </>
+    <Layer name="wonder">
+      <Words text="?" x={102} y={24} size={30} />
+    </Layer>
   ),
   empty: (
     <>
@@ -247,13 +248,6 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
         </Layer>
       </span>
     </>
-  ),
-  locked: (
-    <Layer name="lock">
-      <path d="M9 107 v-6 a9 9 0 0 1 18 0 v6" stroke={EDGE} stroke-width="4.5" {...LINE} />
-      <rect x="2" y="106" width="32" height="24" rx="5" fill={GOLD} stroke={EDGE} stroke-width="3" />
-      <path d="M18 116 v5" stroke={INK} stroke-width="4" {...LINE} />
-    </Layer>
   ),
   offline: (
     <>
@@ -298,11 +292,17 @@ const FACE_WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       <path d="M61 84 q1 -4 4 -4.5" stroke="#fff" stroke-width="2.4" {...LINE} />
     </Layer>
   ),
-  flopped: ["M27 66 q-13 7 -8 12 q7 3 8 -12z", "M99 66 q13 7 8 12 q-7 3 -8 -12z"].map((path, index) => (
-    <Layer key={path} name={index ? "tear aa-right" : "tear"} at={index * 0.3}>
-      <path d={path} fill={TEAR} stroke={EDGE} stroke-width="2" />
-    </Layer>
-  )),
+  flopped: (
+    <>
+      <Plaster />
+      <DizzyStars />
+      {["M27 66 q-13 7 -8 12 q7 3 8 -12z", "M99 66 q13 7 8 12 q-7 3 -8 -12z"].map((path, index) => (
+        <Layer key={path} name={index ? "tear aa-right" : "tear"} at={index * 0.3}>
+          <path d={path} fill={TEAR} stroke={EDGE} stroke-width="2" />
+        </Layer>
+      ))}
+    </>
+  ),
 };
 
 type Look =
@@ -320,7 +320,15 @@ type Look =
   | "up"
   | "surprised";
 
-const HELD: Partial<Record<Mood, Held>> = { asking: "question", worried: "warning" };
+const HELD: Partial<Record<Mood, Held>> = {
+  asking: "question",
+  worried: "warning",
+  waiting: "cup",
+  cheering: "trophy",
+  flopped: "flag",
+  puzzled: "map",
+  locked: "key",
+};
 
 const LOOKS: Partial<Record<Mood, Look>> = {
   napping: "shut",
@@ -543,7 +551,7 @@ function Nightcap() {
   );
 }
 
-/** The hard hat a small Nim works in, where there's no room for its laptop. */
+/** The hard hat it mends things in, and a small Nim works in, where there's no room for its laptop. */
 function HardHat() {
   return (
     <Layer name="hat">
@@ -609,7 +617,7 @@ function BaseballCap({ isSmall }: { isSmall: boolean }) {
 
 /** What's on Nim's head: a hat for its mood, else its cap. */
 function Headwear({ mood, isSmall }: { mood: Mood; isSmall: boolean }) {
-  if (mood === "working" && isSmall) return <HardHat />;
+  if (mood === (isSmall ? "working" : "offline")) return <HardHat />;
   if (mood === "napping" && !isSmall) return <Nightcap />;
   return <BaseballCap isSmall={isSmall} />;
 }
@@ -754,7 +762,7 @@ function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
           {isTyping ? (
             <TypingArm side={1} />
           ) : (
-            <FreeArm bend={arm} grip={grip} held={isPetted ? "" : (HELD[mood] ?? "")} />
+            <FreeArm bend={arm} grip={grip} held={isPetted ? undefined : HELD[mood]} />
           )}
         </span>
       </span>

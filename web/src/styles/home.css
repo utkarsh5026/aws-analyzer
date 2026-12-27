@@ -11,7 +11,7 @@
 .aa-home-actor, .aa-home-actor > div, .aa-home-actor > div > div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .aa-home-actor .aa-nim { position: absolute; left: calc(var(--nim) / -2); top: calc(var(--nim) * -1.15); }
 .aa-home-case { position: absolute; left: -52px; top: -24px; }
-.aa-home-waving :is(.aa-nim-sign, .aa-nim-heart), .aa-home-actor .aa-nim-shadow { display: none; }
+.aa-home-waving :is(.aa-nim-held, .aa-nim-heart), .aa-home-actor .aa-nim-shadow { display: none; }
 
 .aa-home-rays { position: absolute; width: 420px; height: 420px; margin: -210px 0 0 -210px; opacity: 0; }
 .aa-home-puff { position: absolute; width: 34px; height: 34px; margin: -17px; border: 3px solid #a85a26; border-radius: 50%; background: #fff6e8; opacity: 0; }

@@ -8,6 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { type Bend, FOREARM, type Grip, handAt, LENS_UP, UPPER_ARM } from "../../lib/nimLimbs";
 import { Layer } from "./Layer";
+import { type Held, HeldThing } from "./Props";
 
 const LINE = { "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" } as const;
 const EDGE = "var(--nim-suit-edge)";
@@ -113,74 +114,24 @@ const ARM = {
   width: 8.5,
 };
 
-/** What the free hand holds up: a sign with a question or a warning on it. */
-export type Held = "question" | "warning" | "";
-
-function QuestionBoard({ x, y }: { x: number; y: number }) {
-  return (
-    <>
-      <rect
-        x={x - 19}
-        y={y - 60}
-        width="38"
-        height="36"
-        rx="6"
-        fill="var(--nim-glass)"
-        stroke="var(--nim-edge)"
-        stroke-width="3.4"
-      />
-      <path
-        d={`M${x - 7} ${y - 47} q0 -7 7 -7 q7 0 7 6 q0 4.5 -7 7.5 v3 M${x} ${y - 31.5} v.2`}
-        stroke="var(--nim-ink)"
-        stroke-width="4.4"
-        {...LINE}
-      />
-    </>
-  );
-}
-
-function WarningBoard({ x, y }: { x: number; y: number }) {
-  return (
-    <>
-      <path
-        d={`M${x} ${y - 57} L${x + 19} ${y - 26} H${x - 19}Z`}
-        fill="var(--nim-sun)"
-        stroke="var(--nim-ink)"
-        stroke-width="5"
-        stroke-linejoin="round"
-      />
-      <path
-        d={`M${x} ${y - 46} V${y - 38} M${x} ${y - 31.5} v.2`}
-        stroke="var(--nim-ink)"
-        stroke-width="4.4"
-        {...LINE}
-      />
-    </>
-  );
-}
-
-/** A sign, held upright whatever the arm's bend: it's drawn where the hand is and turned back. */
-function Sign({ bend, held }: { bend: Bend; held: "question" | "warning" }) {
-  const Board = held === "question" ? QuestionBoard : WarningBoard;
+/** What the hand holds, upright whatever the arm's bend: it's drawn where the hand is and turned back. */
+function InHand({ bend, thing }: { bend: Bend; thing: Held }) {
   const { out, down } = handAt(bend);
-  const x = SHOULDER.x - out;
-  const y = SHOULDER.y + down;
   const undone = `rotate(${-bend.joint} ${SHOULDER.x} ${SHOULDER.y + UPPER_ARM}) rotate(${-bend.root} ${SHOULDER.x} ${SHOULDER.y})`;
   return (
-    <Layer name="sign">
+    <Layer name={`held aa-${thing}`}>
       <g transform={undone}>
-        <path d={`M${x} ${y + 9} V${y - 28}`} stroke="var(--nim-edge)" stroke-width="6" {...LINE} />
-        <Board x={x} y={y} />
+        <HeldThing thing={thing} x={SHOULDER.x - out} y={SHOULDER.y + down} />
       </g>
     </Layer>
   );
 }
 
 /** The arm that isn't holding the glass, and what it has in hand. */
-export function FreeArm({ bend, grip, held }: { bend: Bend; grip: Grip; held: Held }) {
+export function FreeArm({ bend, grip, held }: { bend: Bend; grip: Grip; held: Held | undefined }) {
   return (
     <Limb {...ARM} side={1} bend={bend}>
-      {held === "question" || held === "warning" ? <Sign bend={bend} held={held} /> : null}
+      {held ? <InHand bend={bend} thing={held} /> : null}
       <Layer name="hand">
         <Hand x={SHOULDER.x} y={HAND_Y} side={1} grip={grip} />
       </Layer>

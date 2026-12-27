@@ -96,7 +96,7 @@
 .aa-nim-wings { transform-origin: 10% 22%; }
 .aa-nim-hat, .aa-nim-ballcap { transform-origin: 53% 33%; }
 .aa-nim-wonder { transform-origin: 92% 12%; }
-.aa-nim-lock { transform-origin: 15% 77%; }
+.aa-nim-lock { transform-origin: 8% 80%; }
 .aa-nim-plug { transform-origin: 20% 90%; }
 .aa-nim-spit { transform-origin: 3% 84%; }
 .aa-nim-bolt { transform-origin: 97% 81%; }
@@ -189,8 +189,6 @@
 
   .aa-is-puzzled .aa-nim-self { animation-name: aa-nim-tilt; animation-duration: 3s; }
   .aa-is-puzzled .aa-nim-lens { animation-name: aa-nim-search; animation-duration: 3s; }
-  .aa-nim-fog { animation-name: aa-nim-fog; animation-duration: 4s; }
-  .aa-nim-fog.aa-back { animation-name: aa-nim-fog-back; }
   .aa-nim-wonder { animation-name: aa-nim-wonder; animation-duration: 1.5s; }
 
 
@@ -292,8 +290,6 @@
   100% { opacity: 0; scale: 1; }
 }
 @keyframes aa-nim-tilt { 0%, 100% { rotate: -7deg; } 50% { rotate: 7deg; } }
-@keyframes aa-nim-fog { 0%, 100% { translate: -5% 0; } 50% { translate: 8% 0; } }
-@keyframes aa-nim-fog-back { 0%, 100% { translate: 6% 0; } 50% { translate: -9% 0; } }
 @keyframes aa-nim-wonder { 0%, 100% { rotate: -12deg; } 50% { rotate: 12deg; translate: 0 -4%; } }
 @keyframes aa-nim-look-in {
   0%, 100% { translate: 0 0; rotate: 0deg; }
