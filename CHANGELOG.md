@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪣 **Browser: describe the S3 files you want in a sentence**
+  - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
+  - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.
 - 🤖 **Browser: one click has the agent find the cause** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - *Investigate* on a Lambda function's page, on every problem and beside the verdict, reads the logs, code, changes and limits behind it. A VPC's page has it too, and a healthy page says *Look deeper*.
   - The case fills in on the page: how it happened step by step, what to do in order, what it ruled out and what it can't explain. Each claim opens the check behind it, and a guess says so.

@@ -2,7 +2,7 @@
  * The S3 browser's search: one box that takes the whole search language (lib/nameQuery.ts), a Filters panel at its end
  * whose choices write terms into it (kind, type, size, when it changed, storage), with a guide to typing them and
  * whether subfolders are listed too, and under the box, while there's a search, where it looks and each term in words with a ✕. The box is the one record of a search:
- * every choice and ✕ only edits its text.
+ * every choice and ✕ only edits its text. "Describe it" takes a sentence instead and writes the search (DescribeSearch.tsx).
  */
 
 import { Search, SlidersHorizontal, TriangleAlert, X } from "lucide-preact";
@@ -25,6 +25,7 @@ import {
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { CHIP, SEG, SR } from "../look";
+import { DESCRIBE_BUTTON, DescribeInput, DescribeLine, type Describing } from "./DescribeSearch";
 import { FileIcon } from "./FileIcon";
 import { useClickAway } from "./useClickAway";
 
@@ -419,17 +420,42 @@ export interface SearchBarProps {
   scopes: ScopeChoice[];
   onScope: (scope: Scope) => void;
   subfolders: Subfolders;
+  /** The search in plain English; null where there's nothing to describe (the list of buckets). */
+  describing: Describing | null;
+  uri: string;
   /** What's listed or found, on the right of the box. */
   children?: ComponentChildren;
 }
 
-export function SearchBar({ text, entries, onText, scope, scopes, onScope, subfolders, children }: SearchBarProps) {
+function DescribeButton({ describing }: { describing: Describing }) {
+  const { isOn } = describing;
+  return (
+    <button
+      type="button"
+      class={`${DESCRIBE_BUTTON}${isOn ? " aa-pressed" : ""}`}
+      title={
+        isOn ? "Back to words and filters" : "Say what you want in a sentence, and the agent's model writes the search"
+      }
+      onClick={isOn ? describing.close : describing.open}
+    >
+      {isOn ? "Type filters" : "Describe it"}
+    </button>
+  );
+}
+
+export function SearchBar(props: SearchBarProps) {
+  const { text, entries, onText, scope, scopes, onScope, subfolders, describing, uri, children } = props;
   const input = useRef<HTMLInputElement>(null);
   const terms = chipTerms(text);
   const isTyped = Boolean(text.trim());
   const hasScopes = isTyped && scopes.length > 1;
+  /** A filter picked or a chip taken out edits the search itself, so a sentence being written gives way to it. */
+  const edit = (edited: string) => {
+    if (describing?.isOn) describing.close();
+    onText(edited);
+  };
   const addExample = (example: string) => {
-    onText(`${text.trim()} ${example}`.trim());
+    edit(`${text.trim()} ${example}`.trim());
     input.current?.focus();
   };
   return (
@@ -437,28 +463,35 @@ export function SearchBar({ text, entries, onText, scope, scopes, onScope, subfo
       <div class={ROW}>
         <div class={FIND}>
           <Icon of={Search} />
-          <label class={SR} for="aa-s3-find">
-            Search names
-          </label>
-          <input
-            id="aa-s3-find"
-            ref={input}
-            type="search"
-            value={text}
-            spellcheck={false}
-            autocomplete="off"
-            placeholder="Search names, or try .csv >10MB newer:7d"
-            onInput={(event) => onText(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && text) onText("");
-            }}
-          />
-          {isTyped ? (
-            <button type="button" class={CLEAR} aria-label="Clear the search" onClick={() => onText("")}>
-              <Icon of={X} alone />
-            </button>
-          ) : null}
-          <Filters text={text} entries={entries} onText={onText} onExample={addExample} subfolders={subfolders} />
+          {describing?.isOn ? (
+            <DescribeInput describing={describing} />
+          ) : (
+            <>
+              <label class={SR} for="aa-s3-find">
+                Search names
+              </label>
+              <input
+                id="aa-s3-find"
+                ref={input}
+                type="search"
+                value={text}
+                spellcheck={false}
+                autocomplete="off"
+                placeholder="Search names, or try .csv >10MB newer:7d"
+                onInput={(event) => onText(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && text) onText("");
+                }}
+              />
+              {isTyped ? (
+                <button type="button" class={CLEAR} aria-label="Clear the search" onClick={() => onText("")}>
+                  <Icon of={X} alone />
+                </button>
+              ) : null}
+            </>
+          )}
+          {describing ? <DescribeButton describing={describing} /> : null}
+          <Filters text={text} entries={entries} onText={edit} onExample={addExample} subfolders={subfolders} />
         </div>
         {children}
       </div>
@@ -467,10 +500,11 @@ export function SearchBar({ text, entries, onText, scope, scopes, onScope, subfo
           {hasScopes ? <ScopeSwitch scope={scope} scopes={scopes} onScope={onScope} /> : null}
           {subfolders.deep ? <DeepChip href={subfolders.oneLevel} /> : null}
           {terms.map((term) => (
-            <TermChip key={term.raw} term={term} onRemove={() => onText(withoutTerm(text, term.raw))} />
+            <TermChip key={term.raw} term={term} onRemove={() => edit(withoutTerm(text, term.raw))} />
           ))}
         </div>
       ) : null}
+      {describing ? <DescribeLine describing={describing} text={text} uri={uri} /> : null}
     </>
   );
 }

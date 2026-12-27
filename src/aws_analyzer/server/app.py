@@ -30,7 +30,7 @@ redshift_routes.py), GET /api/rds/databases, /database and /load the RDS and Aur
 their routes in rds_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
 one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
-os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py), the largest, newest and oldest files (s3_ranked.py) and what takes a folder's space (POST /api/s3/space, s3_space.py), its copies, old versions, differences from another folder and contents (POST /api/s3/looks/<look>, s3_looks.py), and for now
+os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py), a search written from plain English (POST /api/s3/describe, s3_describe.py), the largest, newest and oldest files (s3_ranked.py) and what takes a folder's space (POST /api/s3/space, s3_space.py), its copies, old versions, differences from another folder and contents (POST /api/s3/looks/<look>, s3_looks.py), and for now
 GET /api/whats-new what each release changed (whats_new.py) and GET /ping, a check of what the notebook's proxy passes
 (ping.py).
 
@@ -109,6 +109,7 @@ from .resources import is_searchable
 from .whats_new import add_whats_new_route
 from .s3_browse import S3Browser, add_s3_routes
 from .s3_listing import S3Listings, add_listing_routes
+from .s3_describe import add_describe_route
 from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
 from .s3_plans import S3Plans, add_s3_plan_routes
@@ -282,6 +283,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
                        lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)
     add_writer_routes(app, runner, chats, check_token)
+    add_describe_route(app, chats, check_token)
 
 
 def _add_service_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
