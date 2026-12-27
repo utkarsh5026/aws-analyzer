@@ -240,10 +240,12 @@ function GraphView(props: { view: ExecutionView; graph: FlowLayout; picks: Picks
         graph={graph}
         asked={asked}
         picked={step?.name ?? ""}
-        onPick={(name) => {
+        onPick={(name, isFull) => {
           const found = view.steps.find((each) => each.name === name);
-          picks.set({ view: "steps", step: found ? String(found.index) : "" });
+          const chosen = found ? String(found.index) : "";
+          picks.set(isFull ? { step: chosen } : { view: "steps", step: chosen });
         }}
+        detail={step ? <StepCard view={view} step={step} days={picks.days} /> : null}
       />
       <p class="tw:m-0 tw:text-[.8rem] tw:text-muted">Click a state for its step.</p>
     </>
