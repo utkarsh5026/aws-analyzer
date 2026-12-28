@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import html
 import io
 import json
@@ -9,6 +10,7 @@ import sys
 import threading
 import time
 import types
+import weakref
 from datetime import datetime, timedelta, timezone
 
 import boto3
@@ -1774,6 +1776,17 @@ def test_ask_answers_with_tools_and_counts_what_it_used(seeded):
     assert question.content.endswith("Which Lambda failed last night?")
     tool_message = model.prompts[1][-1]
     assert type(tool_message).__name__ == "ToolMessage" and '"failed"' in tool_message.content
+
+
+def test_an_agent_no_one_uses_any_more_is_freed(seeded):
+    core = make(scripted(says("nothing failed")))
+    core.ask("Which Lambda failed last night?")
+    left = weakref.ref(core)
+
+    del core
+    gc.collect()
+
+    assert left() is None
 
 
 def test_follow_ups_continue_the_conversation_until_a_new_one(seeded):

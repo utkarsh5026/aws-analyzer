@@ -53,6 +53,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
   - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.
 
+### Fixed
+
+- 🤖 **Agent: one you're done with no longer stays in memory** ([#582](https://github.com/utkarsh5026/aws-analyzer/pull/582))
+  - Python kept every agent, with its AWS clients, until the process ended, so making many in one notebook or `aws-analyzer serve` added up.
+
 ## [0.90.0] - 2026-12-27
 
 ### Added

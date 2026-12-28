@@ -6,11 +6,11 @@ goes in build_graph(); everything about LangGraph's messages stays in this file.
 
 HIDDEN_TOOLS are deepagents' tools the model never sees (see _hide_tools). PLAN_TOOL is LangChain's write_todos (its
 TodoListMiddleware, which deepagents doesn't add by itself): the model writes a short plan before it reads anything
-(_plan_first makes the first model call of each question call it) and ticks it off as it goes, and _record_plan keeps
+(_PlanFirst makes the first model call of each question call it) and ticks it off as it goes, and _RecordPlan keeps
 each version on the question and tells its listener, so the chat window and the report show it. _PLAN_PROMPT and _PLAN_TOOL_TEXT replace the middleware's own instructions, which
 are written for coding tasks and run to about a thousand tokens. FILE_TOOLS are deepagents' file tools (with
 the parameter a call's line names first): with a Python workspace they work on its files (workspace/files.py), and
-_record_file_tools counts each call against the question's budget and records it like the toolkits' tools.
+_RecordFileTools counts each call against the question's budget and records it like the toolkits' tools.
 
 A question pauses when a tool asks the user about a big read (pause_for: LangGraph's interrupt, kept with the
 conversation by the checkpointer): the stream ends, pauses() lists what's waiting, and resume_turn() goes on with the
@@ -110,7 +110,7 @@ def build_graph(model: Any, tools: list[Callable[..., Any]], system_prompt: str,
     conversations (memory.py's backend, or None): its file tools reach it at MEMORY_FOLDER, and its notes go in the
     prompt when a conversation starts. With a backend or notes and `current_run` (the question being answered),
     each file tool call is recorded on it and counted against its budget. With `plan`, the model has write_todos
-    (PLAN_TOOL) to write its plan, and with `current_run` it writes one first for every question (_plan_first),
+    (PLAN_TOOL) to write its plan, and with `current_run` it writes one first for every question (_PlanFirst),
     which is kept on the run. With `reply`, it answers by
     calling final_answer (REPLY_SCHEMA: the answer and its findings, and with `follow_ups` the questions to ask next)
     when it can.
@@ -123,10 +123,10 @@ def build_graph(model: Any, tools: list[Callable[..., Any]], system_prompt: str,
     if plan:
         middleware.append(_planning())
         if current_run is not None:
-            middleware.append(_plan_first(current_run))
-            middleware.append(_record_plan(current_run))
+            middleware.append(_PlanFirst(current_run))
+            middleware.append(_RecordPlan(current_run))
     if current_run is not None and backend is not None:
-        middleware.append(_record_file_tools(current_run))
+        middleware.append(_RecordFileTools(current_run))
     extra: dict[str, Any] = {"backend": backend} if backend is not None else {}
     if reply:
         middleware.append(_reply_when_able())
@@ -596,43 +596,49 @@ def _end_file_call(run: _Run, call: ToolCall, result: Any, started: float) -> No
     run.tell(AgentStep("tool_done", call=call))
 
 
-def _record_file_tools(current: Callable[[], _Run]) -> Any:
+class _RecordFileTools(AgentMiddleware):
     """
     A deepagents middleware that records each call of its file tools (FILE_TOOLS) on the question being answered
     (`current()`), as the toolkits' tools are (runtime.as_tool): counted against its budget (a call past it isn't run:
     the model is told why), told to its listener (the chat window) and listed in its report.
+
+    It holds `current` on itself, as the ones below do, rather than being a class made for each agent around it:
+    Python and LangGraph keep the classes they've looked at, and one made around an agent would keep that agent, and
+    its AWS clients, for as long as the process runs.
     """
 
-    def refusal(request: Any, message: str) -> Any:
+    def __init__(self, current: Callable[[], _Run]) -> None:
+        super().__init__()
+        self.current = current
+
+    @staticmethod
+    def _refusal(request: Any, message: str) -> Any:
         return ToolMessage(content=f"Error: {message}", tool_call_id=request.tool_call.get("id") or "",
                                     name=request.tool_call.get("name"), status="error")
 
-    class RecordFileTools(AgentMiddleware):
-        def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
-            if request.tool_call.get("name") not in FILE_TOOLS:
-                return handler(request)
-            run = current()
-            call, refused = _begin_file_call(run, request.tool_call)
-            if refused is not None:
-                return refusal(request, refused)
-            started = time.monotonic()
-            result = handler(request)
-            _end_file_call(run, call, result, started)
-            return result
+    def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        if request.tool_call.get("name") not in FILE_TOOLS:
+            return handler(request)
+        run = self.current()
+        call, refused = _begin_file_call(run, request.tool_call)
+        if refused is not None:
+            return self._refusal(request, refused)
+        started = time.monotonic()
+        result = handler(request)
+        _end_file_call(run, call, result, started)
+        return result
 
-        async def awrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
-            if request.tool_call.get("name") not in FILE_TOOLS:
-                return await handler(request)
-            run = current()
-            call, refused = _begin_file_call(run, request.tool_call)
-            if refused is not None:
-                return refusal(request, refused)
-            started = time.monotonic()
-            result = await handler(request)
-            _end_file_call(run, call, result, started)
-            return result
-
-    return RecordFileTools()
+    async def awrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        if request.tool_call.get("name") not in FILE_TOOLS:
+            return await handler(request)
+        run = self.current()
+        call, refused = _begin_file_call(run, request.tool_call)
+        if refused is not None:
+            return self._refusal(request, refused)
+        started = time.monotonic()
+        result = await handler(request)
+        _end_file_call(run, call, result, started)
+        return result
 
 
 def _planning() -> Any:
@@ -675,7 +681,7 @@ def _is_first_call(messages: list[Any]) -> bool:
     return True
 
 
-def _plan_first(current: Callable[[], _Run]) -> Any:
+class _PlanFirst(AgentMiddleware):
     """
     A deepagents middleware that makes the first model call of each question call write_todos (PLAN_TOOL), so every
     answer has a plan the user sees, whichever model is asked. It leaves alone a question that has a plan already
@@ -686,58 +692,61 @@ def _plan_first(current: Callable[[], _Run]) -> Any:
     puts it, so every call of the question sends the same tools (and Bedrock's prompt cache holds).
     """
 
-    def must_plan(request: Any) -> bool:
-        run = current()
+    def __init__(self, current: Callable[[], _Run]) -> None:
+        super().__init__()
+        self.current = current
+
+    def _must_plan(self, request: Any) -> bool:
+        run = self.current()
         offers_plan = any(_tool_name(tool) == PLAN_TOOL for tool in request.tools)
         is_fresh = not run.plan and not run.stop.is_set() and _is_first_call(request.messages)
         return offers_plan and is_fresh and _can_name_tool(request.model)
 
-    def reply_tools(request: Any) -> list[Any]:
+    @staticmethod
+    def _reply_tools(request: Any) -> list[Any]:
         reply_format = request.response_format
         if not isinstance(reply_format, ToolStrategy) or not _can_force_tools(request.model):
             return []
         return [OutputToolBinding.from_schema_spec(spec).tool for spec in reply_format.schema_specs]
 
-    def planned(request: Any) -> Any:
-        if not must_plan(request):
+    def _planned(self, request: Any) -> Any:
+        if not self._must_plan(request):
             return request
-        tools = [*request.tools, *reply_tools(request)]
+        tools = [*request.tools, *self._reply_tools(request)]
         return request.override(tools=tools, tool_choice=PLAN_TOOL, response_format=None)
 
-    class PlanFirst(AgentMiddleware):
-        def wrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
-            return handler(planned(request))
+    def wrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        return handler(self._planned(request))
 
-        async def awrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
-            return await handler(planned(request))
-
-    return PlanFirst()
+    async def awrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        return await handler(self._planned(request))
 
 
-def _record_plan(current: Callable[[], _Run]) -> Any:
+class _RecordPlan(AgentMiddleware):
     """
     A deepagents middleware that keeps each plan the model writes (PLAN_TOOL) on the question being answered
     (`current()`), once the tool has taken it. Writing a plan reads nothing from AWS, so it isn't a tool call of the
     question's: it isn't counted against the budget or listed with the tools.
     """
 
-    def took(result: Any) -> bool:
-        return getattr(result, "status", None) != "error"
+    def __init__(self, current: Callable[[], _Run]) -> None:
+        super().__init__()
+        self.current = current
 
-    class RecordPlan(AgentMiddleware):
-        def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
-            result = handler(request)
-            if request.tool_call.get("name") == PLAN_TOOL and took(result):
-                _keep_plan(current(), request.tool_call)
-            return result
+    def _keep(self, request: Any, result: Any) -> None:
+        was_taken = getattr(result, "status", None) != "error"
+        if request.tool_call.get("name") == PLAN_TOOL and was_taken:
+            _keep_plan(self.current(), request.tool_call)
 
-        async def awrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
-            result = await handler(request)
-            if request.tool_call.get("name") == PLAN_TOOL and took(result):
-                _keep_plan(current(), request.tool_call)
-            return result
+    def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        result = handler(request)
+        self._keep(request, result)
+        return result
 
-    return RecordPlan()
+    async def awrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        result = await handler(request)
+        self._keep(request, result)
+        return result
 
 
 def _reply_format(follow_ups: bool = True) -> Any:

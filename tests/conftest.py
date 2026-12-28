@@ -1,7 +1,10 @@
 import os
 import sys
+from collections.abc import Iterator
 
+import botocore.session
 import pytest
+from botocore.loaders import Loader
 
 # Import the analyzers the way an installed notebook does: `from aws_analyzer import s3`, from src/.
 SRC = os.path.join(os.path.dirname(__file__), "..", "src")
@@ -32,6 +35,36 @@ AGENT_MODEL_SETTINGS = ("AWS_ANALYZER_AGENT_MODEL", "OPENAI_API_KEY", "OPENAI_BA
                         "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT")
 for name in AGENT_MODEL_SETTINGS:
     os.environ.pop(name, None)
+
+
+_new_loader = botocore.session.create_loader
+_SERVICE_MODELS: dict = {}
+
+
+def _loader_with_shared_models(search_path_string: str | None = None) -> Loader:
+    """
+    A botocore loader that shares what it reads with every other one. botocore keeps the service definitions it parses
+    per session (EC2's alone takes tens of MB), and the tests make thousands of sessions.
+    """
+    loader = _new_loader(search_path_string)
+    if search_path_string is None:
+        loader._cache = _SERVICE_MODELS
+    return loader
+
+
+botocore.session.create_loader = _loader_with_shared_models
+
+
+@pytest.fixture(autouse=True)
+def _no_widget_outlives_its_test() -> Iterator[None]:
+    """
+    Closes the widgets a test made. ipywidgets keeps every open one in a table of its own, and with it the window it's
+    in, the window's analyzer and its AWS clients.
+    """
+    yield
+    widgets = sys.modules.get("ipywidgets")
+    if widgets is not None:
+        widgets.Widget.close_all()
 
 
 @pytest.fixture(autouse=True)

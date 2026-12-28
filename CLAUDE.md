@@ -1396,7 +1396,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `account_namespace(account)` (`AgentAnalyzer.account()`, STS GetCallerIdentity) so accounts never share notes, with
   the rules on writes: only `NOTES_KEY`, `hide_secrets` first, undated notes dated (`stamp_notes`), at most the
   budget's `memory_bytes`, no deletes (`forget()` / `forget_all()` are the user's). Memory writes are file tool calls,
-  so `_record_file_tools` records them, and `answer_findings` says what an answer noted. `AgentView.memory()`,
+  so `_RecordFileTools` records them, and `answer_findings` says what an answer noted. `AgentView.memory()`,
   `forget()` and `forget_all()` show and clear them, and so does the chat window's **🧠 memory**
   (`window/memory_panel.py`, `_MemoryPanel`: a line per note with a ✕, `forget_note()` through `remove_note`, forget
   all on a second click, redrawn after each answer while open; `_AgentChat._toggle` keeps one head panel open). `notes=` also takes a file (`is_notes_file`, `notes_text`), read
@@ -1483,14 +1483,14 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   a middleware that keeps deepagents' general-purpose subagent and shell away from the model, and the plan
   (`plan=True`, `AgentAnalyzer(plan=False)` turns it off): LangChain's `TodoListMiddleware` (`_planning()`, with
   `_PLAN_PROMPT` / `_PLAN_TOOL_TEXT` in place of its coding-task instructions; deepagents doesn't add it by itself)
-  gives the model `write_todos`, and `_record_plan` keeps each plan on the `_Run` (`parse_plan` into `PlanStep`s,
+  gives the model `write_todos`, and `_RecordPlan` keeps each plan on the `_Run` (`parse_plan` into `PlanStep`s,
   `AgentAnswer.plan`) and tells `AgentStep('plan')`, without counting it as a tool call. `AgentView` draws it as
   `_Plan` (a checklist, above the table of tool calls), and the chat window pins it under the question
   (`_Turn.plan`, redrawn in place; `_plan_box_html`) and keeps it above the folded steps once answered. Its file tools stay, on
   the default in-memory `StateBackend`, or with a Python workspace on its files (`workspace/files.py`'s
   `workspace_backend`: a `CompositeBackend` whose default is `_WorkspaceBackend` over the `Workspace`, reads and greps
   passed through `hide_secrets`, writes held to `workspace_bytes`, and `/conversation_history/` left in a
-  `StateBackend`), and `_record_file_tools` records each file tool call (`FILE_TOOLS`) on the question like a
+  `StateBackend`), and `_RecordFileTools` records each file tool call (`FILE_TOOLS`) on the question like a
   toolkit's tool: counted against the budget, told to the listener, listed in the report. Never a
   `FilesystemBackend`, and deepagents' `execute` stays hidden: code the model writes runs only through the Python
   toolkit's `run_python` (`file=` runs a script the file tools wrote), in the workspace (below). A new capability of the loop (a
