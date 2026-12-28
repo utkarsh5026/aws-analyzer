@@ -7,6 +7,7 @@
 import type { AgentTurn, CodeChange } from "../api/agent";
 import type { PageCause } from "../api/errors";
 import type { PageFocus } from "./askFocus";
+import { isMention, type MentionedFile, mentionParts } from "./mentions";
 
 /** Some lines of one file, from 1, both ends included. */
 export interface CodeLines {
@@ -65,19 +66,26 @@ export function isSameLines(one: CodeLines | null, other: CodeLines | null): boo
   return one.file === other.file && one.first === other.first && one.last === other.last;
 }
 
-/** The page's focus with the lines a question is about (which name their file), or, with none, the file that's open. */
-export function focusOnCode(focus: PageFocus, file: string, lines: CodeLines | null): PageFocus {
+/** The page's focus with the lines a question is about (which name their file), or, with none, the file that's open;
+ * then the files it names with @. */
+export function focusOnCode(
+  focus: PageFocus,
+  file: string,
+  lines: CodeLines | null,
+  mentions: MentionedFile[] = [],
+): PageFocus {
   const parts = focus.parts.filter((part) => !FILE_KEYS.has(part.key));
   const about = lines?.file ?? file;
   if (about && !lines) parts.push({ key: "file", value: about, text: fileName(about) });
   if (lines) parts.push({ key: PLACE_KEY, value: placeOf(lines), text: placeOf(lines) });
+  parts.push(...mentionParts(mentions));
   return { ...focus, kind: "code", parts };
 }
 
 /** The lines a question was about, from what the page showed when it was asked; null for one about none. */
 export function linesOfTurn(turn: Pick<AgentTurn, "focus">): CodeLines | null {
   for (const chip of turn.focus ?? []) {
-    const lines = readPlace(chip);
+    const lines = isMention(chip) ? null : readPlace(chip);
     if (lines) return lines;
   }
   return null;

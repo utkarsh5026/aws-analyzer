@@ -2094,6 +2094,31 @@ def test_ctrl_k_in_the_editor_asks_about_the_cursors_line_and_not_the_finder(pag
     expect(page.locator(".aa-finder")).to_have_count(0)
 
 
+def test_a_file_named_with_an_at_sign_goes_with_the_question(page, served):
+    _code_tab(page, served)
+    page.get_by_role("link", name="Open in editor").click()
+    page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
+    page.keyboard.press("Control+k")
+    card = page.locator(".aa-ask-card")
+    box = card.locator("textarea")
+    expect(box).to_be_focused(timeout=20_000)
+
+    box.press_sequentially("Explain this with @d")
+    files = card.get_by_role("listbox", name="The function's files")
+    expect(files.get_by_role("option").first).to_contain_text("db.py")
+    page.keyboard.press("Escape")
+    expect(files).to_have_count(0)
+    expect(card).to_be_visible()
+    box.press_sequentially("b")
+    page.keyboard.press("Enter")
+    expect(box).to_have_value("Explain this with @db.py ")
+    expect(card).to_contain_text("Goes with")
+
+    page.keyboard.press("Enter")
+    page.keyboard.press("Control+i")
+    expect(page.locator(".aa-ask-panel-body")).to_contain_text("@db.py", timeout=30_000)
+
+
 def test_a_selection_on_the_code_tab_is_asked_about_in_the_editor(page, served):
     _code_tab(page, served)
     expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()

@@ -1,7 +1,7 @@
 """
 The Code toolkit: suggest_change, which shows the user a change to the file they have open in the page's code editor, in
 the code itself, to look at and copy. It reads nothing from AWS and applies nothing. Only an agent that was asked about
-lines of code from the editor has it (for_code()).
+lines of code, or a file named with @, from the editor has it (for_code()).
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from ..analyzer import AgentAnalyzer
 
 CODE_LINES = "lines"
+MENTIONED_FILE = "mentioned_file"
 _NOTE = "The user can see this change in their code and copy it. Nothing was changed: say so if it matters."
 
 
@@ -57,6 +58,8 @@ Code the user has selected
 - A question that names lines ("lines: etl.py:19-23") comes from the code editor: "this", "here" and "these lines" are
   those lines. Read them with function_source first, with enough around them to know what they do, and follow the names
   they use (find_symbol). For why they fail or how to make them faster, read the errors or the performance too.
+- A "mentioned file" (db.py, or db.py:20-30 for some of its lines) is one they named with @ in the question, where
+  it's written @db.py. Read it with function_source before you answer: they chose it because it matters.
 - Your answer shows inside the code, under the lines, so keep it short: what they do or what's wrong first, in one
   sentence, then what matters about it. Name a line in plain words, line 22 or lines 19-23, by its number in that file:
   each becomes a link to it. Don't paste the code back.
@@ -94,9 +97,9 @@ Code the user has selected
 
 def is_about_code(focus: Focus | None) -> bool:
     """
-    Whether a question was asked about lines picked in the code editor.
+    Whether a question was asked about lines picked in the code editor, or names a file with @ there.
     """
-    return focus is not None and bool(focus.value(CODE_LINES))
+    return focus is not None and bool(focus.value(CODE_LINES) or focus.value(MENTIONED_FILE))
 
 
 def for_code(agent: AgentAnalyzer) -> AgentAnalyzer:

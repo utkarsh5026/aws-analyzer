@@ -1850,7 +1850,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   the Code tab's toolbar, which opens the editor. A viewer gets all that only with `assist` in its handlers
   (`isEditor` adds `code/minimap.ts` and `code/headers.ts`, headers kept in view and hover details), so Step Functions'
   Definition tab stays plain. A question sent with a `lines` part (`etl.py:20-22`) in its focus is what ties an answer
-  to its lines, and gives the agent its Code toolkit.
+  to its lines, and gives the agent its Code toolkit. An `@` in its question boxes picks files of the package
+  (`Composer`'s `files`, `ui/agent/MentionMenu.tsx`, pure side `lib/mentions.ts`), which go as `mentioned_file` parts.
 - `lambda_changes.py`: a function's Changes tab (route in `app.py`'s `_add_code_routes`, imported on first use): `GET
   /api/lambda_functions/functions/<name>/changes?old=&new=` (`ChangesPage`: `diff()`, by default `$LATEST` against the
   newest version with different code), over the pure `lambda_functions/analysis/version_changes.py` (`changes_verdict`,

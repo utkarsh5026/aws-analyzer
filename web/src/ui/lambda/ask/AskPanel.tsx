@@ -9,6 +9,7 @@ import { useState } from "preact/hooks";
 import { sessions } from "../../../agentSessions";
 import type { AgentTurn } from "../../../api/agent";
 import { type CodeLines, chipWords, fileName, linesOfTurn, linesWords, QUICK_QUESTIONS } from "../../../lib/codeAsk";
+import { mentionWords } from "../../../lib/mentions";
 import { useFollowUps } from "../../agent/AskNext";
 import { Composer } from "../../agent/Composer";
 import { AgentMark, NARROW_ANSWERS } from "../../agent/parts";
@@ -106,7 +107,7 @@ export function AskPanel({ ask, name, file, fileLines, onGo, onUnselect }: AskPa
             conversation={conversation}
             ahead={ahead}
             ask={(question) => ask.ask(question, selected)}
-            chips={ask.askedAbout ? [chipWords(ask.askedAbout)] : [fileName(file)]}
+            chips={[ask.askedAbout ? chipWords(ask.askedAbout) : fileName(file), ...ask.askedWith.map(mentionWords)]}
             next={next}
             onPutInBox={(text) => setSeed((now) => ({ text, times: (now?.times ?? 0) + 1 }))}
             start={<Start ask={ask} file={file} about={selected} />}
@@ -126,9 +127,10 @@ export function AskPanel({ ask, name, file, fileLines, onGo, onUnselect }: AskPa
           disabled={!ask.canAsk && !asking}
           commands={conversation.setup?.commands ?? []}
           scope={{ service: "lambda_functions", target: name }}
-          placeholder={selected ? `Ask about ${linesWords(selected)}` : `Ask about ${fileName(file)}`}
+          placeholder={`Ask about ${selected ? linesWords(selected) : fileName(file)}, @ to add a file`}
           onSend={(text) => ask.ask(text, selected)}
           onStop={conversation.stop}
+          files={ask.files}
           seed={seed}
           followUps={next.questions}
           active={next.active}

@@ -8,9 +8,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { sessions } from "../../../agentSessions";
 import type { CodeChange } from "../../../api/agent";
+import type { PageFile } from "../../../api/code";
 import { aboutThing } from "../../../lib/agentSessions";
 import { type PageFocus, pageFocus } from "../../../lib/askFocus";
 import { type CodeLines, focusOnCode, isSameLines } from "../../../lib/codeAsk";
+import { type MentionedFile, mentionsIn } from "../../../lib/mentions";
 import { LAMBDA } from "../../../lib/pages";
 import { currentRoute } from "../../../state";
 import { askedOf, useSessionAbout } from "../../agent/AskDrawer";
@@ -56,6 +58,10 @@ export interface CodeAsk {
   showPanel: (isOpen: boolean) => void;
   /** What the question being answered was asked about. */
   askedAbout: CodeLines | null;
+  /** The files it names with @. */
+  askedWith: MentionedFile[];
+  /** The package's files, which a question can name with @. */
+  files: PageFile[];
   ask: (question: string, lines: CodeLines | null) => void;
   change: CodeChange | null;
   showChange: (change: CodeChange | null) => void;
@@ -71,7 +77,7 @@ function useFocus(name: string): PageFocus {
   }, [name, JSON.stringify(route)]);
 }
 
-export function useCodeAsk(name: string, file: string): CodeAsk {
+export function useCodeAsk(name: string, file: string, files: PageFile[]): CodeAsk {
   const focus = useFocus(name);
   const about = aboutThing(LAMBDA, name);
   const [session, setSession] = useSessionAbout(about);
@@ -88,6 +94,7 @@ export function useCodeAsk(name: string, file: string): CodeAsk {
   const [isNew, setNew] = useState(false);
   const [isPanelOpen, setPanelOpen] = useState(false);
   const [askedAbout, setAskedAbout] = useState<CodeLines | null>(null);
+  const [askedWith, setAskedWith] = useState<MentionedFile[]>([]);
   const [change, setChange] = useState<CodeChange | null>(null);
   const [cited, setCited] = useState<CodeLines | null>(null);
   const waiting = useRef<Pending | null>(null);
@@ -118,8 +125,10 @@ export function useCodeAsk(name: string, file: string): CodeAsk {
       if (lines && !conversation.asking) waiting.current = { lines, question };
       return;
     }
+    const mentions = mentionsIn(question, files);
     setAskedAbout(lines);
-    const asked = askedOf(focusOnCode(focus, file, lines));
+    setAskedWith(mentions);
+    const asked = askedOf(focusOnCode(focus, file, lines, mentions));
     void conversation.ask(question, { service: LAMBDA, target: name }, asked);
   };
   const select = useCallback((lines: CodeLines | null) => {
@@ -158,6 +167,8 @@ export function useCodeAsk(name: string, file: string): CodeAsk {
     isPanelOpen,
     showPanel,
     askedAbout,
+    askedWith,
+    files,
     ask,
     change,
     showChange: setChange,

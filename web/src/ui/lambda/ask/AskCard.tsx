@@ -159,9 +159,10 @@ export function AskCard({ ask, lines, fileLines, onGo }: AskCardProps) {
         <Composer
           busy={isWorkingHere}
           disabled={!ask.canAsk && !isWorkingHere}
-          placeholder={shown ? "Ask a follow-up" : `Ask anything about ${linesWords(lines)}`}
+          placeholder={shown ? "Ask a follow-up" : `Ask anything about ${linesWords(lines)}, @ to add a file`}
           onSend={(text) => ask.ask(text, lines)}
           onStop={conversation.stop}
+          files={ask.files}
         />
       </div>
     </section>

@@ -349,7 +349,7 @@ def test_a_question_asked_from_a_page_tells_the_model_what_it_shows(client):
 @pytest.mark.parametrize(("focus", "says"), [
     ({"service": "athena", "kind": "query"}, "can't look at 'athena' pages"),
     ({"service": "s3", "kind": "Folder!"}, "isn't a name"),
-    ({"service": "s3", "kind": "folder", "parts": [{"key": "folder", "value": "x"}] * 9}, "at most 8 parts"),
+    ({"service": "s3", "kind": "folder", "parts": [{"key": "folder", "value": "x"}] * 13}, "at most 12 parts"),
 ])
 def test_a_focus_the_agent_cant_take_says_why(client, focus, says):
     answer = client.post("/api/agent/focus", headers=HEADERS, json=focus)
@@ -387,6 +387,17 @@ def test_the_served_agent_has_helpers_unless_told_otherwise():
     for wanted in (True, False):
         chats = AgentChats(ReportRunner(Settings(region="us-east-1", agent_helpers=wanted)))
         assert (chats.view.core.investigator_kit is not None) is wanted
+
+
+def test_a_file_named_with_an_at_sign_reaches_the_model_and_lets_it_suggest_a_change():
+    from aws_analyzer.agent.prompt import looking_at
+    from aws_analyzer.agent.toolkits.code_tools import is_about_code
+    from aws_analyzer.server.agent_chat import FocusRequest, page_focus
+
+    named = {"key": "mentioned_file", "value": "src/db.py:20-30", "text": "@src/db.py:20-30"}
+    focus = page_focus(FocusRequest(service="lambda_functions", kind="code", parts=[named]))
+    assert "mentioned file: @src/db.py:20-30 (src/db.py:20-30)" in looking_at(focus)
+    assert is_about_code(focus)
 
 
 def _asked_about(lines: str) -> dict:

@@ -238,6 +238,7 @@ Select some lines and ask the agent about them. The answer opens under the lines
 { .muted }
 
 - **Ask from a selection.** The bar under it has *Explain*, *Why does this fail?* and *Make faster*; **Ask**, or **Ctrl K**, lets you type your own question. On the Code tab the same bar opens the editor with your question.
+- **Type `@` to add another file.** Pick it from the list, or keep typing to narrow it, and the agent reads that file too. `@db.py:20-30` names some of its lines. Up to 5 files go with a question; a secrets file such as `.env` is never offered.
 - **Lines that failed are marked** in red, with the error and how often it happened in the last 24 hours. Click the mark to ask why.
 - **Lines an answer names are links**: point at one to light it in the code, click it to go there. *1 answer here* at a line's end opens that answer again.
 - **A suggested change is never applied.** *Show the change in the code* draws it over the file, and *Copy the change* copies the new lines. The lines it replaces come from the file, not from the model.

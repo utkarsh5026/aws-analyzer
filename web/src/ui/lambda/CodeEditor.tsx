@@ -347,7 +347,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const isPython = (page.function.runtime ?? "").startsWith(PYTHON);
   const errors = useRead<ErrorsPage>(errorsAddress(name));
   const causes = errors.data?.causes ?? NO_CAUSES;
-  const ask = useCodeAsk(name, file);
+  const ask = useCodeAsk(name, file, page.files);
   useLockedPage();
 
   const close = () => go(codeRoute(name, args, { editor: "", beside: "", symbol: "" }));

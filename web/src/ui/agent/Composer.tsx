@@ -6,15 +6,19 @@
  * it, Enter or Tab puts the one picked in the box, Esc closes it; under the box, a command typed says what it does,
  * how it's typed and, with a scope, the thing it runs on. After an answer, the empty box shows the question picked of
  * the ones it offers to ask next (`followUps`, `active`) in grey: Tab or → takes it, ↑ ↓ pick another (lib/followUps).
+ * With `files`, an @ opens the list of them (MentionMenu.tsx), and the ones named are listed under the box.
  */
 
 import { ArrowUp, Square, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AgentCommandInfo, CommandScope } from "../../api/agent";
+import type { PageFile } from "../../api/code";
 import { commandUsage, completed, namedCommand, slashMatches } from "../../lib/agentCommands";
 import { isSendKey } from "../../lib/chat";
 import { followUpKey, pickedFollowUp } from "../../lib/followUps";
+import { mentionsIn, mentionWords } from "../../lib/mentions";
+import { MENTION_MENU_ID, MentionMenu, useMentions } from "./MentionMenu";
 
 const BOX = [
   "aa-ag-composer tw:relative tw:flex tw:items-end tw:gap-2.5 tw:w-full tw:border tw:border-line-2 tw:bg-surface",
@@ -62,7 +66,7 @@ const OPTION = [
 const OPTION_NAME = "tw:flex-none tw:font-mono tw:text-[.85rem] tw:text-accent-deep";
 const OPTION_ABOUT = "tw:flex-1 tw:min-w-0 tw:text-muted tw:text-[.82rem] tw:truncate";
 const HINT = [
-  "aa-ag-hint tw:flex tw:items-center tw:flex-wrap tw:gap-x-2 tw:gap-y-1 tw:mt-2 tw:px-1 tw:text-muted",
+  "aa-ag-hint tw:flex tw:items-center tw:flex-wrap tw:gap-x-2 tw:gap-y-1 tw:mt-2 tw:mb-0 tw:px-1 tw:text-muted",
   "tw:text-[.8rem] tw:[&_code]:font-mono tw:[&_code]:text-ink",
 ].join(" ");
 const SCOPE = [
@@ -167,6 +171,22 @@ function CommandHint({
   );
 }
 
+/** Under the box: the files the question names, which go with it. */
+function MentionHint({ text, files }: { text: string; files: PageFile[] }) {
+  const named = mentionsIn(text, files);
+  if (!named.length) return null;
+  return (
+    <p class={HINT}>
+      <span>Goes with</span>
+      {named.map((each) => (
+        <code key={mentionWords(each)}>{mentionWords(each)}</code>
+      ))}
+    </p>
+  );
+}
+
+const NO_FILES: PageFile[] = [];
+
 export function Composer({
   busy,
   disabled = false,
@@ -182,6 +202,7 @@ export function Composer({
   active = 0,
   onActive,
   model,
+  files = NO_FILES,
 }: {
   busy: boolean;
   disabled?: boolean;
@@ -202,6 +223,8 @@ export function Composer({
   onActive?: (index: number) => void;
   /** The model's button, beside Send. */
   model?: ComponentChildren;
+  /** The files an @ can name; none leaves @ an ordinary character. */
+  files?: PageFile[];
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(0);
@@ -209,6 +232,8 @@ export function Composer({
   const area = useRef<HTMLTextAreaElement>(null);
   const matches = menuShut ? [] : slashMatches(text, commands, scope?.service ?? "");
   const isMenuOpen = matches.length > 0;
+  const mentions = useMentions(area, text, setText, files);
+  const isNaming = !isMenuOpen && mentions.files.length > 0;
   const typed = namedCommand(text, commands);
   const ghost = busy || disabled || text ? "" : pickedFollowUp(followUps, active);
 
@@ -277,6 +302,12 @@ export function Composer({
     return false;
   };
 
+  const menuId = isMenuOpen ? MENU_ID : isNaming ? MENTION_MENU_ID : undefined;
+  const optionId = isMenuOpen
+    ? `${MENU_ID}-${matches[picked]?.name ?? ""}`
+    : isNaming
+      ? `${MENTION_MENU_ID}-${mentions.picked}`
+      : undefined;
   const box = (
     <form
       class={`${BOX}${large ? " aa-large" : ""}`}
@@ -296,10 +327,12 @@ export function Composer({
         <textarea
           ref={area}
           class={AREA}
-          aria-label="Your question, or / for a command"
-          aria-controls={isMenuOpen ? MENU_ID : undefined}
+          aria-label={
+            files.length ? "Your question, / for a command or @ for a file" : "Your question, or / for a command"
+          }
+          aria-controls={menuId}
           aria-autocomplete="list"
-          aria-activedescendant={isMenuOpen ? `${MENU_ID}-${matches[picked]?.name ?? ""}` : undefined}
+          aria-activedescendant={optionId}
           placeholder={ghost ? "" : placeholder}
           rows={1}
           value={text}
@@ -308,11 +341,16 @@ export function Composer({
             setText(event.currentTarget.value);
             setPicked(0);
             setMenuShut(false);
+            mentions.onCaret();
           }}
-          onBlur={() => setMenuShut(true)}
+          onClick={mentions.onCaret}
+          onBlur={() => {
+            setMenuShut(true);
+            mentions.close();
+          }}
           onFocus={() => setMenuShut(false)}
           onKeyDown={(event) => {
-            if (moveInMenu(event) || takeFollowUp(event)) {
+            if (moveInMenu(event) || (isNaming && mentions.onKey(event)) || takeFollowUp(event)) {
               event.preventDefault();
               return;
             }
@@ -335,12 +373,14 @@ export function Composer({
       {isMenuOpen ? (
         <CommandMenu matches={matches} picked={picked} service={scope?.service ?? ""} onPick={pick} />
       ) : null}
+      {isNaming ? <MentionMenu mentions={mentions} /> : null}
     </form>
   );
   return (
     <div class="aa-ag-ask tw:w-full">
       {box}
       <CommandHint command={typed} scope={scope} onClearScope={onClearScope} />
+      <MentionHint text={text} files={files} />
       {ghost ? <p class={HINT}>Tab takes the grey question · ↑ ↓ another · or type your own</p> : null}
     </div>
   );
