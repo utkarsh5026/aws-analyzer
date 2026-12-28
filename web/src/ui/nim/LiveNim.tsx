@@ -10,7 +10,7 @@ import type { Mood } from "../../lib/nim";
 import { gazeTowards } from "../../lib/nim";
 import { mascotShown } from "../../state";
 import { prefersStillness } from "../stillness";
-import { useIdle } from "./idle";
+import { type Greeting, useGreeting, useIdle } from "./idle";
 import { MoodIcon } from "./MoodIcon";
 import { Nim } from "./Nim";
 
@@ -39,14 +39,17 @@ interface LiveNimProps {
   isTalking?: boolean;
   /** What its mood tells was told before, so it only stands there as it ends. */
   isTold?: boolean;
+  /** It only brings news: it plays its mood once, greets the news with one gesture and stands still. */
+  greeting?: Greeting;
 }
 
-function Lively({ mood, size, isTalking, isTold }: LiveNimProps) {
+function Lively({ mood, size, isTalking, isTold, greeting }: LiveNimProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [isPetted, setPetted] = useState(false);
   const [wasPetted, setWasPetted] = useState(false);
   useGaze(box);
-  useIdle(box, mood);
+  useIdle(box, mood, Boolean(greeting));
+  useGreeting(box, greeting);
   useEffect(() => {
     if (!isPetted) return;
     const calm = window.setTimeout(() => setPetted(false), PETTED_MS);
@@ -56,10 +59,15 @@ function Lively({ mood, size, isTalking, isTold }: LiveNimProps) {
     setPetted(true);
     setWasPetted(true);
   };
-  const looks = ["aa-live-nim", isTalking ? "aa-talking" : "", isTold || wasPetted ? "aa-told" : ""];
+  const looks = [
+    "aa-live-nim",
+    greeting ? "aa-quiet" : "",
+    isTalking ? "aa-talking" : "",
+    isTold || wasPetted ? "aa-told" : "",
+  ];
   return (
     <span ref={box} class={looks.filter(Boolean).join(" ")} aria-hidden="true" onPointerDown={pet}>
-      <Nim mood={mood} size={size} isPetted={isPetted} isSettled />
+      <Nim mood={mood} size={size} isPetted={isPetted} isSettled={!greeting} />
     </span>
   );
 }

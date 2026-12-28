@@ -7,6 +7,7 @@
 import { effect, signal } from "@preact/signals";
 import { api, apiDelete } from "./api/client";
 import type { Wall, WatchEvent } from "./api/watch";
+import { dismissLater } from "./corner";
 import { askToNotify, notifyDesktop } from "./desktopNotice";
 import { eventKey, isWaiting, newsSince, noticeWords, tileOf, WATCH_PAGE, type Watchable } from "./lib/watch";
 import { catalog, currentRoute, hash } from "./state";
@@ -30,6 +31,8 @@ export const wallError = signal("");
 export interface WatchNotice {
   id: string;
   service: string;
+  /** What happened to the thing, '' when it couldn't be watched. */
+  what: WatchEvent["what"] | "";
   tone: "bad" | "ok";
   title: string;
   more: string;
@@ -73,7 +76,7 @@ export function dismissWatchNotice(id: string) {
 function raise(notice: WatchNotice, staysFor?: number) {
   const others = watchNotices.value.filter((each) => each.id !== notice.id);
   watchNotices.value = [notice, ...others].slice(0, MOST_NOTICES);
-  if (staysFor) setTimeout(() => dismissWatchNotice(notice.id), staysFor);
+  if (staysFor) dismissLater(() => dismissWatchNotice(notice.id), staysFor);
 }
 
 function tell(event: WatchEvent) {
@@ -82,7 +85,7 @@ function tell(event: WatchEvent) {
   const tone = isBad ? "bad" : "ok";
   const kept = event.notification;
   raise(
-    { id, service: event.service, tone, title, more, isNews: true, kept },
+    { id, service: event.service, what: event.what, tone, title, more, isNews: true, kept },
     event.what === "recovered" ? RECOVERED_MS : undefined,
   );
   notifyDesktop(`aws-analyzer ${id}`, title, more, `#/${WATCH_PAGE}`);
@@ -133,7 +136,7 @@ function refused(problem: unknown, thing: string) {
   const more = problem instanceof Error ? problem.message : String(problem);
   const service = wall.value?.kinds.find((each) => thing.startsWith(each.kind))?.service ?? "";
   const id = `refused ${thing}`;
-  raise({ id, service, tone: "bad", title: "That didn't work", more, isNews: false, kept: "" }, REFUSED_MS);
+  raise({ id, service, what: "", tone: "bad", title: "That didn't work", more, isNews: false, kept: "" }, REFUSED_MS);
 }
 
 /** The tile that watches a thing, if one does. */

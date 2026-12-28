@@ -3,7 +3,6 @@
    reduced motion, and all of it is translate, rotate, scale and opacity. */
 
 @keyframes aa-spring { from { opacity: 0; scale: .96; translate: 0 -6px; } to { opacity: 1; scale: 1; translate: 0 0; } }
-@keyframes aa-drain { to { scale: 0 1; } }
 @keyframes aa-ring-bell { 20% { rotate: 16deg; } 40% { rotate: -13deg; } 60% { rotate: 8deg; } 80% { rotate: -4deg; } }
 @keyframes aa-spark { 0% { translate: 0 0; opacity: 1; scale: 1; } 100% { translate: var(--aa-go-x) var(--aa-go-y); opacity: 0; scale: .4; } }
 
@@ -73,15 +72,16 @@
     transform-origin: left;
   }
 
-  .aa-notice-time { animation: aa-drain var(--aa-lasts) linear both; }
   .aa-passed .lucide { animation: aa-pop .4s cubic-bezier(.2, 1.6, .4, 1) both; }
   .aa-passed .aa-spark { animation: aa-spark .7s .12s cubic-bezier(.1, .7, .3, 1) both; }
 }
 
-/* The time a notice has left, draining along its foot; the sparks round a clean check, only ever in flight. */
-.aa-notice-time { position: absolute; inset: auto 0 0; height: 2px; background: var(--accent); opacity: .55; transform-origin: left; }
+/* The sparks round a clean check, only ever in flight. */
 .aa-spark { position: absolute; left: 6px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); opacity: 0; }
 
 /* The page's new colours spread from the click over the old ones (ui/motion.ts's revealFrom), taking no clicks. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* A notice on its way out of the corner (motion.ts), drawn as it stood. */
+.aa-leaving { z-index: 35; pointer-events: none; }

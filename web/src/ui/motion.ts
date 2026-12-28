@@ -125,6 +125,50 @@ export function useFlip<Box extends HTMLElement>(
   return box;
 }
 
+const LEAVE_MS = 180;
+
+/** Fades out something already taken off the page, from where it was. */
+function fadeAway(item: HTMLElement, { left, top, width }: DOMRect) {
+  item.classList.add("aa-leaving");
+  item.inert = true;
+  Object.assign(item.style, {
+    position: "fixed",
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    margin: "0",
+  });
+  document.body.append(item);
+  for (const again of item.getAnimations({ subtree: true })) again.cancel();
+  const fade = item.animate([{ opacity: 1 }, { opacity: 0, translate: "0 4px" }], LEAVE_MS);
+  fade.finished.finally(() => item.remove()).catch(() => undefined);
+}
+
+/**
+ * For the corner's notices, which stand on its foot: when `order` changes, one that's gone fades out from where it was,
+ * and the others slide to their new places. Their box may come and go with them.
+ */
+export function useNotices(order: string, selector: string): RefObject<HTMLDivElement | null> {
+  const box = useRef<HTMLDivElement>(null);
+  const lastOrder = useRef(order);
+  const before = useRef<Map<HTMLElement, DOMRect> | null>(null);
+  if (order !== lastOrder.current && box.current && !prefersStillness()) {
+    const items = [...box.current.querySelectorAll<HTMLElement>(selector)];
+    before.current = new Map(items.map((item) => [item, item.getBoundingClientRect()]));
+  }
+  lastOrder.current = order;
+
+  useLayoutEffect(() => {
+    const spots = before.current;
+    before.current = null;
+    for (const [item, from] of spots ?? []) {
+      if (!item.isConnected) fadeAway(item, from);
+      else slide(item, 0, from.top - item.getBoundingClientRect().top);
+    }
+  }, [order]);
+  return box;
+}
+
 function slide(item: HTMLElement, left: number, top: number) {
   if (!left && !top) return;
   item.animate([{ translate: `${left}px ${top}px` }, { translate: "0 0" }], { duration: GLIDE_MS, easing: SPRING });

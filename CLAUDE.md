@@ -1807,7 +1807,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   execution is followed by `execution_watch.py`'s thread (DescribeExecution, 2 s to 60 s apart). On the page,
   `web/src/notifications.ts` holds the list, and a part that shows an errand's end itself calls `useFollowedHere(id)`, so
   it isn't told twice; `ui/notifications/` draws the bell (`Bell.tsx`, `NewsLine.tsx`, and `NimBriefing.tsx` over the pure
-  `lib/briefing.ts`, all that Nim says and answers), `ui/Notices.tsx` the corner; pure side `lib/notifications.ts`. A
+  `lib/briefing.ts`, all that Nim says and answers), `ui/Notices.tsx` the corner (Nim's stance and one gesture per piece of news, never a storm or a party: the pure `lib/cornerNews.ts`; `useNotices` in `ui/motion.ts` moves the cards); pure side `lib/notifications.ts`. A
   notification's `thing` (`function|orders-etl`) is what `agentLook` opens the agent on.
 - `visits/`: what changed in a service since the last visit to it. Every attention check (`runner.py`'s
   `_since_last_visit`, no AWS read of its own) is kept as a `Look` (`looks.py`, pure: `problem_key` is a finding without
