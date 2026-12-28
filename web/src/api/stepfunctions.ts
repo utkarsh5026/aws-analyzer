@@ -351,6 +351,8 @@ export interface StepDetail {
   items: number | null;
   /** What it called, by the names the history recorded. */
   calls: Callee[];
+  /** The event it sent its Lambda function, whole; '' when there's none or it's too long. */
+  event: string;
 }
 
 export interface ExecutionCommand {

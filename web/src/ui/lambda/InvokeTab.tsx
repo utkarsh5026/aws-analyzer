@@ -21,6 +21,7 @@ import {
   setupAddress,
   startInvoke,
 } from "../../api/invoke";
+import type { ExecutionView } from "../../api/stepfunctions";
 import type { RunInfo, Service } from "../../api/types";
 import { ActionsContext, CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
@@ -41,6 +42,7 @@ import {
   timeSplit,
   withCall,
 } from "../../lib/invoke";
+import { type AskedStep, askedStep, askedStepAddress } from "../../lib/invokeAgain";
 import { actionLabel, overviewActionRoute } from "../../lib/overview";
 import { ERRORS_TAB, functionPage, LOGS_TAB, pageForAction } from "../../lib/pages";
 import { dollars } from "../../lib/performance";
@@ -66,6 +68,7 @@ import {
 } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
+import { Origin, ThenNow } from "./FromExecution";
 import { RunLog } from "./RunLog";
 
 const TICK_MS = 100;
@@ -665,10 +668,11 @@ function Notes({ notes }: { notes: InvokeNote[] }) {
   );
 }
 
-function Invoker({ service, name, setup }: { service: Service; name: string; setup: InvokeSetup }) {
+function Invoker(props: { service: Service; name: string; setup: InvokeSetup; from: AskedStep | null }) {
+  const { service, name, setup, from } = props;
   const firstQualifier = setup.qualifiers[0]?.name ?? "$LATEST";
   const [asked, setAsked] = useState<Composing>(() => ({
-    event: firstEvent(keptEvent(name, storage()), setup.events),
+    event: from?.step.event ?? firstEvent(keptEvent(name, storage()), setup.events),
     qualifier: firstQualifier,
     dryRun: false,
   }));
@@ -701,12 +705,22 @@ function Invoker({ service, name, setup }: { service: Service; name: string; set
   const isRunning = state.phase === "running";
   return (
     <ActionsContext.Provider value={actions}>
+      {from ? (
+        <Origin
+          asked={from}
+          wasEdited={asked.event !== from.step.event}
+          onReset={() => change({ ...asked, event: from.step.event })}
+        />
+      ) : null}
       <Composer setup={setup} asked={asked} onChange={change} isRunning={isRunning} checking={checking} onSend={send} />
       {asked.dryRun || isRunning || (state.page && !checking.isBlocked) ? null : (
         <JobCheck checking={checking} verb="Call" />
       )}
       <Notes notes={state.notes} />
       {isRunning && !state.page ? <Running state={state} timeout={setup.timeout_s} /> : null}
+      {from && state.page && !state.page.dry_run ? (
+        <ThenNow asked={from} page={state.page} wasEdited={sentEvent.current !== from.step.event} />
+      ) : null}
       {state.page ? (
         <Result
           name={name}
@@ -725,21 +739,29 @@ function Invoker({ service, name, setup }: { service: Service; name: string; set
   );
 }
 
-/** The Invoke tab of `name`'s page. */
-export function InvokeTab({ service, name }: { service: Service; name: string }) {
+/** The Invoke tab of `name`'s page, with the event a step of an execution sent when `args` names one. */
+export function InvokeTab({ service, name, args }: { service: Service; name: string; args: Record<string, string> }) {
   const read = useRead<InvokeSetup>(setupAddress(name));
+  const execution = useRead<ExecutionView>(askedStepAddress(args));
+  const from = askedStep(execution.data, args, name);
+  const isReady = read.data && !execution.reading;
   return (
     <div class={`${OV} aa-iv`}>
       {read.error ? <Trouble>{`Couldn't read what it runs: ${read.error}`}</Trouble> : null}
-      {!read.data && read.reading ? (
+      {askedStepAddress(args) && !execution.reading && !from ? (
+        <p class={`${B_NOTE} aa-b-warn`}>
+          {`Couldn't read the event that step sent${execution.error ? `: ${execution.error}` : "."}`}
+        </p>
+      ) : null}
+      {!isReady && (read.reading || execution.reading) ? (
         <Waiting service="lambda_functions">Reading its versions, aliases and recent runs…</Waiting>
       ) : null}
-      {read.data ? (
+      {read.data && isReady ? (
         <>
           {Object.entries(read.data.errors).map(([part, code]) => (
             <p key={part} class={`${B_NOTE} aa-b-warn`}>{`Couldn't read its ${part} (${code}).`}</p>
           ))}
-          <Invoker service={service} name={name} setup={read.data} />
+          <Invoker service={service} name={name} setup={read.data} from={from} />
         </>
       ) : null}
       {read.data ? null : (
