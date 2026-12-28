@@ -521,6 +521,9 @@ export interface AskedFocus {
   kind: string;
   region: string;
   parts: { key: string; value: string; text: string }[];
+  /** What the page says about itself, in its own words, and that verdict's tone. */
+  says?: string;
+  tone?: string;
 }
 
 /** A page's focus read back: its chips, the line the model is told, and the questions worth asking about it. */
@@ -528,6 +531,8 @@ export interface FocusRead {
   chips: string[];
   told: string;
   questions: string[];
+  /** Whether the agent has tools that read the page's service. */
+  reads: boolean;
 }
 
 /** Reads a page's focus back, with the questions worth asking about it (rules on the server, no model call). */

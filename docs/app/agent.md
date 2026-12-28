@@ -82,7 +82,20 @@ It's a session like any other, so it's listed here too, with everything it read,
 
 ## Ask beside a page { #ask-drawer }
 
-On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask the agent**, at the top, opens the agent in a panel on the right, so you can ask while you look. Click it again to close the panel.
+On every service's pages, lists included, **Ask the agent**, at the top, opens the agent in a panel on the right, so you can ask while you look. Click it again to close the panel.
 { .gist }
 
-Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). After each answer the panel offers shorter questions to ask next, in place of the ones about what's on screen, and the box takes them with Tab as in the agent's tab. A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. Each function, bucket or knowledge base keeps a session of its own, so coming back to orders-etl finds what you asked about it. **+** at the panel's top starts a fresh one, the arrow opens it in the agent's tab, and the panel stays open from one page to the next until you close it.
+The panel starts with what the page says, in a sentence: *2 of the 5 runs read failed: KeyError: 'customer_id'*. Under it are questions about what's on screen, what's wrong first, and the ready-made checks on this thing (type `/`).
+
+**Point at a row** to ask about it: rest the pointer on a run, an execution, a problem or a line in a list and click **Ask about this run**, or click *Point at something* and then the row. It goes with your next question as a tag in the box, and its ✕ takes it out. The run or file the page has open is a tag already.
+
+**Click a number in the answer**, like `3`, and the row it's about lights up on the page.
+
+Each question also carries the thing the page is about, the tab and the sentence the page says, so *What does this file do?* on the Code tab needs no name.
+
+??? more "Sessions, links and services the agent can't read"
+    - Each thing keeps a session of its own, so coming back to orders-etl finds what you asked about it. The clock shows your earlier question, **+** starts afresh, and the arrow opens the session in the agent's tab.
+    - After each answer the panel offers shorter questions to ask next, and the box takes them with Tab.
+    - A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab.
+    - The agent has no tools yet for ECS, Glue jobs, RDS, Redshift, IAM, Athena and CloudWatch Logs. There the panel says so, and the agent goes by what the page says.
+    - The panel stays open from one page to the next until you close it. Drag its left edge to make it wider.

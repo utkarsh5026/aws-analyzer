@@ -2486,13 +2486,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
   What to do as a numbered list and one line of numbers; and the model, picked in the question box beside Send (`ModelMenu.tsx`, the button and its menu, whose inside `ModelPicker.tsx` is imported when it opens: `BedrockModels.tsx`, one list with one reach for every model, and `OtherProvider.tsx`; pure side `lib/modelPicker.ts`). Its mark is Nim (`parts.tsx`'s `AgentMark`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
   **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, opened and
-  shut by the bar's *Ask the agent*, `Bar.tsx`, when `agent/shownFocus.ts` has a thing; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
-  bucket's or knowledge base's, and the S3 browser). `lib/askFocus.ts` (pure) reads the address into a `PageFocus`
-  (the function and tab, the file and line open in Code, the run picked in Logs, a folder or file, a knowledge base and
-  its file) and orders the ready-made checks by it (`checksFirst`); each question is sent with it as its
+  shut by the bar's *Ask the agent*, `Bar.tsx`, when `agent/shownFocus.ts` has a thing; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside every service's things, runs and lists
+  (Home has none). `lib/askFocus.ts` (pure) reads the address into a `PageFocus` from `lib/focusPlaces.ts`'s tables
+  (`THINGS`, `RUNS`, `LISTS`: **a new kind of page is a line there**, its kind in `agent_chat.py`'s `FOCUS_PLACES` and its
+  questions in `agent/window/drawer.py`'s `_QUESTIONS` / `_WHEN_BAD`) and orders the ready-made checks by it
+  (`checksFirst`). **What the page says** comes from the page itself: a `VerdictPanel` tells the drawer its verdict, and a
+  list calls `useSays(listSays(...))` (`ui/agent/onScreen.ts`, pure side `lib/onScreen.ts`), also with the thing it
+  picked without naming it in the address (`ShownThing`, `withShown`); it goes to the model as `Focus.says`, a quote.
+  **A row that can be pointed at** spreads `{...askable(kind, value)}`; `AskPointer.tsx` does the rest: the hover button,
+  *Point at something*, and lighting the row a clicked citation is about (`thingsCited`, `data-ask-lit`). A list's grid
+  drops a column below 940 px (`tw:@max-[940px]:`), since the panel narrows the page. Each question is sent with it as its
   `focus`, which `page_focus` checks and turns into the agent's `Focus` (with a `place`, so the model reads "the Lambda
   function's page in aws-analyzer's browser tab"), and `/api/agent/focus` answers the drawer's questions
-  (`focus_questions`, no model call); a turn carries its `focus` chips. The page and the drawer share
+  (`focus_questions`, no model call) and whether it `reads` the service at all; a turn carries its `focus` chips. The page and the drawer share
   `ui/agent/useConversation.ts` (one session, by its ID, followed through its job; the drawer's is the newest about its
   thing, `sessionAbout`) and `Working.tsx`; its left edge drags it wider or
   narrower (`Edge`, `lib/askWidth.ts`, kept as `aa-ask-width`, the shell's `--ask`); a link in an answer opens through

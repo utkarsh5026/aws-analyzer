@@ -31,8 +31,10 @@ import { COMPARE_VIEW, canTellEnd, executionPage, logsOf } from "../../lib/execu
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
 import { STEPFUNCTIONS_READS } from "../../lib/freshness";
 import { executionRoute, secondsWords } from "../../lib/machinePage";
+import { verdictSays } from "../../lib/onScreen";
 import { startPage } from "../../lib/startExecution";
 import { openInNewTab } from "../../state";
+import { useSays } from "../agent/onScreen";
 import { PANEL } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
@@ -311,6 +313,9 @@ export function ExecutionInspector(props: {
   const view = read.data;
   useStillRunning(address, view);
   useAgreement(listed, view);
+  const { name } = listed;
+  const picked = { kind: "execution", part: { key: "execution", value: name, text: name } };
+  useSays(view ? verdictSays(view.verdict, view.findings) : null, picked);
   const [replays, setReplays] = useState({ arn: "", count: 0 });
   const compareHref = view ? executionRoute(view.machine, view.execution.name, picks.days, { view: COMPARE_VIEW }) : "";
   const replayIt = (arn: string) => {

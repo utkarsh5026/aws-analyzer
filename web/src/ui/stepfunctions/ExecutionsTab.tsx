@@ -35,6 +35,7 @@ import {
   yOfSeconds,
 } from "../../lib/executions";
 import { machinePage, secondsWords, shareWords, statusWords } from "../../lib/machinePage";
+import { askable } from "../../lib/onScreen";
 import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
 import { CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
@@ -250,7 +251,13 @@ function ExecutionRow(props: { execution: PageExecution; isOn: boolean; longest:
   const share = tookShare(execution, longest, now);
   const tone = isUnsuccessful(execution.status) ? (execution.status === "ABORTED" ? "warn" : "bad") : "";
   return (
-    <button type="button" class={`${ROW}${isOn ? " aa-on" : ""}`} aria-pressed={isOn} onClick={onPick}>
+    <button
+      {...askable("execution", execution.name)}
+      type="button"
+      class={`${ROW}${isOn ? " aa-on" : ""}`}
+      aria-pressed={isOn}
+      onClick={onPick}
+    >
       <span class="tw:flex tw:items-center tw:gap-2 tw:min-w-0">
         <StatusPill status={execution.status} />
         <span class="tw:font-mono tw:text-[.8rem] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">

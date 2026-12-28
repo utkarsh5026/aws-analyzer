@@ -48,7 +48,9 @@ import {
 } from "../../lib/apiList";
 import { API_LIST_PAGE, APIGATEWAY, apiPage, DAY_LIMITS } from "../../lib/apiPage";
 import { askedDays, type DayWindow, inDays, isUsual, windowKey } from "../../lib/dayWindow";
+import { askable, listSays } from "../../lib/onScreen";
 import { routeFor } from "../../lib/route";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -84,7 +86,12 @@ import { WatchLineButton } from "../watch/WatchButton";
 const kept = new Map<string, Listing>();
 
 /** The list's six columns: the API, its status, calls a day, server errors, the slowest calls and the cost. */
-const AL_GRID = "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:grid-cols-[minmax(0,1fr)_11em_10.5em_4.2em_10.5em_7.5em]";
+const AL_GRID = [
+  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:grid-cols-[minmax(0,1fr)_11em_10.5em_4.2em_10.5em_7.5em]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_11em_4.2em_10.5em_7.5em]",
+  "tw:@max-[940px]:[&:has(.aa-fl-open)>:nth-child(4)]:hidden",
+  "tw:@max-[940px]:[&:not(:has(.aa-fl-open))>:nth-child(3)]:hidden",
+].join(" ");
 const AL_HEAD = `aa-al-head ${AL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const AL_ROW = [
   `aa-al-row ${AL_GRID} tw:relative tw:min-h-17 tw:py-2 tw:text-[.9rem] tw:border-t tw:border-t-line`,
@@ -600,6 +607,7 @@ function Row({ item, arrivingAt }: RowProps) {
   const tone = errorTone(item);
   return (
     <li
+      {...askable("API", item.name, { key: "api" })}
       class={`${AL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -641,6 +649,7 @@ export function ApiList({ service, args }: { service: Service; args: Record<stri
   const isArriving = useArrival(Boolean(listing));
   const apis = listing?.apis ?? [];
   const shown = useMemo(() => shownApis(apis, { chip, text, sorting }), [apis, chip, text, sorting]);
+  useSays(listSays(apis, "APIs"));
   const isReading = Boolean(reading.step) && !reading.error;
   const isStale = reading.isRemembered && isReading;
 

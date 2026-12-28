@@ -192,7 +192,8 @@ def _focus(record: Any) -> Focus | None:
     parts = [FocusPart(str(part.get("key", "")), str(part.get("value", "")), str(part.get("text", "")))
              for part in record.get("parts") or []]
     return Focus(str(record.get("service") or ""), str(record.get("kind") or ""), region=str(record.get("region") or ""),
-                 since=_time(record.get("since")), until=_time(record.get("until")), parts=tuple(parts))
+                 since=_time(record.get("since")), until=_time(record.get("until")), parts=tuple(parts),
+                 says=str(record.get("says") or ""))
 
 
 def _recheck(record: Any) -> Recheck | None:

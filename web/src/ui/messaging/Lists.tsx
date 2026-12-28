@@ -25,6 +25,7 @@ import {
   TOPICS_TAB,
   thingPage,
 } from "../../lib/messagingPage";
+import { askable } from "../../lib/onScreen";
 import { Chips, LIST, Pill, SearchBox } from "../athena/parts";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { OV_ENTER } from "../look";
@@ -39,9 +40,23 @@ const HEAD = [
   "tw:grid tw:gap-3.5 tw:items-center tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold",
   " tw:sticky tw:top-0 tw:z-1",
 ].join(" ");
-const QUEUE_COLUMNS = "tw:grid-cols-[minmax(0,1.4fr)_142px_72px_130px_72px_84px_minmax(0,1fr)_minmax(0,.8fr)_72px]";
-const TOPIC_COLUMNS = "tw:grid-cols-[minmax(0,1.2fr)_142px_80px_84px_86px_76px_80px_minmax(0,1.4fr)_72px]";
-const RULE_COLUMNS = "tw:grid-cols-[minmax(0,1fr)_142px_minmax(0,1.6fr)_minmax(0,1fr)_72px_84px_72px]";
+const QUEUE_COLUMNS = [
+  "tw:grid-cols-[minmax(0,1.4fr)_142px_72px_130px_72px_84px_minmax(0,1fr)_minmax(0,.8fr)_72px]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1.4fr)_142px_72px_100px_72px_minmax(0,1fr)_72px]",
+  "tw:@max-[940px]:[&>:nth-child(6)]:hidden",
+  "tw:@max-[940px]:[&>:nth-child(8)]:hidden",
+].join(" ");
+const TOPIC_COLUMNS = [
+  "tw:grid-cols-[minmax(0,1.2fr)_142px_80px_84px_86px_76px_80px_minmax(0,1.4fr)_72px]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1.2fr)_142px_80px_86px_76px_minmax(0,1.4fr)_72px]",
+  "tw:@max-[940px]:[&>:nth-child(4)]:hidden",
+  "tw:@max-[940px]:[&>:nth-child(7)]:hidden",
+].join(" ");
+const RULE_COLUMNS = [
+  "tw:grid-cols-[minmax(0,1fr)_142px_minmax(0,1.6fr)_minmax(0,1fr)_72px_84px_72px]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_142px_minmax(0,1.6fr)_minmax(0,1fr)_72px_72px]",
+  "tw:@max-[940px]:[&>:nth-child(6)]:hidden",
+].join(" ");
 const NUMBER = "tw:text-right tw:[font-variant-numeric:tabular-nums]";
 const CUT = "tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap";
 const OLD_SHARE = 0.5;
@@ -86,7 +101,7 @@ function ListFrame<Line extends Listed>(props: FrameProps<Line>) {
         <Chips chips={chips} counts={chipCounts(lines, chips)} picked={chip} onPick={setChip} />
       </div>
       {kept.length ? (
-        <div class={`aa-mx-list ${LIST} ${OV_ENTER}`} style={{ "--aa-step": 2 }}>
+        <div class={`aa-mx-list tw:@container ${LIST} ${OV_ENTER}`} style={{ "--aa-step": 2 }}>
           <div class={`${HEAD} ${grid}`}>
             {props.columns.map((column) => (
               <span key={column.label} class={column.isNumber ? "tw:text-right" : ""}>
@@ -184,7 +199,12 @@ export function Queues({ page, args }: TabProps) {
       said={(queue) => [queue.kind, queue.dlq, ...queue.senders, ...queue.readers]}
       none="A queue holds messages until something reads them."
       draw={(queue) => (
-        <a key={queue.name} class={`${ROW} ${QUEUE_COLUMNS}`} href={thingPage(QUEUE_KIND, queue.name, page)}>
+        <a
+          {...askable("queue", queue.name)}
+          key={queue.name}
+          class={`${ROW} ${QUEUE_COLUMNS}`}
+          href={thingPage(QUEUE_KIND, queue.name, page)}
+        >
           <Name name={queue.name} about={queue.kind === "standard" ? "" : queue.kind} />
           <span>
             <Pill label={queue.status} tone={queue.tone} />
@@ -227,7 +247,12 @@ export function Topics({ page, args }: TabProps) {
       said={(topic) => [topic.kind, ...topic.receivers]}
       none="A topic sends each message to everything subscribed to it."
       draw={(topic) => (
-        <a key={topic.name} class={`${ROW} ${TOPIC_COLUMNS}`} href={thingPage(TOPIC_KIND, topic.name, page)}>
+        <a
+          {...askable("topic", topic.name)}
+          key={topic.name}
+          class={`${ROW} ${TOPIC_COLUMNS}`}
+          href={thingPage(TOPIC_KIND, topic.name, page)}
+        >
           <Name name={topic.name} about={topic.kind === "standard" ? "" : topic.kind} />
           <span>
             <Pill label={topic.status} tone={topic.tone} />
@@ -268,7 +293,12 @@ export function Rules({ page, args }: TabProps) {
       said={(rule) => [rule.bus, rule.matches, ...rule.receivers]}
       none="A rule sends the events it matches, or a schedule, to its targets."
       draw={(rule) => (
-        <a key={rule.name} class={`${ROW} ${RULE_COLUMNS}`} href={thingPage(RULE_KIND, rule.name, page)}>
+        <a
+          {...askable("rule", rule.name)}
+          key={rule.name}
+          class={`${ROW} ${RULE_COLUMNS}`}
+          href={thingPage(RULE_KIND, rule.name, page)}
+        >
           <Name name={rule.name} about="" />
           <span>
             <Pill label={rule.status} tone={rule.tone} />

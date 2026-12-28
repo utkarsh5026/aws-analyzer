@@ -29,6 +29,7 @@ const BOX = [
   "tw:[&:not(.aa-large)]:rounded-xl tw:[&:not(.aa-large)]:py-2 tw:[&:not(.aa-large)]:pr-2 tw:[&:not(.aa-large)]:pl-4",
   "tw:[&.aa-compact:is(html_*)]:py-1 tw:[&.aa-compact:is(html_*)]:pr-1 tw:[&.aa-compact:is(html_*)]:pl-2.5",
   "tw:[&.aa-compact:is(html_*)]:rounded-[10px] tw:[&.aa-compact]:gap-2",
+  "tw:[&.aa-stacked]:flex-wrap tw:[&.aa-stacked]:gap-y-2 tw:[&.aa-stacked:is(html_*)]:p-2.5",
 ].join(" ");
 const AREA = [
   "aa-ag-input tw:flex-1 tw:min-w-0 tw:resize-none tw:border-0 tw:[background:none] tw:py-1.5 tw:px-0",
@@ -45,7 +46,9 @@ const SEND = [
   "tw:disabled:active:scale-100 tw:[.aa-large_&]:w-10 tw:[.aa-large_&]:h-10 tw:w-9 tw:h-9",
   "tw:[.aa-compact_&]:w-7 tw:[.aa-compact_&]:h-7 tw:[&.aa-stop]:bg-ink tw:motion-reduce:[transition:none]",
 ].join(" ");
-const FIELD = "aa-ag-field tw:relative tw:flex tw:flex-1 tw:min-w-0";
+const FIELD = [
+  "aa-ag-field tw:relative tw:flex tw:flex-1 tw:min-w-0 tw:[.aa-stacked_&]:basis-full tw:[.aa-stacked_&]:px-1",
+].join(" ");
 const GHOST = [
   "aa-ag-ghost tw:absolute tw:inset-x-0 tw:top-0 tw:py-1.5 tw:pointer-events-none tw:truncate tw:text-muted",
   "tw:leading-[1.5] tw:text-[.98rem] tw:[.aa-large_&]:text-[1.05rem]",
@@ -209,6 +212,8 @@ export function Composer({
   files = NO_FILES,
   compact = false,
   lead,
+  tools,
+  focusTimes = 0,
 }: {
   busy: boolean;
   disabled?: boolean;
@@ -235,6 +240,10 @@ export function Composer({
   compact?: boolean;
   /** What stands before the words typed: the lines asked about. */
   lead?: ComponentChildren;
+  /** What stands under the words, beside Send; the box is then a column: its lead, the words, the tools. */
+  tools?: ComponentChildren;
+  /** Counts the times the box should take the typing. */
+  focusTimes?: number;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(0);
@@ -260,6 +269,9 @@ export function Composer({
     area.current?.focus();
   }, [seed?.times]);
   useEffect(fit, [text]);
+  useEffect(() => {
+    if (focusTimes) area.current?.focus();
+  }, [focusTimes]);
   useEffect(() => {
     if (large) area.current?.focus();
   }, [large]);
@@ -320,14 +332,14 @@ export function Composer({
       : undefined;
   const box = (
     <form
-      class={`${BOX}${large ? " aa-large" : ""}${compact ? " aa-compact" : ""}`}
+      class={`${BOX}${large ? " aa-large" : ""}${compact ? " aa-compact" : ""}${tools ? " aa-stacked" : ""}`}
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) onStop();
         else send();
       }}
     >
-      {lead ? <span class="tw:flex-none tw:self-center">{lead}</span> : null}
+      {lead ? <span class="tw:flex-none tw:self-center tw:[.aa-stacked_&]:basis-full">{lead}</span> : null}
       <div class={FIELD}>
         {ghost ? (
           <span class={GHOST} aria-hidden="true">
@@ -371,6 +383,7 @@ export function Composer({
           }}
         />
       </div>
+      {tools ? <span class="tw:flex tw:flex-1 tw:items-center tw:min-w-0 tw:h-9 tw:pl-1">{tools}</span> : null}
       {model}
       {busy ? (
         <button class={`${SEND} aa-stop`} type="submit" aria-label="Stop: answer with what it read so far">
@@ -392,7 +405,9 @@ export function Composer({
       {box}
       <CommandHint command={typed} scope={scope} onClearScope={onClearScope} />
       <MentionHint text={text} files={files} />
-      {ghost && !compact ? <p class={HINT}>Tab takes the grey question · ↑ ↓ another · or type your own</p> : null}
+      {ghost && !compact && !tools ? (
+        <p class={HINT}>Tab takes the grey question · ↑ ↓ another · or type your own</p>
+      ) : null}
     </div>
   );
 }

@@ -346,8 +346,51 @@ def test_a_question_asked_from_a_page_tells_the_model_what_it_shows(client):
     assert "browser tab" in sent.place
 
 
+def test_every_service_on_the_page_can_be_asked_about():
+    from aws_analyzer.server.agent_chat import FOCUS_PLACES, FOCUS_SERVICE_OF
+    from aws_analyzer.server.catalog import SERVICES
+
+    shown_inside_another = {"bedrock_chat"}
+    assert set(FOCUS_SERVICE_OF) == {service.key for service in SERVICES} - shown_inside_another
+    assert set(FOCUS_PLACES) == set(FOCUS_SERVICE_OF.values())
+
+
+def test_a_page_that_says_something_is_wrong_is_asked_about_that_first(client):
+    page = {"service": "lambda_functions", "kind": "function", "parts": [{"key": "function", "value": "orders-etl"}],
+            "says": "3 of its 40 runs failed.", "tone": "bad"}
+
+    bad = client.post("/api/agent/focus", headers=HEADERS, json=page).json()
+    fine = client.post("/api/agent/focus", headers=HEADERS, json={**page, "tone": "ok"}).json()
+
+    assert bad["reads"]
+    assert bad["questions"][0] == "Why does orders-etl fail, and what should I change?"
+    assert fine["questions"][0] == "How is orders-etl doing, and what should I fix first?"
+    assert bad["chips"] == ["orders-etl"]
+    assert 'The page says: "3 of its 40 runs failed."' in bad["told"]
+
+
+@pytest.mark.parametrize("service", ["glue", "dynamodb"])
+def test_a_service_the_agent_has_no_tools_for_is_asked_about_what_its_page_says(client, service):
+    page = {"service": service, "kind": "table", "parts": [{"key": "table", "value": "sessions"}]}
+
+    silent = client.post("/api/agent/focus", headers=HEADERS, json=page).json()
+    speaking = client.post("/api/agent/focus", headers=HEADERS, json={**page, "says": "It turned away 12."}).json()
+
+    assert not silent["reads"] and silent["questions"] == []
+    assert speaking["questions"] == ["What does this page tell me, and what should I do first?"]
+
+
+def test_a_saved_answer_keeps_what_the_page_said():
+    from aws_analyzer._kit.focus import Focus, FocusPart
+    from aws_analyzer.agent.chats import _focus
+
+    record = {"service": "dynamodb", "kind": "table", "parts": [{"key": "table", "value": "a", "text": "a"}],
+              "says": "It turned away 12."}
+    assert _focus(record) == Focus("dynamodb", "table", parts=(FocusPart("table", "a", "a"),), says="It turned away 12.")
+
+
 @pytest.mark.parametrize(("focus", "says"), [
-    ({"service": "athena", "kind": "query"}, "can't look at 'athena' pages"),
+    ({"service": "lightsail", "kind": "box"}, "can't look at 'lightsail' pages"),
     ({"service": "s3", "kind": "Folder!"}, "isn't a name"),
     ({"service": "s3", "kind": "folder", "parts": [{"key": "folder", "value": "x"}] * 13}, "at most 12 parts"),
 ])

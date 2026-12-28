@@ -16,6 +16,7 @@ import type { ListedVpc, VpcListing as Listing, VpcListStep } from "../../api/vp
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { askedDays, type DayWindow, isUsual, windowKey } from "../../lib/dayWindow";
+import { askable, listSays } from "../../lib/onScreen";
 import { routeFor } from "../../lib/route";
 import {
   bannerTarget,
@@ -44,6 +45,7 @@ import {
   type VpcSorting,
 } from "../../lib/vpcList";
 import { DAY_LIMITS, VPC, VPC_LIST_PAGE, vpcPage } from "../../lib/vpcPage";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -78,8 +80,12 @@ import { ThingIcon } from "./ThingIcon";
 const kept = new Map<string, Listing>();
 
 /** The list's six columns: the VPC, its status, what runs inside, its subnets, NAT traffic and the cost. */
-const VL_GRID =
-  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_12em_8em_10.5em_10em_5.5em]";
+const VL_GRID = [
+  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_12em_8em_10.5em_10em_5.5em]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_12em_8em_10em_5.5em]",
+  "tw:@max-[940px]:[&:has(.aa-fl-open)>:nth-child(5)]:hidden",
+  "tw:@max-[940px]:[&:not(:has(.aa-fl-open))>:nth-child(4)]:hidden",
+].join(" ");
 const VL_HEAD = `aa-vl-head ${VL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const VL_ROW = [
   `aa-vl-row ${VL_GRID} tw:relative tw:min-h-17 tw:py-2 tw:border-t tw:border-t-line`,
@@ -564,6 +570,7 @@ function Row({ vpc, hasTraffic, arrivingAt }: RowProps) {
   const inWindow = useInWindow();
   return (
     <li
+      {...askable("VPC", vpc.ref, { key: "vpc" })}
       class={`${VL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -620,6 +627,7 @@ export function VpcList({ service, args }: { service: Service; args: Record<stri
   const isArriving = useArrival(Boolean(listing));
   const vpcs = listing?.vpcs ?? [];
   const shown = useMemo(() => shownVpcs(vpcs, { chip, text, sorting }), [vpcs, chip, text, sorting]);
+  useSays(listSays(vpcs, "VPCs"));
   const hasTraffic = Boolean(listing?.steps.includes("traffic"));
   const isReading = Boolean(reading.step) && !reading.error;
   const isStale = reading.isRemembered && isReading;

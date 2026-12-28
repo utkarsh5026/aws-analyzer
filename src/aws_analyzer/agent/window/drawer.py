@@ -65,17 +65,87 @@ _QUESTIONS: dict[tuple[str, str], tuple[str, ...]] = {
                                     "When did these failures start, and what changed then?"),
     ("stepfunctions", "definition"): ("What does {state_machine} do, step by step?",
                                       "What in {state_machine}'s definition could break, and how do I fix it?"),
+    ("apigateway", "apis"): ("Which of these APIs need attention first?",
+                             "Which of them returned errors in the last 24 hours, and why?"),
+    ("apigateway", "api"): ("How is {api} doing, and what should I fix first?",
+                            "Which of {api}'s routes are slow or failing?"),
+    ("apigateway", "errors"): ("Why do {api}'s calls fail, and what should I change?",
+                               "When did these errors start, and what changed then?"),
+    ("apigateway", "performance"): ("Why is {api} slow, and which route is the slowest?",
+                                    "Is any route close to its time limit?"),
+    ("apigateway", "calls"): ("Which of these calls failed, and why?",
+                              "What does the Lambda function behind the failed calls say?"),
+    ("dynamodb", "tables"): ("Which of these tables need attention first?",
+                             "Which tables turned requests away, and why?", "Which tables have no backups?"),
+    ("dynamodb", "table"): ("How is {table} doing, and what should I fix first?",
+                            "Is {table}'s capacity set right for its traffic?", "What does {table} cost, and why?"),
+    ("dynamodb", "schema"): ("What kinds of items does {table} hold?",
+                             "Do {table}'s keys and indexes fit how it's used?"),
+    ("messaging", "overview"): ("Which queues, topics and rules need attention first?",
+                                "Is anything losing messages, and why?"),
+    ("messaging", "queues"): ("Which of these queues are falling behind, and why?",
+                              "Which queues have no dead-letter queue?"),
+    ("messaging", "topics"): ("Do these topics' messages reach their subscribers?",
+                              "Which deliveries fail, and why?"),
+    ("messaging", "rules"): ("Which of these rules match nothing, or fail to reach their targets?",
+                             "What does each rule do, in plain words?"),
+    ("messaging", "dead_letters"): ("Why did these messages fail, and which should I look at first?",
+                                    "How long until the oldest is lost?"),
+    ("messaging", "queue"): ("Where do {queue}'s messages come from, and who reads them?",
+                             "Is {queue} keeping up?"),
+    ("messaging", "topic"): ("Where do {topic}'s messages go, and do they all arrive?",
+                             "Which of {topic}'s deliveries fail, and why?"),
+    ("messaging", "rule"): ("What does {rule} match, and where does it send events?",
+                            "Do {rule}'s events reach their targets?"),
+    ("opensearch", "stores"): ("Which of these need attention first?", "What do these cost, and can it be less?"),
+    ("opensearch", "store"): ("How is {store} doing, and what should I fix first?",
+                              "Which of {store}'s indexes need a look?"),
+    ("opensearch", "indexes"): ("Which of these indexes need a look, and why?", "Are any vectors missing or broken?"),
+    ("opensearch", "documents"): ("Do these documents all have a good vector?",
+                                  "Why would a document here not be found by a search?"),
+    ("opensearch", "search"): ("Why did this search find these documents?",
+                               "Are the documents that should match missing a vector?"),
+    ("sagemaker", "machine"): ("Is anything running that I'm paying for and not using?",
+                               "Is this machine the right size?"),
+    ("sagemaker", "running"): ("What here costs money, and what can I stop?", "Is anything idle?"),
+    ("sagemaker", "training"): ("Which training jobs failed, and why?", "Which jobs cost the most?"),
+    ("sagemaker", "training_job"): ("How did {training_job} go, and what should I change?",
+                                    "What did {training_job} cost, and could it cost less?"),
+    ("sagemaker", "endpoints"): ("Which endpoints are failing or idle?", "What do these endpoints cost?"),
+    ("sagemaker", "pipelines"): ("Which pipeline runs failed, and at which step?", "Which step takes the longest?"),
+    ("vpc", "vpcs"): ("Which of these VPCs need attention first?", "Is anything stranded with no way out?",
+                      "What do the NAT gateways cost, and can it be less?"),
+    ("vpc", "vpc"): ("What's wrong in {vpc}, and how do I fix it?", "Can everything in {vpc} get out?",
+                     "Is anything in {vpc} open to the internet?"),
 }
+
+_ABOUT_THE_PAGE = ("What does this page tell me, and what should I do first?",)
 
 _UNNAMED = {"function": "this function", "file": "this file", "folder": "this folder",
             "knowledge_base": "this knowledge base", "state": "it does", "state_machine": "this state machine",
-            "execution": "this execution"}
+            "execution": "this execution", "api": "this API", "table": "this table", "queue": "this queue",
+            "topic": "this topic", "rule": "this rule", "store": "this cluster", "vpc": "this VPC",
+            "training_job": "this training job"}
 
 _FIRST_INSTEAD = {
     ("lambda", "run", "error"): "Why did this run fail, and what should I change?",
     ("stepfunctions", "execution", "error"): "Why did {execution} fail, and what should I change?",
     ("stepfunctions", "failures", "error"): "Why does {failed_state} fail with {error}, and what should I change?",
     ("bedrock_kb", "file", "indexed"): "What questions does {file} answer?",
+}
+
+_WHEN_BAD = {
+    ("lambda", "function"): "Why does {function} fail, and what should I change?",
+    ("lambda", "run"): "Why did this run fail, and what should I change?",
+    ("stepfunctions", "machine"): "Why does {state_machine} fail, and what should I change?",
+    ("stepfunctions", "execution"): "Why did {execution} fail, and what should I change?",
+    ("apigateway", "api"): "What's wrong with {api}, and how do I fix it?",
+    ("dynamodb", "table"): "What's wrong with {table}, and how do I fix it?",
+    ("messaging", "queue"): "Why do {queue}'s messages fail or wait, and how do I fix it?",
+    ("messaging", "topic"): "Why don't all of {topic}'s messages arrive, and how do I fix it?",
+    ("messaging", "rule"): "Why don't {rule}'s events arrive, and how do I fix it?",
+    ("opensearch", "store"): "What's wrong with {store}, and how do I fix it?",
+    ("sagemaker", "training_job"): "Why did {training_job} fail, and what should I change?",
 }
 
 
@@ -112,17 +182,20 @@ def _first_instead(focus: Focus) -> str:
     return _FIRST_INSTEAD.get((focus.service, focus.kind, focus.value("state")), "")
 
 
-def focus_questions(focus: Focus | None) -> list[str]:
+def focus_questions(focus: Focus | None, *, is_bad: bool = False) -> list[str]:
     """
     Questions worth asking about what an explorer window shows, worked out by rules from its focus, so offering them
     costs nothing: on a function's Errors tab "Why does orders-etl fail, and what should I change?", on a failed run
     "Why did this run fail, and what should I change?", on a file that failed to index "Why does scanned.pdf show as
-    Failed, and how do I fix it?". At most three; none without a focus or for a window it doesn't know.
+    Failed, and how do I fix it?". is_bad is a page that says something is wrong, which the first question then asks
+    about. At most three; none without a focus or for a window it doesn't know, unless the page says something about
+    itself, which can always be asked about.
     """
     if focus is None:
         return []
-    templates = list(_QUESTIONS.get((focus.service, focus.kind), ()))
-    first = _first_instead(focus)
+    place = (focus.service, focus.kind)
+    templates = list(_QUESTIONS.get(place, _ABOUT_THE_PAGE if focus.says else ()))
+    first = _first_instead(focus) or (_WHEN_BAD.get(place, "") if is_bad else "")
     if first and templates:
         templates[0] = first
     names = _Names({part.key: part.text for part in focus.parts})

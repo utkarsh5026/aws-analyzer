@@ -14,7 +14,9 @@ import type { Action } from "../../blocks/types";
 import { type Issue, issuesOf, verdictText } from "../../lib/investigate";
 import { type Mood, moodOfTone } from "../../lib/nim";
 import { firstStep, type NimAsk } from "../../lib/nimAnswers";
+import { askable, verdictSays } from "../../lib/onScreen";
 import { fixGroups } from "../../lib/overviewCharts";
+import { useSays } from "../agent/onScreen";
 import { Icon } from "../Icon";
 import {
   ExplainedAbove,
@@ -34,6 +36,7 @@ const VERDICT_NIM = 72;
 
 export const VERDICT = [
   "aa-ov-verdict tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-x-8 tw:gap-y-3.5 tw:items-center tw:pt-2.5 tw:pb-3.5",
+  "tw:@max-[660px]:grid-cols-[auto_minmax(0,1fr)] tw:@max-[660px]:gap-x-5",
 ].join(" ");
 export const BUTTON = [
   "aa-ov-go tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1.5 tw:px-3 tw:rounded-lg tw:border tw:border-line-2",
@@ -225,6 +228,7 @@ function Fix({ finding, issues, rank, isFirst, startsOpen, place, step }: FixPro
   const offPage = runnableCalls(finding, place.offered).filter((action) => !place.pageFor(action));
   return (
     <li
+      {...askable("problem", finding.message)}
       class={`${FIX} ${isFirst ? "aa-first" : "aa-later"}${isOpen ? " aa-open" : ""} ${OV_ENTER}`}
       style={{ "--aa-step": step }}
     >
@@ -369,37 +373,40 @@ export function VerdictPanel({
   const toLookInto = issues ?? issuesOf(findings ?? [], verdict);
   const talk = useTalk([...asks, ...firstStep(findings)]);
   const shownMood = talk.mood ?? mood;
+  useSays(verdictSays(verdict, findings));
   const tone = verdict.tone ? ` aa-tone-${verdict.tone}` : "";
   return (
     <>
-      <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
-        <LiveNim key={shownMood} mood={shownMood} size={VERDICT_NIM} isTalking={talk.isTalking} />
-        <div class="tw:min-w-0">
-          <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.65rem] tw:font-semibold tw:leading-[1.2] tw:[letter-spacing:-.022em] tw:[text-wrap:balance]">
-            {verdict.headline}
-          </h2>
-          {verdict.detail ? (
-            <p class="aa-ov-verdict-detail tw:mt-1.5 tw:mb-0 tw:max-w-[70ch] tw:text-muted tw:text-[.95rem]">
-              {verdict.detail}
-            </p>
-          ) : null}
-          <Questions talk={talk} />
-        </div>
-        <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
-          {canInvestigate ? <InvestigateAll issues={toLookInto} verdict={verdictText(verdict)} /> : null}
-          {links.map((link) => (
-            <a
-              key={link.label}
-              class={`${BUTTON}${link.isPrimary && !canInvestigate ? " aa-primary" : ""}`}
-              href={link.href}
-            >
-              {link.label}
-              {link.isPrimary ? <Icon of={ArrowRight} size={14} /> : null}
-            </a>
-          ))}
-        </div>
-        <Bubble talk={talk} />
-      </section>
+      <div class="tw:@container">
+        <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
+          <LiveNim key={shownMood} mood={shownMood} size={VERDICT_NIM} isTalking={talk.isTalking} />
+          <div class="tw:min-w-0">
+            <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.65rem] tw:@max-[660px]:text-[1.35rem] tw:font-semibold tw:leading-[1.2] tw:[letter-spacing:-.022em] tw:[text-wrap:balance]">
+              {verdict.headline}
+            </h2>
+            {verdict.detail ? (
+              <p class="aa-ov-verdict-detail tw:mt-1.5 tw:mb-0 tw:max-w-[70ch] tw:text-muted tw:text-[.95rem]">
+                {verdict.detail}
+              </p>
+            ) : null}
+            <Questions talk={talk} />
+          </div>
+          <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2 tw:empty:hidden tw:@max-[660px]:col-start-2 tw:@max-[660px]:justify-start">
+            {canInvestigate ? <InvestigateAll issues={toLookInto} verdict={verdictText(verdict)} /> : null}
+            {links.map((link) => (
+              <a
+                key={link.label}
+                class={`${BUTTON}${link.isPrimary && !canInvestigate ? " aa-primary" : ""}`}
+                href={link.href}
+              >
+                {link.label}
+                {link.isPrimary ? <Icon of={ArrowRight} size={14} /> : null}
+              </a>
+            ))}
+          </div>
+          <Bubble talk={talk} />
+        </section>
+      </div>
       <InvestigationSlot />
     </>
   );

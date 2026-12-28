@@ -15,6 +15,7 @@ import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { askedDays, type DayWindow, isUsual, windowKey } from "../../lib/dayWindow";
+import { askable, listSays } from "../../lib/onScreen";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import {
@@ -44,6 +45,7 @@ import {
   trafficWords,
 } from "../../lib/tableList";
 import { DAY_LIMITS, DYNAMODB, shortWindow, tablePage } from "../../lib/tablePage";
+import { useSays } from "../agent/onScreen";
 import { ServiceIcon } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -78,8 +80,12 @@ import { WatchLineButton } from "../watch/WatchButton";
 const kept = new Map<string, Listing>();
 
 /** The list's six columns: the table, its status, its items, its reads and writes, how it's billed and the cost. */
-const TL_GRID =
-  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_12em_7em_12.5em_9em_5.5em]";
+const TL_GRID = [
+  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_12em_7em_12.5em_9em_5.5em]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_12em_5em_12.5em_5.5em]",
+  "tw:@max-[940px]:[&:has(.aa-fl-open)>:nth-child(6)]:hidden",
+  "tw:@max-[940px]:[&:not(:has(.aa-fl-open))>:nth-child(5)]:hidden",
+].join(" ");
 const TL_HEAD = `aa-tl-head ${TL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const TL_ROW = [
   `aa-tl-row ${TL_GRID} tw:relative tw:min-h-17 tw:py-2 tw:border-t tw:border-t-line`,
@@ -510,6 +516,7 @@ function Row({ table, hasNumbers, arrivingAt }: RowProps) {
   const inWindow = useInWindow();
   return (
     <li
+      {...askable("table", table.name)}
       class={`${TL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -541,6 +548,7 @@ export function TableList({ service, args }: { service: Service; args: Record<st
   const isArriving = useArrival(Boolean(listing));
   const tables = listing?.tables ?? [];
   const shown = useMemo(() => shownTables(tables, { chip, text, sorting }), [tables, chip, text, sorting]);
+  useSays(listSays(tables, "tables"));
   const hasNumbers = Boolean(listing?.steps.includes("numbers"));
   const isReading = Boolean(reading.step) && !reading.error;
   const isStale = reading.isRemembered && isReading;

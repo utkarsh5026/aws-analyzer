@@ -563,11 +563,11 @@ How the first components are built (the pull request before Lambda's pages):
   - Each tool step drawn live as it runs, the plan's checklist ticking, citations that scroll to the tool result they
     cite, and charts drawn from their Vega-Lite specs (as SVG from the sandbox, or in Recharts).
 - **✦ Ask** in every window page: the same drawer, fed the page's `focus`, with buttons that navigate the page.
-  Started: the Ask drawer (`ui/agent/AskDrawer.tsx`) beside a Lambda function's, a bucket's and a knowledge base's
-  page and the S3 browser, its focus read from the address (`lib/askFocus.ts`, sent as a question's `focus`,
+  Done: the Ask drawer (`ui/agent/AskDrawer.tsx`) beside every service's things, runs and lists, its focus read from the address (`lib/askFocus.ts`, sent as a question's `focus`,
   checked by `agent_chat.py`'s `page_focus`; `/api/agent/focus` gives the questions worth asking), links about the
-  page's thing opening its tab in place (`ui/agent/opening.ts`'s `OpenLink`). Next: Step Functions' and API
-  Gateway's pages once they exist, and the focus naming what's picked inside a tab (a cause, a chunk).
+  page's thing opening its tab in place (`ui/agent/opening.ts`'s `OpenLink`). It opens with what the page says
+  (`useSays`), a row can be pointed at (`askable`, `ui/agent/AskPointer.tsx`), and a citation lights the row it's
+  about. Next: rows to point at inside more tabs (a cause, a chunk), and toolkits for the services the agent can't read.
 - The 🔌 MCP, 🧠 memory and 🗂 chats panels as pages. The model is done: a menu in the question box
   (`ui/agent/ModelMenu.tsx`), where a click switches.
 - `bedrock_chat` as a page: the conversation streaming, the settings form from `request_schema()`, the Test tab's

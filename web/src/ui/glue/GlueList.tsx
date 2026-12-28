@@ -34,7 +34,9 @@ import {
   shownJobs,
   stepLines,
 } from "../../lib/glueList";
+import { askable, listSays } from "../../lib/onScreen";
 import { routeFor } from "../../lib/route";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -70,8 +72,12 @@ import { TONE_FILL } from "./parts";
 const kept = new Map<string, Listing>();
 
 /** The list's six columns: the job, its status, its newest runs, what starts it, how long it takes and the cost. */
-const GL_GRID =
-  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_14em_10.5em_11em_6.5em_5.5em]";
+const GL_GRID = [
+  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_14em_10.5em_11em_6.5em_5.5em]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_14em_10.5em_5em_5.5em]",
+  "tw:@max-[940px]:[&:has(.aa-fl-open)>:nth-child(5)]:hidden",
+  "tw:@max-[940px]:[&:not(:has(.aa-fl-open))>:nth-child(4)]:hidden",
+].join(" ");
 const GL_HEAD = `aa-gl-head ${GL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const GL_ROW = [
   `aa-gl-row ${GL_GRID} tw:relative tw:min-h-17 tw:py-2 tw:border-t tw:border-t-line`,
@@ -381,6 +387,7 @@ function Row({ item, hasRuns, arrivingAt }: RowProps) {
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
+      {...askable("job", item.name)}
       class={`${GL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -437,6 +444,7 @@ function JobTable({ listing }: { listing: Listing }) {
   const isArriving = useArrival(true);
   const { jobs } = listing;
   const shown = useMemo(() => shownJobs(jobs, { chip, text, sorting }), [jobs, chip, text, sorting]);
+  useSays(listSays(jobs, "jobs"));
   const hasRuns = listing.steps.includes("runs");
   if (!jobs.length) return <div class={FL_EMPTY}>{emptyWords(listing, "")}</div>;
   return (

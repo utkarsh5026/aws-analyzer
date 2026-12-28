@@ -35,6 +35,8 @@ import {
   tookWords,
   usersWords,
 } from "../../lib/iamList";
+import { askable, listSays } from "../../lib/onScreen";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
 import {
@@ -310,6 +312,7 @@ function Row({ item, hasPolicies, arrivingAt }: RowProps) {
   const isWaiting = item.is_partly_read && !hasPolicies && !isAwsOwn(item);
   return (
     <li
+      {...askable("role", item.name)}
       class={`${RL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -349,6 +352,7 @@ function RoleTable({ listing }: { listing: Listing }) {
   const isArriving = useArrival(true);
   const { roles } = listing;
   const shown = useMemo(() => shownRoles(roles, { chip, text, sorting, place }), [roles, chip, text, sorting, place]);
+  useSays(listSays(roles, "roles"));
   const groups = roleGroups(shown, sorting);
   const hasPolicies = listing.steps.includes("policies");
   if (!roles.length) return <div class={FL_EMPTY}>{emptyWords(listing, "")}</div>;
