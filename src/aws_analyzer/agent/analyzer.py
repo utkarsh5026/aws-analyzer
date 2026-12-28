@@ -104,8 +104,8 @@ from .saved_model import (
 from .runbooks import runbook_sources
 from .runtime import as_tool
 from .saving import _Saving
-from .toolkits import (DEFAULT_TOOLKITS, TOOLKITS, FileToolkit, InvestigatorToolkit, PageToolkit, PythonToolkit, RunbookToolkit,
-                       Toolkit, make_toolkits)
+from .toolkits import (DEFAULT_TOOLKITS, TOOLKITS, FileToolkit, InvestigatorToolkit, PageToolkit, PythonToolkit,
+                       RunbookToolkit, ShellToolkit, Toolkit, make_toolkits)
 from .toolkits.mcp_tools import McpToolkit, mcp_toolkit
 from .workspace import Workspace, workspace_of
 from .workspace.files import workspace_backend
@@ -344,6 +344,9 @@ in plain text, as does a model that can't be made to call a tool.
     code copies the values and compares each with its source, so none is made up. answer.files holds them, and
     save_files() writes them beside the notebook.
 
+    Shell (shell=True, the default): the model gets shell(command): grep, find, awk, jq and the like, chained over
+    functions' code, their logs and earlier results. It's the package's own, in Python: it starts and writes nothing.
+
     Big reads: before a read that would take a long time or cost money (an S3 listing past the budget's ask_keys, a
     log read longer than log_days, a save into the workspace past ask_bytes, or a save that finds more files than
     the model asked for) the agent pauses and asks: ask() returns the answer with .waiting set (each call's .waiting
@@ -408,6 +411,7 @@ in plain text, as does a model that can't be made to call a tool.
         subagents: bool = False,
         pages: bool = True,
         files: bool = True,
+        shell: bool = True,
         remember_model: bool | str | os.PathLike = True,
     ):
         super().__init__(session, region=region, profile=profile, prices=model_prices)
@@ -452,6 +456,8 @@ in plain text, as does a model that can't be made to call a tool.
             self.toolkits.append(PageToolkit().bind(self))
         if files:
             self.toolkits.append(FileToolkit().bind(self))
+        if shell:
+            self.toolkits.append(ShellToolkit().bind(self))
         if runbooks is not False and runbooks is not None:
             self.toolkits.append(RunbookToolkit(runbook_sources(runbooks)).bind(self))
         self.command_files = command_sources(commands)

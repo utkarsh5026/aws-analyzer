@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: chains commands over your code and logs** ([#580](https://github.com/utkarsh5026/aws-analyzer/pull/580))
+  - It can search, filter and count in one step (`grep ... | sort | uniq -c`, `awk`, `jq`, `diff`) over every function's code, their logs and what it read before.
+  - The commands are aws-analyzer's own and only read: no program starts, nothing is written, and secrets are hidden first.
+  - `AgentView(shell=False)` leaves it out.
 - 🤖 **Browser: ask the agent about code, in the code** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))
   - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question. The answer opens under the lines.
   - Type `@` to pick another file of the function to go with the question; `@db.py:20-30` names some of its lines.

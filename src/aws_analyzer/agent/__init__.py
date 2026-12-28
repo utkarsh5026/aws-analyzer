@@ -326,6 +326,7 @@ from .pages import AgentPage
 from .toolkits.page_tools import PageToolkit
 from .made_files import FILES_FOLDER, AgentFile
 from .toolkits.file_tools import FileToolkit, summarize_made
+from .toolkits.shell_tools import ShellToolkit, summarize_shell
 from .cases import AgentCase, CaseFix, CaseLink, CaseNote, CaseRequest, CaseStep, PageIssue, case_of, checked_case
 from .code_changes import AskedChange, CodeChange, change_of
 from .toolkits.case_tools import CaseToolkit
@@ -367,6 +368,8 @@ __all__ = [
     "AgentFile",
     "FILES_FOLDER",
     "FileToolkit",
+    "ShellToolkit",
+    "summarize_shell",
     "summarize_made",
     "REPLY_SCHEMA",
     "reply_schema",

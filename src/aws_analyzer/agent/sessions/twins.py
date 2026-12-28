@@ -11,7 +11,7 @@ from ..analyzer import _MODEL_SETTINGS, AgentAnalyzer
 from ..toolkits.base import Toolkit
 from ..toolkits.mcp_tools import McpToolkit
 
-_ADDED_BY_THE_ANALYZER = frozenset({"files", "investigators", "mcp", "pages", "runbooks"})
+_ADDED_BY_THE_ANALYZER = frozenset({"files", "investigators", "mcp", "pages", "runbooks", "shell"})
 _NOT_SHARED = _ADDED_BY_THE_ANALYZER | {"python"}
 
 
@@ -49,7 +49,8 @@ def agent_beside(agent: AgentAnalyzer) -> AgentAnalyzer:
         chat_model=agent._chat(), plan=agent.plan, findings=agent.findings, follow_ups=agent.follow_ups,
         verify=agent.verify, runbooks=False, mcp=_same_servers(agent),
         pages=any(kit.name == "pages" for kit in agent.toolkits),
-        files=any(kit.name == "files" for kit in agent.toolkits), interrupt_on=False,
+        files=any(kit.name == "files" for kit in agent.toolkits),
+        shell=any(kit.name == "shell" for kit in agent.toolkits), interrupt_on=False,
         ask_more=agent.ask_more, subagents=agent.investigator_kit is not None, remember_model=False)
     if agent.runbook_kit is not None:
         twin.toolkits.append(_of_its_own(agent.runbook_kit).bind(twin))

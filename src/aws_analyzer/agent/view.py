@@ -806,7 +806,7 @@ class AgentView(_ModelCommands, _SlashCommands, _SavingCommands, _BaseView):
         The tools() report's subtitle: the toolkits, read-only, and the MCP servers whose tools it has besides.
         """
         kits = [t.title for t in self.core.toolkits if t.name not in ("runbooks", "mcp", "investigators", "pages",
-                                                                    "files")]
+                                                                    "files", "shell")]
         line = f"{', '.join(kits)}, read-only"
         mcp = self.core.mcp_kit
         ready = [state for state in mcp.states if state.is_ready] if mcp is not None else []

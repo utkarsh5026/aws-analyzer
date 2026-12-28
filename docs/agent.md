@@ -634,6 +634,43 @@ The agent sends the data and aws-analyzer draws the page, so it looks the same w
     `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html`, and the `.id` the server serves it by. `.pieces` is the data it was drawn from; versions of one page share a `.series`, count up in `.version`, and `.what` says what each changed. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title makes its next version. A page the agent wrote as HTML of its own can only be changed as a whole, and has no other styles. Saved chats keep every version. `AgentView(pages=False)` leaves the tool out.
 
 
+### Chained commands: a shell that only reads { #shell }
+
+For what no single check answers, the agent writes a command line, as you would in a terminal: search, filter, count and join in one step, over your functions' code and their logs.
+{ .gist }
+
+```python
+agent.ask("Which of my functions use os.environ, and how often?")
+#   shell("grep -rn environ /lambda | cut -d/ -f3 | sort | uniq -c")
+
+agent.ask("At what hours did orders-etl fail yesterday?")
+#   shell("jq -r 'select(.status==\"failed\") | .start[11:13]' /logs/orders-etl/24h/runs.jsonl | sort | uniq -c")
+
+agent.ask("What changed in orders-etl since version 3?")
+#   shell("diff -r /lambda/orders-etl@3 /lambda/orders-etl")
+```
+
+| Folder | What's in it |
+|---|---|
+| `/lambda/<function>/` | Its code; `/lambda/<function>@3/` is a published version's |
+| `/logs/<function>/<window>/` | A window of its logs (`24h`, `90m`, `2026-10-01T10:00Z..2026-10-01T12:00Z`): `lines.log`, `lines.jsonl`, and `runs.jsonl`, a line per run |
+| `/results/<ref>.json` | What an earlier check in the conversation returned |
+| `/workspace/` | The [Python workspace](#run-python)'s files, when it has one |
+
+It isn't a real shell. The commands are written in Python inside aws-analyzer: nothing starts a program, reaches the network, writes a file or sees your AWS credentials. Every command line is in the answer's list of checks, so you can see what was counted.
+
+??? more "The commands, and the limits"
+
+    `ls`, `find`, `cat`, `head`, `tail`, `sed`, `grep`, `egrep`, `fgrep`, `rg`, `wc`, `sort`, `uniq`, `cut`, `tr`, `awk`, `jq`, `nl`, `tac`, `diff`, `echo`, `cd`, `pwd` and `xargs`, joined with `|`, `;`, `&&` and `||`, with globs (`*.py`, `/lambda/orders-*/`). There's no `>`, `$(...)`, variable or loop outside `awk`.
+
+    -   A search that finds nothing in the case it was typed in is tried in any case, and says so. A mistyped function or file gets the closest names.
+    -   A search leaves out the libraries packed with the code unless it names their folder, and says how many files that was.
+    -   Secrets files (`.env`, keys) are never read, and passwords, tokens and keys are hidden before a command sees the text, so no command can take one out.
+    -   One command line reads at most 10 functions' code and 6 windows of logs, the newest 50,000 lines of each. A window longer than the budget's `log_days` [asks first](#big-reads).
+    -   The model gets at most 400 lines of what it wrote, with how many there were.
+
+    `AgentView(shell=False)` leaves it out.
+
 ### Files it makes { #files }
 
 Ask for a CSV or JSON file and the answer comes with one, every value in it copied from what was read and checked against it: the agent never types a number into a file.
@@ -1141,6 +1178,7 @@ core = AgentAnalyzer(
     subagents=True,                                  # an investigator per service for long searches; off by default
     pages=False,                                     # no artifacts (pages made from answers); on by default
     files=False,                                     # no CSV or JSON files made for you; on by default
+    shell=False,                                     # no chained commands over code and logs; on by default
     findings=False,                                  # answer in plain text, without findings; on by default
     follow_ups=False,                                # no questions to ask next; on by default
     verify=False,                                    # show the draft as it is; on by default: one more turn to

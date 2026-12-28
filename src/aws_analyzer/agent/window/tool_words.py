@@ -107,6 +107,7 @@ _TOOL_WORDS = {
     "run_python": _ToolWords("running Python", "ran Python"),
     "workspace_files": _ToolWords("listing the workspace", "listed the workspace"),
     "show_chart": _ToolWords("putting {t} in the answer", "put {t} in the answer", "a chart"),
+    "shell": _ToolWords("running {t}", "ran {t}", "a command"),
     "save_file": _ToolWords("making {t}", "made {t}", "a file"),
     "show_page": _ToolWords("designing a page: {t}", "designed a page: {t}", "the answer"),
     "change_page": _ToolWords("changing the page {t}", "changed the page {t}", "it showed"),

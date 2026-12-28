@@ -1,0 +1,432 @@
+@ app.py
+import os
+TABLE = os.environ['ORDERS_TABLE']
+
+def handler(event, context):
+    try:
+        go(event)
+    except Exception:
+        pass
+    return {'a|b': 1}
+@ lib/tickets.py
+import boto3
+table = 'TICKETS_TABLE'
+def open_ticket(x):
+    print(x)
+    return table
+@ log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+GET /a 200 9ms
+GET /c 404 3ms
+POST /b 502 1200ms
+get /a 200 15ms
+@ n.csv
+name,errors,ms
+etl,12,3.5
+api,3,10
+etl,5,2.5
+web,,1
+@ r.jsonl
+{"id":"a","ms":12,"st":"ok","x":{"y":[1,2]}}
+{"id":"b","ms":340.5,"st":"failed","x":null}
+{"id":"c","ms":7,"st":"ok","x":{"y":[]}}
+@ s.json
+{"failed":[{"name":"etl","n":3},{"name":"api","n":9}],"total":12,"a key":1}
+$ grep -n TABLE app.py
+2:TABLE = os.environ['ORDERS_TABLE']
+$ grep -rn TABLE . | sort
+./app.py:2:TABLE = os.environ['ORDERS_TABLE']
+./lib/tickets.py:2:table = 'TICKETS_TABLE'
+$ grep -rl _TABLE . | sort
+./app.py
+./lib/tickets.py
+$ grep -c GET log.txt
+3
+$ grep -ic get log.txt
+4
+$ grep -v GET log.txt
+POST /b 500 340ms
+POST /b 502 1200ms
+get /a 200 15ms
+$ grep -n 'GET\|POST' log.txt
+1:GET /a 200 12ms
+2:POST /b 500 340ms
+3:GET /a 200 9ms
+4:GET /c 404 3ms
+5:POST /b 502 1200ms
+$ grep -E '(GET|POST) /[ab]' log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+GET /a 200 9ms
+POST /b 502 1200ms
+$ grep 'a|b' app.py
+    return {'a|b': 1}
+$ grep -A1 -n except app.py
+7:    except Exception:
+8-        pass
+$ grep -C1 -n '500\|404' log.txt
+1-GET /a 200 12ms
+2:POST /b 500 340ms
+3-GET /a 200 9ms
+4:GET /c 404 3ms
+5-POST /b 502 1200ms
+$ grep -oE '[0-9]+ms' log.txt | sort -n | tail -2
+340ms
+1200ms
+$ grep -w a log.txt
+GET /a 200 12ms
+GET /a 200 9ms
+get /a 200 15ms
+$ grep -e 500 -e 502 log.txt
+POST /b 500 340ms
+POST /b 502 1200ms
+$ grep -m1 GET log.txt
+GET /a 200 12ms
+$ grep '^[[:space:]]*pass' app.py
+        pass
+$ awk '{print $1}' log.txt | sort | uniq -c | sort -rn
+      3 GET
+      2 POST
+      1 get
+$ cut -d' ' -f1,3 log.txt
+GET 200
+POST 500
+GET 200
+GET 404
+POST 502
+get 200
+$ cut -d, -f2- n.csv
+errors,ms
+12,3.5
+3,10
+5,2.5
+,1
+$ cut -c1-3 log.txt
+GET
+POS
+GET
+GET
+POS
+get
+$ sort -t, -k2 -n n.csv
+name,errors,ms
+web,,1
+api,3,10
+etl,5,2.5
+etl,12,3.5
+$ sort -t, -k2,2nr -k1,1 n.csv
+etl,12,3.5
+etl,5,2.5
+api,3,10
+name,errors,ms
+web,,1
+$ sort -u -k1,1 log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+get /a 200 15ms
+$ sed -n '2,4p' app.py
+TABLE = os.environ['ORDERS_TABLE']
+
+def handler(event, context):
+$ sed -n '/def/,/pass/p' app.py
+def handler(event, context):
+    try:
+        go(event)
+    except Exception:
+        pass
+$ sed '/^$/d' app.py
+import os
+TABLE = os.environ['ORDERS_TABLE']
+def handler(event, context):
+    try:
+        go(event)
+    except Exception:
+        pass
+    return {'a|b': 1}
+$ sed -n '$p' log.txt
+get /a 200 15ms
+$ sed -n '2,+1p' log.txt
+POST /b 500 340ms
+GET /a 200 9ms
+$ sed 's/ms$//' log.txt
+GET /a 200 12
+POST /b 500 340
+GET /a 200 9
+GET /c 404 3
+POST /b 502 1200
+get /a 200 15
+$ sed -E 's/([A-Z]+) (\S+)/\2 \1/g' log.txt
+/a GET 200 12ms
+/b POST 500 340ms
+/a GET 200 9ms
+/c GET 404 3ms
+/b POST 502 1200ms
+get /a 200 15ms
+$ sed -n 's/GET/[&]/p' log.txt
+[GET] /a 200 12ms
+[GET] /a 200 9ms
+[GET] /c 404 3ms
+$ sed '1d;$d' log.txt
+POST /b 500 340ms
+GET /a 200 9ms
+GET /c 404 3ms
+POST /b 502 1200ms
+$ sed '3q' log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+GET /a 200 9ms
+$ sed -n '1p;3p' log.txt
+GET /a 200 12ms
+GET /a 200 9ms
+$ head -2 log.txt lib/tickets.py
+==> log.txt <==
+GET /a 200 12ms
+POST /b 500 340ms
+
+==> lib/tickets.py <==
+import boto3
+table = 'TICKETS_TABLE'
+$ head -n -4 log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+$ tail -n +5 log.txt
+POST /b 502 1200ms
+get /a 200 15ms
+$ tail -3 log.txt
+GET /c 404 3ms
+POST /b 502 1200ms
+get /a 200 15ms
+$ wc -l log.txt
+6 log.txt
+$ cat log.txt | wc -l
+6
+$ wc -l log.txt n.csv
+  6 log.txt
+  5 n.csv
+ 11 total
+$ find . -name '*.py' | sort
+./app.py
+./lib/tickets.py
+$ find . -maxdepth 1 -type f | sort
+./app.py
+./log.txt
+./n.csv
+./r.jsonl
+./s.json
+$ find . -name '*.py' -o -name '*.csv' | sort
+./app.py
+./lib/tickets.py
+./n.csv
+$ find . -type f -not -name '*.py' | sort
+./log.txt
+./n.csv
+./r.jsonl
+./s.json
+$ find . -name '*.py' | sort | xargs grep -n import
+./app.py:1:import os
+./lib/tickets.py:1:import boto3
+$ find . -name '*.py' | sort | xargs -I{} echo file {}
+file ./app.py
+file ./lib/tickets.py
+$ grep -l TABLE *.py lib/*.py | xargs wc -l
+  9 app.py
+  5 lib/tickets.py
+ 14 total
+$ cat log.txt | tr -d '0-9'
+GET /a  ms
+POST /b  ms
+GET /a  ms
+GET /c  ms
+POST /b  ms
+get /a  ms
+$ cat log.txt | tr -s ' ' | tr -cd 'a-z\n'
+ams
+bms
+ams
+cms
+bms
+getams
+$ awk '{s+=$4} END {print s, s/NR}' log.txt
+1579 263.167
+$ awk '{c[$1]++} END {for (k in c) print c[k], k}' log.txt | sort
+1 get
+2 POST
+3 GET
+$ awk -F, 'NR>1 && $2>4 {print $1 ":" $2}' n.csv
+etl:12
+etl:5
+$ awk -F, 'NR>1 {s[$1]+=$2; n[$1]++} END {for (k in s) printf "%s %.2f %d\n", k, s[k]/n[k], n[k]}' n.csv | sort
+api 3.00 1
+etl 8.50 2
+web 0.00 1
+$ awk '$3 >= 500' log.txt
+POST /b 500 340ms
+POST /b 502 1200ms
+$ awk '$3 ~ /^5/ {print NR": "$0}' log.txt
+2: POST /b 500 340ms
+5: POST /b 502 1200ms
+$ awk '/POST/ && !/500/' log.txt
+POST /b 502 1200ms
+$ awk '!seen[$1]++' log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+get /a 200 15ms
+$ awk 'NR==2,NR==4' log.txt
+POST /b 500 340ms
+GET /a 200 9ms
+GET /c 404 3ms
+$ awk '{print $NF, $(NF-1), length($0)}' log.txt
+12ms 200 15
+340ms 500 17
+9ms 200 14
+3ms 404 14
+1200ms 502 18
+15ms 200 15
+$ awk '{sub(/ms/,"",$4); print $4*2}' log.txt
+24
+680
+18
+6
+2400
+30
+$ awk 'BEGIN {OFS="-"} {print $1,$2}' log.txt
+GET-/a
+POST-/b
+GET-/a
+GET-/c
+POST-/b
+get-/a
+$ awk '{if ($3>=500) bad++; else ok++} END {print "bad", bad, "ok", ok}' log.txt
+bad 2 ok 4
+$ awk '{ if (max=="" || $4+0>max) {max=$4+0; line=$0} } END {print max, line}' log.txt
+1200 POST /b 502 1200ms
+$ awk '{print toupper(substr($2,2,1)) index($0,"/")}' log.txt
+A5
+B6
+A5
+C5
+B6
+A5
+$ awk '{n=split($0,a," "); print n, a[2]}' log.txt
+4 /a
+4 /b
+4 /a
+4 /c
+4 /b
+4 /a
+$ awk 'length > 14' log.txt
+GET /a 200 12ms
+POST /b 500 340ms
+POST /b 502 1200ms
+get /a 200 15ms
+$ awk '{print ($3>=500 ? "bad" : "ok"), $1}' log.txt
+ok GET
+bad POST
+ok GET
+ok GET
+bad POST
+ok get
+$ awk '{gsub(/[0-9]/,"#")}1' log.txt
+GET /a ### ##ms
+POST /b ### ###ms
+GET /a ### #ms
+GET /c ### #ms
+POST /b ### ####ms
+get /a ### ##ms
+$ awk 'END{print NR}' log.txt
+6
+$ jq -r '.id' r.jsonl
+a
+b
+c
+$ jq -c 'select(.st=="ok") | {id, ms}' r.jsonl
+{"id":"a","ms":12}
+{"id":"c","ms":7}
+$ jq -c '.failed[] | [.name, .n]' s.json
+["etl",3]
+["api",9]
+$ jq '.failed | map(.n) | add' s.json
+12
+$ jq -r '.failed | sort_by(-.n) | .[0].name' s.json
+api
+$ jq -s 'map(.ms) | max' r.jsonl
+340.5
+$ jq -c -s 'group_by(.st) | map({st: .[0].st, n: length})' r.jsonl
+[{"st":"failed","n":1},{"st":"ok","n":2}]
+$ jq -r '.failed[] | "\(.name) had \(.n)"' s.json
+etl had 3
+api had 9
+$ jq -r '.failed[] | [.name, .n] | @tsv' s.json
+etl	3
+api	9
+$ jq '.total, ."a key"' s.json
+12
+1
+$ jq -c 'keys' s.json
+["a key","failed","total"]
+$ jq -c '.x.y // "none"' r.jsonl
+[1,2]
+"none"
+[]
+$ jq '.failed | length' s.json
+2
+$ jq -c '.failed[1:]' s.json
+[{"name":"api","n":9}]
+$ jq '[.failed[].n] | add / length' s.json
+6
+$ jq -r '.failed[] | select(.name | test("^e")) | .name' s.json
+etl
+$ jq . s.json
+{
+  "failed": [
+    {
+      "name": "etl",
+      "n": 3
+    },
+    {
+      "name": "api",
+      "n": 9
+    }
+  ],
+  "total": 12,
+  "a key": 1
+}
+$ jq -c 'to_entries | map(.key)' s.json
+["failed","total","a key"]
+$ jq '.failed[0]["name"]' s.json
+"etl"
+$ jq -c '.failed | map(select(.n > 5))' s.json
+[{"name":"api","n":9}]
+$ jq 'has("total") and (.total > 3)' s.json
+true
+$ jq '.ms | round' r.jsonl
+12
+341
+7
+$ grep -q GET log.txt && echo yes || echo no
+yes
+$ grep -q ZZZ log.txt && echo yes || echo no
+no
+$ cat log.txt | grep GET | wc -l; echo done
+3
+done
+$ diff app.py app.py && echo same
+same
+$ echo {a,b}.txt
+a.txt b.txt
+$ uniq -d n.csv; sort log.txt | uniq -c | awk '$1>1'
+$ grep -rc TABLE lib app.py
+lib/tickets.py:1
+app.py:1
+$ grep -rn --include='*.py' import . | cut -d: -f1 | sort | uniq -c
+      1 ./app.py
+      1 ./lib/tickets.py
+$ nl log.txt | sed -n 2p
+     2	POST /b 500 340ms
+$ tac log.txt | head -1
+get /a 200 15ms
+$ grep -L TABLE app.py log.txt
+log.txt
+$ grep -x 'GET /a 200 9ms' log.txt
+GET /a 200 9ms

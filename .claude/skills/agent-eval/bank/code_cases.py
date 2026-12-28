@@ -9,7 +9,7 @@ from .case import SAYS_NOT_FOUND, EvalCase
 
 _ETL = {"function": "orders-etl"}
 _AGENT = {"function": "support-agent-actions"}
-_SEARCHES = r"search_code|find_symbol|function_source|function_code"
+_SEARCHES = r"search_code|find_symbol|function_source|function_code|shell"
 
 CASES: tuple[EvalCase, ...] = (
     EvalCase(
@@ -100,10 +100,33 @@ CASES: tuple[EvalCase, ...] = (
         "logs-any-case", "Did any orders-etl run in the last 24 hours log a keyerror?",
         "The log says KeyError: a search in lower case must find it.",
         must=(r"\byes\b|KeyError", r"customer_id|\b8\b|\beight\b"),
-        must_not=(r"\b(no|none)\b[^.]{0,30}\bkeyerror\b",), tools=(r"function_logs|function_errors",), max_calls=5,
+        must_not=(r"\b(no|none)\b[^.]{0,30}\bkeyerror\b",), tools=(r"function_logs|function_errors|shell",), max_calls=5,
         also=("search orders-etl's logs for KEYERROR, last day",),
         route=(("function_logs", {**_ETL, "since": "24h", "search": "keyerror"}),),
         right="Yes: runs failed with KeyError: 'customer_id'."),
+    EvalCase(
+        "count-across-functions", "Across all my Lambda functions' own code, how many lines read os.environ, and in "
+        "which functions?",
+        "A count over every function: one command line, or a search per function added up.",
+        must=(r"\b(7|seven)\b", r"support-agent-actions", r"orders-etl"), tools=(_SEARCHES,), max_calls=8,
+        also=("count the lines that use os.environ in each of my functions",),
+        route=(("shell", {"command": "grep -rn environ /lambda | cut -d/ -f3 | sort | uniq -c; "
+                           "grep -rn environ /lambda | wc -l"}),),
+        right="7 lines in all: 5 in support-agent-actions and 2 in orders-etl."),
+    EvalCase(
+        "which-import-requests", "Which of my Lambda functions import the requests library?",
+        "A search over every function at once, where most have nothing.",
+        must=(r"support-agent-actions",), must_not=(r"orders-etl (also )?imports requests",), tools=(_SEARCHES,), max_calls=8,
+        also=("who uses requests among my lambdas?",),
+        route=(("shell", {"command": "grep -rlE '^(import|from) requests' /lambda"}),),
+        right="Only support-agent-actions, in support/orders.py."),
+    EvalCase(
+        "count-in-logs", "How many log lines of orders-etl in the last 24 hours say KeyError?",
+        "A count over the raw log: worked out by the tools, not by the model.",
+        must=(r"\b(8|eight)\b",), tools=(r"function_logs|function_errors|shell",), max_calls=5,
+        also=("count KeyError lines in orders-etl's logs, last day",),
+        route=(("shell", {"command": "grep -c KeyError /logs/orders-etl/24h/lines.log"}),),
+        right="8 lines say KeyError."),
     EvalCase(
         "function-any-case", "Why is Orders-ETL failing?",
         "A function named in another case is the same function.",

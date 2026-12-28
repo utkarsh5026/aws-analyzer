@@ -41,6 +41,13 @@ No number in it is made up. The agent only picks where the rows come from and wh
 
 It converts files in S3 too: *Convert s3://acme-raw/exports/customers.parquet to CSV*. The box takes 4,000 characters, so put anything longer in S3. [Formats and limits](../agent.md#files) are in the agent's guide.
 
+## Count and compare across functions { #shell }
+
+Ask for a count no page shows, like *How often does each function read os.environ?* or *At what hours did orders-etl fail?*, and the agent chains commands over your functions' code and logs, as you would in a terminal.
+{ .gist }
+
+The command line is in the step (click it to see what came back), so you can check what was counted. The commands are aws-analyzer's own: they only read, start no program and never see a secret. [The commands and their limits](../agent.md#shell) are in the agent's guide.
+
 ## Helpers, and what's running { #helpers }
 
 For a big question the agent starts helpers: agents of its own that each take a part, side by side.
