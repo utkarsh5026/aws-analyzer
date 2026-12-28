@@ -11,11 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪣 **Browser: find S3 folders by what's in them**
+- 🪣 **Browser: find S3 folders by what's in them** ([#594](https://github.com/utkarsh5026/aws-analyzer/pull/594))
   - *Describe it* now understands "all the folders where the files inside are 4 hours old", "folders nobody wrote to this month" or "export folders over 50 GB".
   - Or type it: `has:newer:4h`, `only:older:30d`, `files:>100`, `is:folder >10GB`. Each folder found shows its total size and when its newest file changed.
   - Dates take a time of day too: `after:2026-01-01T14:00`.
-- 🤖 **Agent: finds S3 folders by what's in them, from the search box too**
+- 🤖 **Agent: finds S3 folders by what's in them, from the search box too** ([#594](https://github.com/utkarsh5026/aws-analyzer/pull/594))
   - Ask it *Which folders in acme-raw got files in the last 4 hours?*, in the browser or a notebook.
   - In the S3 search box, *Ask the agent instead* takes over a sentence the search can't do. It sends file names to your model, so only when you click.
   - A described search now keeps your sentence in the box; *Edit the search* shows its terms.
