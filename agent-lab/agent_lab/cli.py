@@ -10,7 +10,9 @@ import secrets
 from collections.abc import Iterator, Sequence
 from functools import partial
 
+import boto3
 import uvicorn
+from botocore.exceptions import ProfileNotFound
 
 from aws_analyzer.agent import AgentAnalyzer
 from aws_analyzer.server.cli import free_port
@@ -22,6 +24,9 @@ from .lab import Lab
 from .trials import FACT_READERS
 
 PORT = 8790
+NO_REGION = """No AWS region is set, so there's nowhere to test. Start it with yours:
+  agent-lab --region us-east-1                      (or make lab ARGS="--region us-east-1")
+  agent-lab --demo                                  to try it on a made-up account"""
 
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -33,6 +38,16 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _region(args: argparse.Namespace) -> str:
+    """
+    The region asked for, else the one your AWS settings name, or '' when none does. Stops when the profile isn't there.
+    """
+    try:
+        return args.region or boto3.Session(profile_name=args.profile).region_name or ""
+    except ProfileNotFound as missing:
+        raise SystemExit(f"{missing}. The profiles here are in ~/.aws/config and ~/.aws/credentials.") from None
+
+
 @contextlib.contextmanager
 def _agent(args: argparse.Namespace) -> Iterator[AgentAnalyzer]:
     """
@@ -42,7 +57,10 @@ def _agent(args: argparse.Namespace) -> Iterator[AgentAnalyzer]:
         with demo_agent() as agent:
             yield agent
         return
-    yield AgentAnalyzer(region=args.region, profile=args.profile, toolkits=list(FACT_READERS), mcp=False)
+    region = _region(args)
+    if not region:
+        raise SystemExit(NO_REGION)
+    yield AgentAnalyzer(region=region, profile=args.profile, toolkits=list(FACT_READERS), mcp=False)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

@@ -126,6 +126,10 @@ python .claude/skills/agent-eval/evals.py run --model M,N --repeat 3 --workers 8
                                                # demo data, models side by side, with an HTML report beside A.json
 python .claude/skills/agent-eval/evals.py compare A.json B.json   # what an agent change did to it (see /agent-eval)
 make <task>                                    # or python makefile.py <task>: setup, test, lint, check, build, docs, demo, ...
+make                                           # the tasks by group; makefile_look.py is how makefile.py prints (Rich,
+                                               # or pip's copy of it, else plain): a new task needs its TaskLine
+make lab                                       # Agent Lab's server on your AWS account, installed into .agent-lab/ the
+                                               # first time; ARGS="--demo" on a made-up account
 make local                                     # the wheel in a fresh venv (.local-check/), installed as pip does,
                                                # then every service's demo reports run on it; ARGS="--live" reads AWS
 make local-agent                               # the same for the agent: a Python 3.11+, the wheel with [all], the

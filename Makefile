@@ -1,5 +1,7 @@
 # Every target runs the task of the same name in makefile.py, which works without make too (Windows):
 #
+#   make lab                                 test the AI agent on your AWS account, in a browser tab (agent-lab/)
+#   make lab ARGS="--demo"                   ... on a made-up account, with no AWS account or model key
 #   make test ARGS="-k policy"               python makefile.py test -k policy
 #   make demo SERVICE=dynamodb               python makefile.py demo dynamodb
 #   make local                               try the package as pip would install it, without publishing it
@@ -18,7 +20,7 @@ PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 ARGS ?=
 SERVICE ?= s3
 
-TASKS := setup test lint check build docs docs-serve web local local-agent notebook envs install-env clean
+TASKS := lab setup test lint check evals build docs docs-serve web local local-agent notebook envs install-env clean
 
 .DEFAULT_GOAL := help
 .PHONY: help demo $(TASKS)
@@ -27,7 +29,7 @@ help:
 	@$(PYTHON) makefile.py help
 
 demo:
-	$(PYTHON) makefile.py demo $(SERVICE) $(ARGS)
+	@$(PYTHON) makefile.py demo $(SERVICE) $(ARGS)
 
 $(TASKS):
-	$(PYTHON) makefile.py $@ $(ARGS)
+	@$(PYTHON) makefile.py $@ $(ARGS)

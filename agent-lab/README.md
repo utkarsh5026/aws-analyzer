@@ -10,17 +10,19 @@ aws-analyzer the way anyone would, because its agent is what's being tested.
 
 ## Try it
 
-No AWS account and no key, on a made-up account with a scripted model:
+One command, from the repository's root. It tests the agent on your own account, and only reads it:
 
 ```bash
-pip install -e ".[demo]" -e agent-lab     # from the repository's root
-agent-lab --demo
+make lab                                  # ARGS="--region eu-west-1 --profile dev" for another region or profile
+make lab ARGS="--demo"                    # a made-up account with a scripted model: no AWS account, no key
 ```
 
-On your own account (it only reads):
+The first time, it installs what it needs into a folder of its own (`.agent-lab/`); after that it starts at once.
+Without make (Windows), it's `python makefile.py lab`. To install it into an environment of yours instead:
 
 ```bash
-agent-lab                                 # --region eu-west-1, --profile dev
+pip install -e ".[demo]" -e agent-lab
+agent-lab                                 # the same options: --demo, --region, --profile, --port
 ```
 
 Open the link it prints. If the agent has no model yet, the first page asks for one (Amazon Bedrock, OpenAI, Azure
@@ -37,7 +39,7 @@ the name of your deployment (not the model's) and a key. Or set them before you 
 export AZURE_OPENAI_ENDPOINT="https://<resource>.openai.azure.com"
 export AZURE_OPENAI_DEPLOYMENT="<deployment>"
 export AZURE_OPENAI_API_KEY="..."
-agent-lab
+make lab
 ```
 
 The deployment's model has to be able to call tools. A test makes several calls at once, so if Azure says it's over its

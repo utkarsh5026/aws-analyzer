@@ -24,7 +24,9 @@ ruff check .                           # lint: real errors and the code style ru
 For the guide site: `pip install -r requirements-docs.txt`, then `mkdocs serve`.
 
 The same commands, and a few more, are tasks in [`makefile.py`](makefile.py): `make <task>`, or
-`python makefile.py <task>` without make (Windows). `make help` lists them. Before a release, `make local` tries the
+`python makefile.py <task>` without make (Windows). `make` by itself lists them. `make lab` starts
+[Agent Lab](agent-lab/README.md), which tests the AI agent on your AWS account in a browser tab
+(`make lab ARGS="--demo"` on a made-up one). Before a release, `make local` tries the
 package as pip would install it, without publishing it: it builds the wheel, installs it in a fresh environment in
 `.local-check/`, imports it, and runs every service's reports on demo data against that copy
 (`make local ARGS="--live --profile dev"` also reads your own account, read-only; `make notebook` opens JupyterLab on
@@ -44,7 +46,7 @@ page into `src/aws_analyzer/server/static/dist/`. Commit `dist/` with your chang
 Node; the tests fail while it's older than `web/`. Nothing else needs Node. `tests/test_web_page.py` drives the page in
 a real browser; it skips until you run `python -m playwright install chromium` once.
 
-`make clean` removes what these tasks built in the checkout (`.local-check/`, `dist/`, `build/`, `site/`,
+`make clean` removes what these tasks built in the checkout (`.local-check/`, `.agent-lab/`, `dist/`, `build/`, `site/`,
 `web/node_modules/`, the test and lint caches and `__pycache__/` folders); `make clean ARGS="--all"` also removes the sandbox's Pyodide files from
 `~/.cache/aws-analyzer`, and `ARGS="--dry-run"` says what it would remove, and how much, without removing it. It
 never uninstalls from the environments `install-env` installed into, or deletes files saved beside your notebooks: it
