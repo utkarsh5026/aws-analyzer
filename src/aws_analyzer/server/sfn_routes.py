@@ -4,7 +4,8 @@ state machine list read in two steps (sfn_list.py), GET /api/stepfunctions/machi
 a state machine's page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
 [&refresh=true], what colours its graph (sfn_pages.py), GET /api/stepfunctions/executions/<machine>?days= and GET
 /api/stepfunctions/execution?machine=&ref=[&started=], its Executions tab's list and one execution inspected
-(sfn_executions.py), GET /api/stepfunctions/compare?machine=&ref=[&other=], that execution beside another
+(sfn_executions.py), GET /api/stepfunctions/step-event?machine=&ref=&step=, the event a step sent its Lambda function
+(sfn_step_event.py), GET /api/stepfunctions/compare?machine=&ref=[&other=], that execution beside another
 (sfn_compare.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), GET
 /api/stepfunctions/why/<machine>?days=, what Nim says of why it fails, read only when it's asked, and GET and POST
 /api/stepfunctions/start/<machine>, its Start tab, the one route here that changes something (sfn_start.py). sfn_list,
@@ -178,6 +179,10 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
     def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().execution(machine, ref, started=started, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/step-event", dependencies=[Depends(check_token)])
+    def event_of_step(machine: str, ref: str, step: int, state: str = "", started: str = "") -> dict[str, Any]:
+        return _answer(lambda: kept_reads().step_event(machine, ref, step, state=state, started=started))
 
     @app.get(f"/api/{SERVICE}/compare", dependencies=[Depends(check_token)])
     def compared(request: Request, machine: str, ref: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:

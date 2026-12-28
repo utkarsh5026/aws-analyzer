@@ -9,7 +9,8 @@ execution's own input and output, its findings and the commands to redrive it or
 machine's graph, which the execution's own page (#/stepfunctions/@execution/<name>) draws without reading the state
 machine's. The pure side is stepfunctions/analysis/inspection.py. What was read is kept for KEPT seconds. Nothing here
 starts, stops or redrives an execution: every command is to copy, and starting one is the Start tab's (sfn_start.py),
-after which the lists kept are forgotten. ExecutionReads also reads one execution beside another (sfn_compare.py).
+after which the lists kept are forgotten. ExecutionReads also reads one execution beside another (sfn_compare.py), and the event
+one of its steps sent its Lambda function (sfn_step_event.py).
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from .runs import run_json
 from .sfn_compare import ComparisonView, PairAsked, comparison_view, nothing_to_compare
 from .sfn_failures import FAILURES_READ, FailuresTab, failures_tab
 from .sfn_pages import PageExecution, PageMarks, execution_marks, page_execution
+from .sfn_step_event import StepEvent, step_event
 
 SERVICE = "stepfunctions"
 KEPT = 60
@@ -265,6 +267,17 @@ class ExecutionReads:
         if not ref:
             raise ValueError("Name the execution: ?ref=<name or ARN>.")
         return self._kept_or_read(("one", machine, ref), refresh, lambda: self._read_one(machine, ref, started))
+
+    def step_event(self, machine: str, ref: str, index: int, *, state: str = "", started: str = "") -> StepEvent:
+        """
+        The event the step at `index` of an execution sent its Lambda function, to run it again with.
+        """
+        def read() -> StepEvent:
+            detail = self.runner.core(SERVICE).execution(ref, machine=machine, max_events=HISTORY_EVENTS, logs=False,
+                                                         started=_started(started))
+            return step_event(detail, index, state, _utcnow())
+
+        return self._kept_or_read(("event", machine, ref, index, state), False, read)
 
     def compare(self, machine: str, asked: PairAsked, *, refresh: bool = False) -> ComparisonView:
         """

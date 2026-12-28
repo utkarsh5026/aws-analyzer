@@ -1890,16 +1890,24 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   what fails runs by itself first; `changes_passing`, `version_stops`, `telling_file`). The page is
   `web/src/ui/lambda/ChangesTab.tsx`, loaded with import() by `LazyChangesTab.tsx`, with `DiffView.tsx`, a file's unified
   diff with each side coloured on its own (pure side `lib/changes.ts`); old=, new= and file= are in the address.
-- `lambda_invoke.py`: a function's Invoke tab (routes in `invoke_routes.py`, imported on first use): `GET
-  /api/lambda_functions/functions/<name>/invoke/setup` (`InvokeSetup`: what it can run, `$LATEST`, aliases and
-  versions, and the events to start from, `lambda_functions/analysis/invoke_story.py`'s `starting_events`: the ones its
-  runs logged, ones shaped like its triggers, the samples) and `POST .../invoke` (400 for an event that can't be sent,
-  409 while a call to it is under way): the call is a job (`LambdaInvokes`, through `_invoke_function`, the one Invoke
-  `rules.py` allows) whose events are `sent`, `lines` (`_LineWatch`: the lines feed, `feeds.py`'s `since=` the moment it
-  was sent, every `LINES_EVERY`, the runs that began since, `runs_since`), then `invoked` (`InvokePage`: `invoke_verdict`,
-  `invoke_passing`, `invoke_command`, the run as `run_json`) or a `note`. The page is `web/src/ui/lambda/InvokeTab.tsx`,
-  pure side `lib/invoke.ts`; demo.py's Invoke writes its lines to moto's logs, and with
-  `AWS_ANALYZER_DEMO_INVOKE_SECONDS` (redesign's serve.py) takes that long.
+- `lambda_invoke.py`, `invoke_calls.py`: a function's Invoke tab, where many calls run side by side (routes in
+  `invoke_routes.py`, imported on first use): `GET /api/lambda_functions/functions/<name>/invoke/setup` (`InvokeSetup`:
+  what it can run, `$LATEST`, aliases and versions, and the events to start from,
+  `lambda_functions/analysis/invoke_story.py`'s `starting_events`: the ones its runs logged, ones shaped like its
+  triggers, the samples), `POST .../invoke` (queues a call, 400 for an event that can't be sent, 409 when `WAITING_MOST`
+  wait), `GET .../invoke/calls?board=&after=` (what changed on the function's board since the page last looked) and
+  `DELETE .../calls[/<number>]` (forgets the ones over; takes back one still waiting). `LambdaCalls` keeps a
+  `FunctionCalls` per function in memory, sends `CALLS_AT_ONCE` at a time on threads of its own (through
+  `_invoke_function`, the one Invoke `rules.py` allows), each also a `Job` with its errand. One thread per function
+  follows its log for them all (`follow_log`, the lines feed): Lambda names a call's run only in its answer, so
+  `match_runs` (pure) guesses by start time until then, which the page says, and after it the log's own lines, with
+  their times, replace the answer's tail (`SETTLES_WITHIN`). An answered call is an `InvokePage` (`invoke_verdict`,
+  `invoke_passing`, `invoke_command`, the run as `run_json`). The page is `web/src/ui/lambda/InvokeTab.tsx` over
+  `ui/lambda/invoke/`: `Inputs.tsx` (named events in tabs, kept per function, pure side `lib/invokeInputs.ts`),
+  `Monitor.tsx` (a row per call on one clock, one call's log or all of them as one stream, pure side
+  `lib/invokeCalls.ts`), `useCalls.ts` and `CallDetails.tsx` (the picked call, pure side `lib/invoke.ts`); demo.py's
+  Invoke writes its lines to moto's logs, and with `AWS_ANALYZER_DEMO_INVOKE_SECONDS` (redesign's serve.py) takes that
+  long.
 - `lambda_run.py`: one Lambda run's page (`#/lambda_functions/@run/<request id>?function=<name>&at=<when>&region=`,
   `web/src/ui/lambda/run/`, loaded with import() on first open, pure side `lib/runPage.ts`), routes in `run_routes.py`,
   imported on first use: `GET /api/lambda_functions/functions/<name>/runs/<request id>` (`RunPage`: the run whole, its
@@ -2226,7 +2234,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   start from, the one of the execution to start again first) and `POST` of the same path (one StartExecution per click,
   through `stepfunctions/start.py`'s `ExecutionStarter`, on a client that never retries; 409 for a name that's taken),
   drawn by `StartTab.tsx` (pure side `lib/startExecution.ts`), which then follows the execution by reading it every 3 s;
-  *Start again* on an execution opens it. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
+  *Start again* on an execution opens it. A Lambda step's *Run it again with this event* (`InvokeAgain.tsx`) opens the
+  function's Invoke tab with the step named in the address (`lib/invokeAgain.ts`, pure), which reads its event from
+  `sfn_step_event.py`'s `GET /api/stepfunctions/step-event` over the pure `stepfunctions/analysis/run_again.py` (the event
+  as sent, the alias called, why not, `was_caught`: a redrive never comes back to a caught error) and sets then beside
+  now (`ui/lambda/FromExecution.tsx`); nothing is invoked until the user clicks. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
   Compare is `sfn_compare.py`'s `GET /api/stepfunctions/compare?machine=&ref=&other=&days=&started=` (`ComparisonView`,
   read by `ExecutionReads.compare`: beside `other`, else the last that succeeded before it), over the pure
   `stepfunctions/analysis/compare.py` (`compare_executions`, `comparison_verdict`: a state that never finished is

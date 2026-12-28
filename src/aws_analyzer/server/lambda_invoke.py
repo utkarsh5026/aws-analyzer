@@ -1,54 +1,39 @@
 """
-A Lambda function's Invoke tab: run it once with an event and watch it run. The one thing the page does that changes
-something, so it's what the page's user asks for, once per click, and nothing else calls it.
+A Lambda function's Invoke tab: run it with events and watch each run. The one thing the page does that changes a
+function's world, so it's what the page's user asks for, once per click, and nothing else calls it.
 
 - GET /api/lambda_functions/functions/<name>/invoke/setup: what the tab starts from (`invoke_setup`): the versions
   and aliases it can run, and the events it can start from (`starting_events`: the ones its newest failed and good
   runs logged, one shaped like each thing that calls it, the usual samples).
-- POST /api/lambda_functions/functions/<name>/invoke: the call, as a job (jobs.py) whose events are 'sent' (the
-  moment the call left), 'lines' (the runs that began since, as the lines feed reads them every LINES_EVERY seconds
-  while the call is under way: feeds.py's lambda_functions/lines from that moment), 'invoked' (the call as the tab
-  draws it: `InvokePage`), 'note' and 'done'. A run's lines reach CloudWatch Logs a few seconds after they're written,
-  so a short run is over before any arrive and only the answer's own lines show; a long one shows them as it goes.
-  Lambda doesn't say which run is the call's until it answers, so a 'lines' run is one that began after the call was
-  sent; the answer names its own.
+- The calls themselves, several side by side, are invoke_calls.py's; here is one of them as the tab draws it
+  (`invoke_page`) and as its notification says it (`invoke_outcome`).
 
-A call can't be taken back once it's sent, so the job has no Stop, and one call per function runs at a time.
+A run's lines reach CloudWatch Logs a few seconds after they're written, so a short run is over before any arrive and
+only the answer's own lines show; a long one shows them as it goes.
 """
 
 from __future__ import annotations
 
-import logging
-import threading
-import traceback
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from botocore.exceptions import BotoCoreError, ClientError
-
 from .._kit.datasets import json_value
-from .._kit.errors import _aws_refusal, _error_code
 from .._kit.fmt import _utcnow
 from ..lambda_functions.analysis.causes import Verdict
 from ..lambda_functions.analysis.invoke import (
-    MAX_EVENT_BYTES, Invoked, event_payload, invoke_findings, xray_trace,
+    MAX_EVENT_BYTES, Invoked, invoke_findings, xray_trace,
 )
 from ..lambda_functions.analysis.invoke_story import (
     StartingEvent, invoke_command, invoke_passing, invoke_verdict, starting_events,
 )
 from ..lambda_functions.analyzer import LambdaAnalyzer
-from ..lambda_functions.models import Function
-from .feeds import FEEDS
-from .jobs import DONE, FAILED, Job
-from .notifications.errands import INVOKE, Errand, Outcome
+from .notifications.errands import Outcome
 from .page_parts import PageFinding, page_findings
 from .runs import run_json
 
-log = logging.getLogger("aws_analyzer.server")
 SERVICE = "lambda_functions"
-LINES_EVERY = 2.0
 RECENT_RUNS = timedelta(hours=6)
 RECENT_LINES = 2_000
 ANSWER_MOST = 200_000
@@ -58,14 +43,14 @@ LATEST = "$LATEST"
 
 class CantInvoke(ValueError):
     """
-    A call that can't be made: an event that can't be sent, or one already under way for the function. The message
-    says which, in words for the page.
+    A call that can't be made: an event that can't be sent, or one too many. The message says which, in
+    words for the page.
     """
 
 
 class InvokeBusy(CantInvoke):
     """
-    A call to the same function is still under way.
+    Too many calls to the function wait for their turn already.
     """
 
 
@@ -218,7 +203,7 @@ class InvokeAsked:
     dry_run: bool = False
 
 
-def _moment(text: str) -> datetime | None:
+def moment_of(text: str) -> datetime | None:
     try:
         return datetime.fromisoformat(text.replace("Z", "+00:00"))
     except (AttributeError, ValueError):
@@ -233,7 +218,7 @@ def runs_since(sample: dict[str, Any], sent: datetime) -> dict[str, Any]:
     after = sent - SENT_SLACK
 
     def is_after(started: str) -> bool:
-        moment = _moment(started)
+        moment = moment_of(started)
         return moment is not None and moment >= after
 
     runs = [run for run in sample.get("runs", []) if is_after(run.get("start", ""))]
@@ -241,42 +226,7 @@ def runs_since(sample: dict[str, Any], sent: datetime) -> dict[str, Any]:
     return {"read_at": sample.get("read_at"), "runs": runs, "running": running}
 
 
-class _LineWatch:
-    """
-    The lines feed read every LINES_EVERY seconds on a thread of its own while the call is under way, each read's runs
-    that began since the call was sent added to the job as a 'lines' event. A read that fails ends the watch with a
-    note; the call goes on.
-    """
-
-    def __init__(self, job: Job, core: LambdaAnalyzer, fn: Function, sent: datetime):
-        self.job, self.core, self.fn, self.sent = job, core, fn, sent
-        self.done = threading.Event()
-        self.thread = threading.Thread(target=self._watch, name="aa-invoke-lines", daemon=True)
-
-    def __enter__(self) -> _LineWatch:
-        self.thread.start()
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        self.done.set()
-        self.thread.join(timeout=LINES_EVERY * 2)
-
-    def _watch(self) -> None:
-        feed = FEEDS[(SERVICE, "lines")]
-        since = json_value(self.sent)
-        try:
-            read = feed.make(self.core, {"name": self.fn.arn or self.fn.name, "since": since})
-            while not self.done.wait(LINES_EVERY):
-                shown = runs_since(read(), self.sent)
-                if shown["runs"] or shown["running"]:
-                    self.job.add("lines", shown)
-        except (ClientError, BotoCoreError) as exc:
-            code = _error_code(exc) if isinstance(exc, ClientError) else type(exc).__name__
-            self.job.add("note", {"text": f"Couldn't follow its log while it ran ({code}): its lines come with the "
-                                          "answer.", "level": "info"})
-
-
-def _function_page(name: str, region: str, tab: str) -> str:
+def function_page(name: str, region: str, tab: str) -> str:
     asked = {"tab": tab, **({"region": region} if region else {})}
     return f"#/{SERVICE}/@function/{quote(name, safe='')}?{urlencode(asked)}"
 
@@ -293,92 +243,3 @@ def invoke_outcome(page: InvokePage) -> Outcome:
     has_run = page.run is not None and page.started is not None
     return Outcome(not page.ok, f"{page.function}: {page.verdict.headline}", page.verdict.detail,
                    href=_run_page(page) if has_run else "", action="See its run" if has_run else "Open it")
-
-
-class LambdaInvokes:
-    """
-    The page's calls to Lambda functions, each run as a job on the runner's board, one at a time per function.
-    """
-
-    def __init__(self, runner: Any):
-        self.runner = runner
-        self._under_way: set[str] = set()
-        self._lock = threading.Lock()
-
-    def setup(self, name: str, region: str | None = None) -> InvokeSetup:
-        return invoke_setup(self.runner.core(SERVICE), name, region)
-
-    def start(self, asked: InvokeAsked) -> Job:
-        """
-        Starts the call as a job and returns it at once. CantInvoke first, before anything is sent, for an event that
-        can't be sent; InvokeBusy while a call to the same function is under way.
-        """
-        try:
-            payload = event_payload(asked.event)
-        except ValueError as exc:
-            raise CantInvoke(str(exc)) from exc
-        key = f"{asked.region or ''}|{asked.name}"
-        with self._lock:
-            if key in self._under_way:
-                raise InvokeBusy(f"{asked.name} is still running the last call: wait for its answer.")
-            self._under_way.add(key)
-        job = Job(SERVICE, "invoke", f"invoke({asked.name!r}, event)", {"name": asked.name},
-                  errand=None if asked.dry_run else Errand(
-                      INVOKE, SERVICE, f"Call to {asked.name}", _function_page(asked.name, asked.region or "", "invoke"),
-                      thing=f"function|{asked.name}"))
-        try:
-            self.runner.jobs.start(job, lambda started: self._call(started, asked, payload, key))
-        except BaseException:
-            self._release(key)
-            raise
-        return job
-
-    def _release(self, key: str) -> None:
-        with self._lock:
-            self._under_way.discard(key)
-
-    def _call(self, job: Job, asked: InvokeAsked, payload: bytes, key: str) -> None:
-        """
-        The call's work, on a job's worker thread: the function read, the call sent with its log followed meanwhile,
-        then the call as the tab draws it; a note instead when AWS refused it.
-        """
-        core: LambdaAnalyzer = self.runner.core(SERVICE)
-        state = DONE
-        try:
-            ref = f"{asked.name}:{asked.qualifier}" if asked.qualifier and asked.qualifier != LATEST else asked.name
-            _, qualifier, _ = core.locate(ref, asked.region)
-            fn = core.function(ref, region=asked.region)
-            sent = datetime.now(timezone.utc)
-            job.add("sent", {"at": json_value(sent), "function": fn.name, "qualifier": qualifier or LATEST,
-                             "dry_run": asked.dry_run, "timeout_s": fn.timeout})
-            with _LineWatch(job, core, fn, sent) if not asked.dry_run else _NoWatch():
-                invoked = core._invoke_function(fn, payload, qualifier=qualifier, dry_run=asked.dry_run)
-            page = invoke_page(invoked)
-            job.outcome = invoke_outcome(page)
-            job.add("invoked", {"page": json_value(asdict(page))})
-        except ClientError as exc:
-            state = FAILED
-            job.add("note", {"text": _aws_refusal(exc), "level": "warn"})
-        except BotoCoreError as exc:
-            state = FAILED
-            job.add("note", {"text": f"AWS couldn't be reached ({type(exc).__name__}).", "level": "warn"})
-        except Exception as exc:  # noqa: BLE001 - the server's guard: the page gets a note, the log the traceback
-            state = FAILED
-            log.error("lambda invoke failed:\n%s", traceback.format_exc())
-            job.add("note", {"text": f"The call stopped with {type(exc).__name__}: {exc}. The details are in the "
-                                     "terminal running aws-analyzer serve.", "level": "warn"})
-        finally:
-            self._release(key)
-            job.finish(state)
-
-
-class _NoWatch:
-    """
-    A dry run's watch: it runs nothing, so there's nothing to follow.
-    """
-
-    def __enter__(self) -> _NoWatch:
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        return None

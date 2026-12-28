@@ -236,6 +236,26 @@ def _type_a_token(page: Any) -> None:
     page.locator(".aa-test-form input[type=password]").fill(_token_for(24), timeout=READ_WITHIN_MS)
 
 
+def _invoke_three(page: Any) -> None:
+    """
+    Three named events on the Invoke tab: the one without a customer sent first, then all three beside it.
+    """
+    editor = page.locator(".aa-iv-editor .cm-content")
+    orders = {"Order 42": '{\n  "order_id": 42,\n  "customer_id": "c-1007"\n}',
+              "Order 43": '{\n  "order_id": 43,\n  "customer_id": "c-2210"\n}', "No customer": '{\n  "order_id": 44\n}'}
+    for number, (name, event) in enumerate(orders.items()):
+        if number:
+            page.locator(".aa-iv-new").click()
+        editor.fill(event, timeout=READ_WITHIN_MS)
+        page.locator(".aa-iv-rename").click()
+        page.locator(".aa-iv-name").fill(name)
+        page.locator(".aa-iv-name").press("Enter")
+    page.locator(".aa-iv-go:enabled").click(timeout=READ_WITHIN_MS)
+    page.wait_for_timeout(RUNNING_FOR * 1000 - 2_500)
+    page.locator(".aa-iv-all").click()
+    page.wait_for_timeout(5_000)
+
+
 def _make_news(page: Any) -> None:
     """
     Three things that end while the home page is open: a failed call, an execution and an agent's answer.
@@ -339,6 +359,7 @@ FIGURES = (
     Figure("code-editor", f"{FN}?tab=code&file=etl.py&line=22&editor=1&beside=db.py"),
     Figure("changes", f"{FN}?tab=changes"),
     Figure("changes-code", f"{FN}?tab=changes&file=etl.py", (scroll_to("text=Open in Code", 130),)),
+    Figure("invoke", f"{FN}?tab=invoke", (_invoke_three,), height=1160),
     Figure("errors", f"{FN}?tab=errors&since=24h", height=1300),
     Figure("logs", "#/cloudwatch_logs/lines", height=1400),
     Figure("logs-request", "#/cloudwatch_logs/lines?since=24h&q=5b0c9d1e-7a34-4f0e-9c55-0a1b2c3d4e5f",

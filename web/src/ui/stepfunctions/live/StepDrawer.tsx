@@ -13,6 +13,7 @@ import { Icon } from "../../Icon";
 import { GHOST, QUIET } from "../../look";
 import { useRead } from "../../useRead";
 import { DataBox, PartHead } from "../ExecutionParts";
+import { InvokeAgain, WhyNotAgain } from "../InvokeAgain";
 import type { Watch } from "./useWatch";
 
 const DRAWER = [
@@ -85,6 +86,12 @@ function Data({ step, address }: { step: LiveStep; address: string }) {
   if (!detail) return <p class={QUIET}>Its input and output aren't among the steps read.</p>;
   return (
     <>
+      {detail.again ? (
+        <div>
+          <InvokeAgain view={read.data} step={detail} />
+          <WhyNotAgain step={detail} />
+        </div>
+      ) : null}
       <DataBox title="Input" text={detail.input} cut={detail.cut} empty="The history kept no input for it." />
       <DataBox
         title="Output"
