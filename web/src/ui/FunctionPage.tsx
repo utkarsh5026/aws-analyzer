@@ -151,7 +151,12 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
   if (tab.key === COST_TAB) return <CostTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === CHANGES_TAB)
     return <LazyChangesTab key={route.name} service={service} name={route.name} args={route.args} />;
-  if (tab.key === INVOKE_TAB) return <InvokeTab key={route.name} service={service} name={route.name} />;
+  if (tab.key === INVOKE_TAB) {
+    const { execution = "", step = "" } = route.args;
+    return (
+      <InvokeTab key={`${route.name}|${execution}|${step}`} service={service} name={route.name} args={route.args} />
+    );
+  }
   if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
   return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;
 }

@@ -1,0 +1,1 @@
+import{Pi as e,Wf as t,cv as n,uv as r}from"./main-f57zf_af.js";r();function i({role:r}){return r?e(`a`,{href:t(r.split(`/`).at(-1)??r),children:e(`code`,{children:r})}):e(n,{children:`none`})}export{i as t};
