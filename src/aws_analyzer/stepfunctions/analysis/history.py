@@ -193,6 +193,8 @@ def _scheduled(step: StepRun, event: dict[str, Any], details: dict[str, Any]) ->
             step.function_region = arn_region(parameters["FunctionName"]) or details.get("region", "")
     elif resource.startswith("arn:aws:lambda:"):
         step.resource = resource
+        is_cut = (details.get("inputDetails") or {}).get("truncated")
+        step.event = "" if is_cut else details.get("input") or ""
         step.function = lambda_name(resource)
         step.function_region = arn_region(resource) or ""
     else:

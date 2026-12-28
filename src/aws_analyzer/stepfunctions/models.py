@@ -286,7 +286,8 @@ class StepRun:
     """
     One state an execution entered: its type, when it was entered and left, its attempts (tasks only), the Lambda
     function it called, its input and output, and how it went: 'ok', 'failed', 'running' (never left), or 'ended'
-    (a Fail or Succeed state). items is a Map's item count, and parameters the JSON a task's last try sent. id is
+    (a Fail or Succeed state). items is a Map's item count, parameters the JSON a task's last try sent and
+    event what a task naming a Lambda function's ARN sent it ('' when the history cut it short). id is
     its place in the history (its StateEntered event's id), parent the id of the Map or Parallel it ran inside (0 at
     the top level) and iteration which of a Map's items it worked on, from 0 (None outside a Map).
     """
@@ -307,6 +308,7 @@ class StepRun:
     items: int | None = None
     depth: int = 0
     parameters: str = ""
+    event: str = ""
     id: int = 0
     parent: int = 0
     iteration: int | None = None

@@ -2228,7 +2228,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   start from, the one of the execution to start again first) and `POST` of the same path (one StartExecution per click,
   through `stepfunctions/start.py`'s `ExecutionStarter`, on a client that never retries; 409 for a name that's taken),
   drawn by `StartTab.tsx` (pure side `lib/startExecution.ts`), which then follows the execution by reading it every 3 s;
-  *Start again* on an execution opens it. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
+  *Start again* on an execution opens it. A Lambda step's *Run it again with this event* (`InvokeAgain.tsx`) opens the
+  function's Invoke tab with the step named in the address (`lib/invokeAgain.ts`, pure), which reads its event from
+  `sfn_step_event.py`'s `GET /api/stepfunctions/step-event` over the pure `stepfunctions/analysis/run_again.py` (the event
+  as sent, the alias called, why not, `was_caught`: a redrive never comes back to a caught error) and sets then beside
+  now (`ui/lambda/FromExecution.tsx`); nothing is invoked until the user clicks. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
   Compare is `sfn_compare.py`'s `GET /api/stepfunctions/compare?machine=&ref=&other=&days=&started=` (`ComparisonView`,
   read by `ExecutionReads.compare`: beside `other`, else the last that succeeded before it), over the pure
   `stepfunctions/analysis/compare.py` (`compare_executions`, `comparison_verdict`: a state that never finished is

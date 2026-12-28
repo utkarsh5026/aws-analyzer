@@ -74,6 +74,11 @@ export function renamed(inputs: Inputs, id: number, name: string): Inputs {
   return changed(inputs, id, { name: freeName(inputs, name, id), isNamed: true });
 }
 
+/** The input `id` with this event, opened: a step's event put back as it was sent. */
+export function putBack(inputs: Inputs, id: number, event: string): Inputs {
+  return { ...changed(inputs, id, { event }), open: id };
+}
+
 /** The input a call was sent with opened again, or put back as a new one when its event has been edited since. */
 export function withCallsInput(inputs: Inputs, label: string, event: string): Inputs {
   const same = inputs.list.filter((each) => each.event === event);

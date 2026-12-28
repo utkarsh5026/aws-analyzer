@@ -5,6 +5,7 @@ import {
   keepInputs,
   keptInputs,
   openInput,
+  putBack,
   renamed,
   withCallsInput,
   withEvent,
@@ -51,6 +52,12 @@ describe("the inputs", () => {
     const one = withoutInput(two, two.open);
     expect(openInput(one).name).toBe("A");
     expect(withoutInput(one, one.open)).toBe(one);
+  });
+
+  it("put an event back as it was, opening its input", () => {
+    const inputs = withInput(withInput(NONE, "LoadOrders", '{"edited":1}'), "B");
+    const first = inputs.list[0]?.id ?? 0;
+    expect(openInput(putBack(inputs, first, '{"a":1}'))).toMatchObject({ name: "LoadOrders", event: '{"a":1}' });
   });
 
   it("bring back what a call was sent, as a new input once it was edited", () => {

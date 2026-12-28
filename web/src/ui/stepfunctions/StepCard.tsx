@@ -10,6 +10,7 @@ import { lambdaRunRoute } from "../../lib/apiTabs";
 import { startedExecutionRoute } from "../../lib/callees";
 import type { DayWindow } from "../../lib/dayWindow";
 import { isUnsuccessful, retriesOf, toneOf } from "../../lib/executions";
+import { invokeAgainPage } from "../../lib/invokeAgain";
 import { secondsWords } from "../../lib/machinePage";
 import { pageRoute } from "../../lib/route";
 import { Command } from "../apigateway/TabParts";
@@ -19,6 +20,7 @@ import { GHOST, QUIET } from "../look";
 import { GROUP, type VerdictLink } from "../overview/Parts";
 import { CalleeName } from "./CalleeName";
 import { InputOutput, PartHead, StatusPill } from "./ExecutionParts";
+import { InvokeAgain, WhyNotAgain } from "./InvokeAgain";
 
 const TRY = [
   "aa-sfn-try tw:flex tw:items-start tw:gap-2.5 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:text-[.8rem]",
@@ -65,11 +67,13 @@ function LambdaRun({ view, step }: { view: ExecutionView; step: StepDetail }) {
   return (
     <div>
       <PartHead title={`${step.function}'s run`}>
+        <InvokeAgain view={view} step={step} />
         <a class={GHOST} href={route}>
           {step.request_id ? "Open in Logs" : "Open the function"}
           <Icon of={ExternalLink} size={12} />
         </a>
       </PartHead>
+      <WhyNotAgain step={step} />
       {isFailed && view.lambda_run ? <RunLog run={view.lambda_run} /> : null}
       {isFailed && !view.lambda_run && view.lambda_note ? (
         <p class={QUIET}>{`Its log lines couldn't be shown here: ${view.lambda_note}.`}</p>
@@ -184,12 +188,14 @@ export function verdictLinks(view: ExecutionView, days: DayWindow, compareHref: 
 
 function causeLinks(view: ExecutionView, days: DayWindow): VerdictLink[] {
   const failed = view.marks.failed_step;
+  const step = failed ? view.steps.findLast((each) => each.name === failed.state) : undefined;
+  const again = step ? invokeAgainPage(view, step) : "";
   if (failed?.function && failed.request_id) {
-    return [
+    const links = [
       { label: "Open the Lambda run", href: lambdaRunRoute(failed.function, failed.request_id), isPrimary: true },
     ];
+    return again ? [...links, { label: `Run ${failed.function} again`, href: again, isPrimary: false }] : links;
   }
-  const step = failed ? view.steps.findLast((each) => each.name === failed.state) : undefined;
   const started = step?.calls.map((callee) => startedExecutionRoute(callee, days)).find(Boolean);
   return started ? [{ label: "Open the execution it started", href: started, isPrimary: true }] : [];
 }
