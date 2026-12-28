@@ -17,7 +17,7 @@ Step Functions opens on every state machine in the region, the failing ones firs
 
 A line per state machine: its name, type and how many states it has, its status in a word or two (Failing, Not run, Worth a look or Healthy), then the executions started, the share that didn't succeed, the average run time and what it costs a month, over the last 7 days.
 
-It reads in two steps, so the names show at once: first the state machines and their definitions, then CloudWatch's numbers. A warning its definition alone gives, like a callback with no timeout, shows after the first. The server keeps what it read for 5 minutes; ↻ Read again reads it afresh. It reads the server's own region, the one each state machine's page reads.
+It reads in two steps, so the names show at once: first the state machines and their definitions, then CloudWatch's numbers. A warning its definition alone gives, like a callback with no timeout, shows after the first. A list read over a minute ago is read again when you come back to it; ↻ Read again reads it at once. It reads the server's own region, the one each state machine's page reads.
 
 - **The views** show all of them, the ones worth a look or the healthy ones, and, when any is, the Express ones, those that keep no execution logs, or those that didn't run.
 - **The search** keeps the state machines with every word you type in their name, description, type or the Lambda functions they call.

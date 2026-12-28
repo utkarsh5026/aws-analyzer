@@ -54,7 +54,7 @@ from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "stepfunctions"
-PAGE_KEPT = 120
+PAGE_KEPT = 30
 MOST_DAYS = 30
 RECENT_EXECUTIONS = 20
 MARKS = ("failures", "timings", "execution")
@@ -298,6 +298,16 @@ class MachineRead:
     until: date | None = None
 
 
+def _metrics_note(metrics_read: int, until: date | None) -> str:
+    """
+    How many metrics the numbers took, and why they can be behind the executions listed beside them.
+    """
+    words = f"Read {metrics_read:,} CloudWatch metrics for its numbers."
+    if until is not None:
+        return words
+    return f"{words} CloudWatch counts an execution a few minutes after it ends, so the newest ones may not be in them yet."
+
+
 def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime, region: str) -> MachinePage:
     """
     The page, from what was read (pure), the prices, when it was read and its region.
@@ -305,7 +315,7 @@ def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime,
     machine, numbers, recent, metrics_read, read_errors = (read.machine, read.numbers, read.recent, read.metrics_read,
                                                            read.read_errors)
     overview = machine_overview(machine, numbers)
-    notes = [f"Read {metrics_read:,} CloudWatch metrics for its numbers."] if metrics_read else []
+    notes = [_metrics_note(metrics_read, read.until)] if metrics_read else []
     if recent is not None and recent.note:
         notes.append(recent.note)
     return MachinePage(
@@ -397,6 +407,14 @@ def _read_error(exc: Exception) -> str:
     return _error_code(exc) if isinstance(exc, ClientError) else type(exc).__name__
 
 
+def is_still_running(read: Any) -> bool:
+    """
+    Whether what was read is one execution still running, which has moved on by the next look, so it's never kept.
+    """
+    execution = getattr(read, "execution", None)
+    return isinstance(execution, PageExecution) and execution.status == "RUNNING"
+
+
 @dataclass
 class _Kept:
     value: Any
@@ -420,8 +438,18 @@ class MachinePages:
             if kept is not None and not refresh and time.monotonic() - kept.read_at < PAGE_KEPT:
                 return kept.value
             value = read()
-            self._kept[key] = _Kept(value, time.monotonic())
+            if not is_still_running(value):
+                self._kept[key] = _Kept(value, time.monotonic())
+            else:
+                self._kept.pop(key, None)
             return value
+
+    def forget(self) -> None:
+        """
+        Drops what's kept, so the next read has the execution just started.
+        """
+        with self._lock:
+            self._kept.clear()
 
     def page(self, name: str, *, days: int = 7, until: date | None = None, refresh: bool = False) -> MachinePage:
         """

@@ -2252,6 +2252,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
   drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (a new kind adds its line here and in `lib/links.ts`).
+  **Every part of a page tells of the same moment**: `ui/useRead.ts` keeps each answer under the address without its
+  `refresh=true` (the pure `lib/readStore.ts`), and Step Functions' *Read again* is `readAfresh(STEPFUNCTIONS_READS)`,
+  which marks all of its reads out of date: what's on the page is read again at once with `refresh=true`, the rest when
+  it's shown. `useUpToDate.ts` calls it too, for what's over a minute old (`lib/freshness.ts`) and when the list and an
+  open execution disagree. On the server a running execution is never kept, and a start drops everything kept.
 - `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
   loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
   `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,

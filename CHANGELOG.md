@@ -88,6 +88,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🔀 **Browser: a state machine's page no longer mixes old and new data**
+  - *Read again* reads every part of the page at once (the numbers, the graph, the executions, the one that's open), and the old data doesn't come back when you change tabs.
+  - What was read over a minute ago is read again when you come back to it, and an execution that was still running is always read again.
+  - On every service's page, going back after *Read again* now shows what it read, not what was there before it.
 - 🤖 **Agent: one you're done with no longer stays in memory** ([#582](https://github.com/utkarsh5026/aws-analyzer/pull/582))
   - Python kept every agent, with its AWS clients, until the process ended, so making many in one notebook or `aws-analyzer serve` added up.
 

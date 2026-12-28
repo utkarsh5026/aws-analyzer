@@ -11,7 +11,7 @@ import { ApiError, api } from "../../api/client";
 import type { ExecutionView, MachinePage, StartedExecution, StartSetup } from "../../api/stepfunctions";
 import type { DayWindow } from "../../lib/dayWindow";
 import { executionPage } from "../../lib/executionPage";
-import { executionsAddress } from "../../lib/executions";
+import { STEPFUNCTIONS_READS } from "../../lib/freshness";
 import { byteWords, checkEvent } from "../../lib/invoke";
 import { statusWords } from "../../lib/machinePage";
 import {
@@ -33,7 +33,7 @@ import { B_NOTE, CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from
 import { Trouble } from "../nim/Said";
 import { BUTTON, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
-import { forgetReads, useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { StatusPill } from "./ExecutionParts";
 import { WaterfallRows } from "./Waterfall";
 
@@ -62,7 +62,7 @@ function wordsOf(problem: unknown): string {
 }
 
 /** Starts an execution, one at a time and never twice for a double click; the one started last. */
-function useStart(machine: string, days: DayWindow) {
+function useStart(machine: string) {
   const [started, setStarted] = useState<StartedExecution | null>(null);
   const [problem, setProblem] = useState("");
   const [isStarting, setStarting] = useState(false);
@@ -78,8 +78,7 @@ function useStart(machine: string, days: DayWindow) {
     setStarted(null);
     try {
       setStarted(await api<StartedExecution>(startAddress(machine), { input, name }));
-      forgetReads(executionsAddress(machine, days).split("?")[0] ?? "");
-      forgetReads(startAddress(machine));
+      readAfresh(STEPFUNCTIONS_READS);
     } catch (failure) {
       setProblem(wordsOf(failure));
     } finally {
@@ -110,7 +109,10 @@ function useFollowed(machine: string, started: StartedExecution, isKept: boolean
       }
       if (isGone) return;
       if (seen) setView(seen);
-      if (hasEnded(seen)) return;
+      if (hasEnded(seen)) {
+        readAfresh(STEPFUNCTIONS_READS);
+        return;
+      }
       if (Date.now() < until) timer = window.setTimeout(look, FOLLOW_EVERY_MS);
       else setStopped("Stopped following it after 10 minutes. It goes on: open it to see where it is.");
     };
@@ -169,7 +171,7 @@ function Composer({ setup, days }: { setup: StartSetup; days: DayWindow }) {
   const [input, setInput] = useState(() => openingInput(setup));
   const [picked, setPicked] = useState("");
   const [name, setName] = useState("");
-  const { started, problem, isStarting, start } = useStart(setup.machine, days);
+  const { started, problem, isStarting, start } = useStart(setup.machine);
   const inUse = inputInUse(setup, input, picked);
   const check = checkEvent(input, setup.max_input_bytes, "Step Functions");
   const badName = nameProblem(name, setup.max_name_chars);

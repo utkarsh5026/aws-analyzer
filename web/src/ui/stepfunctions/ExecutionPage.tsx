@@ -33,6 +33,7 @@ import {
   viewOf,
 } from "../../lib/executionPage";
 import { noOutputWords, pickedStep, startedWords, stepNamed, tookSeconds } from "../../lib/executions";
+import { STEPFUNCTIONS_READS } from "../../lib/freshness";
 import {
   executionRoute,
   machineLabelFor,
@@ -62,7 +63,7 @@ import {
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { TellWhenFinished } from "../watch/TellMe";
 import { CompareView } from "./CompareView";
 import { InputOutput, RunningMark, StatusPill } from "./ExecutionParts";
@@ -70,6 +71,7 @@ import { LiveLogs } from "./live/LiveLogs";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
 import { useMachineActions } from "./useMachineActions";
+import { useStillRunning, useUpToDate } from "./useUpToDate";
 import { WaterfallRows } from "./Waterfall";
 
 const GRAPH_HEIGHT = "clamp(420px, calc(100vh - 262px), 860px)";
@@ -416,7 +418,7 @@ function StepsTab({ route, view, read, offered, onRead }: StepsProps) {
       <Controls route={route} view={view} reading={read.reading} onRead={onRead} />
       {read.error ? <Trouble>{`Couldn't read ${route.name}: ${read.error}`}</Trouble> : null}
       {!view && read.reading ? <Waiting service="stepfunctions">Reading its history, step by step…</Waiting> : null}
-      {view ? <Body key={view.read_at} view={view} route={route} offered={offered} /> : null}
+      {view ? <Body key={view.execution.arn} view={view} route={route} offered={offered} /> : null}
     </>
   );
 }
@@ -424,12 +426,11 @@ function StepsTab({ route, view, read, offered, onRead }: StepsProps) {
 interface CompareTabProps {
   route: Route;
   view: ExecutionView | null;
-  readings: number;
   offered: Set<string>;
   onRead: () => void;
 }
 
-function CompareTab({ route, view, readings, offered, onRead }: CompareTabProps) {
+function CompareTab({ route, view, offered, onRead }: CompareTabProps) {
   const machine = route.args.machine ?? "";
   const days = daysOf(route.args);
   const execution = { name: route.name, arn: route.args.ref ?? "", start: route.args.started ?? null };
@@ -443,7 +444,6 @@ function CompareTab({ route, view, readings, offered, onRead }: CompareTabProps)
       <section class={OV_PANEL} aria-label="Beside another execution">
         <CompareView
           ask={{ machine, execution, other: route.args.other ?? "", days }}
-          readings={readings}
           onOther={(other) => location.replace(besideOther(route, other))}
           onState={openState}
           fixPlace={{
@@ -459,21 +459,26 @@ function CompareTab({ route, view, readings, offered, onRead }: CompareTabProps)
 
 /** The page of the execution `route` names. */
 export function ExecutionPage({ service, route }: { service: Service; route: Route }) {
-  const [readings, setReadings] = useState(0);
   const [liveStatus, setLiveStatus] = useState<string>();
   const [opened, setOpened] = useState("");
   const base = executionReadAddress(route);
   const isOnLogs = route.args.view === LOGS_VIEW || (!route.args.view && opened === LOGS_VIEW);
   const wanted = isOnLogs ? null : base;
-  const read = useRead<ExecutionView>(wanted && readings ? `${wanted}&refresh=true&n=${readings}` : wanted);
+  const read = useRead<ExecutionView>(wanted);
   const view = read.data;
   const status = liveStatus ?? view?.execution.status;
   const tab = route.args.view ? viewOf(route, status) : opened || viewOf(route, status);
   useLayoutEffect(() => {
     if (tab && !opened) setOpened(tab);
   }, [tab, opened]);
+  useStillRunning(base ?? "", view);
+  useUpToDate(view?.read_at, `${base} ${tab}`);
+  useLayoutEffect(() => {
+    if (liveStatus) readAfresh(STEPFUNCTIONS_READS);
+  }, [liveStatus]);
   const machine = view?.machine ?? route.args.machine ?? "";
   const actions = useMachineActions(service, [machine], daysOf(route.args));
+  const readItAgain = () => readAfresh(STEPFUNCTIONS_READS);
   return (
     <ActionsContext.Provider value={actions}>
       <Head service={service} route={route} view={view} status={status} tab={tab} />
@@ -487,21 +492,9 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
         {base && tab === LOGS_VIEW ? (
           <LiveLogs key={route.name} route={route} onStatus={setLiveStatus} />
         ) : base && tab === COMPARE_VIEW ? (
-          <CompareTab
-            route={route}
-            view={view}
-            readings={readings}
-            offered={actions.offered}
-            onRead={() => setReadings(readings + 1)}
-          />
+          <CompareTab route={route} view={view} offered={actions.offered} onRead={readItAgain} />
         ) : (
-          <StepsTab
-            route={route}
-            view={view}
-            read={read}
-            offered={actions.offered}
-            onRead={() => setReadings(readings + 1)}
-          />
+          <StepsTab route={route} view={view} read={read} offered={actions.offered} onRead={readItAgain} />
         )}
       </div>
     </ActionsContext.Provider>

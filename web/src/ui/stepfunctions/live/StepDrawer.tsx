@@ -82,7 +82,7 @@ function Data({ step, address }: { step: LiveStep; address: string }) {
   const read = useRead<ExecutionView>(`${address}&refresh=true&n=${step.id}-${step.status}`);
   const detail = read.data?.steps.find((each) => each.index === step.index);
   if (read.error) return <p class={QUIET}>{`Its input and output couldn't be read: ${read.error}`}</p>;
-  if (!read.data) return <p class={QUIET}>Reading its input and output…</p>;
+  if (!read.data || read.reading) return <p class={QUIET}>Reading its input and output…</p>;
   if (!detail) return <p class={QUIET}>Its input and output aren't among the steps read.</p>;
   return (
     <>

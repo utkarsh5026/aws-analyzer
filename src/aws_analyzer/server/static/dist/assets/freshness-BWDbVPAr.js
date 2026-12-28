@@ -1,0 +1,1 @@
+import{dm as e}from"./main-BZj4e7vT.js";var t=`api/${e}/`,n=6e4;function r(e,t){return t-Date.parse(e)>n}function i(e,t){return!t||t.arn!==e.arn||t.status===e.status?``:`${e.arn} ${e.status} ${t.status}`}export{i as n,r,t};

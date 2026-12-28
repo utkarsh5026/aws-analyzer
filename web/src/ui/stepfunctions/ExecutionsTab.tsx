@@ -445,6 +445,7 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
           {picked ? (
             <ExecutionInspector
               machine={page.machine.name}
+              listed={picked}
               address={executionAddress(page.machine.arn, picked)}
               graph={page.graph}
               before={stepThrough(kept, picked, -1)}
@@ -467,14 +468,12 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
 export function ExecutionsTab(props: {
   page: MachinePage;
   args: Record<string, string>;
-  readings: number;
   offered: Set<string>;
   pageFor: (action: Action) => string | null;
   labelFor: (action: Action) => string;
 }) {
-  const { page, args, readings } = props;
-  const base = executionsAddress(page.machine.name, page);
-  const read = useRead<Tab>(readings ? `${base}&refresh=true&n=${readings}` : base);
+  const { page, args } = props;
+  const read = useRead<Tab>(executionsAddress(page.machine.name, page));
   const tab = read.data;
   if (!page.machine.keeps_history) {
     return (
@@ -493,7 +492,6 @@ export function ExecutionsTab(props: {
           <VerdictPanel verdict={tab.verdict} links={[]} />
           <Strip tab={tab} />
           <Body
-            key={tab.read_at}
             tab={tab}
             page={page}
             args={args}
