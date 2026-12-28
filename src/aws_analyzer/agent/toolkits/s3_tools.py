@@ -44,6 +44,7 @@ from ..._kit.text import _clip
 from ..budget import Budget
 from ..results import _iso, _plain, _window, _with_permissions, hide_secrets, share_pct
 from .base import Toolkit
+from .s3_folders import _FindsFolders
 from .s3_listing import _metrics_read, _AsksFirst, listing_read
 from .s3_saving import DEFAULT_FILES, SAVE_READS, read_files, summarize_saved
 from .lambda_tools import _lambda_module
@@ -66,6 +67,7 @@ S3_TOOL_READS: dict[str, tuple[str, ...]] = {
                        "s3:GetAccountPublicAccessBlock", "cloudwatch:ListMetrics", "cloudwatch:GetMetricData"),
     "list_folder": ("s3:ListBucket",),
     "find_files": ("s3:ListBucket",),
+    "find_folders": ("s3:ListBucket",),
     "folder_summary": ("s3:ListBucket",),
     "file_info": ("s3:GetObject (HeadObject: its headers, never its content)", "s3:GetObjectTagging"),
     "preview_file": ("s3:GetObject (its first bytes; only with read_files=True)",),
@@ -928,7 +930,7 @@ def _triggers_summary(links: list[TriggerLink]) -> str:
             + (f"; {_plural(len(warned), 'link')} with warnings" if warned else ""))
 
 
-class S3Toolkit(_AsksFirst, Toolkit):
+class S3Toolkit(_FindsFolders, _AsksFirst, Toolkit):
     """
     The agent's tools for Amazon S3, reading through S3Analyzer: `analyzer` is one to use (else one is made on the
     agent's session). With the Lambda toolkit beside it, it also has s3_triggers, which reads Lambda through that
@@ -952,7 +954,7 @@ class S3Toolkit(_AsksFirst, Toolkit):
         "ListBucketInventoryConfigurations": "s3:GetInventoryConfiguration",
     }
     view = "S3View"
-    asks = frozenset({"find_files", "folder_summary", "save_s3_files"})
+    asks = frozenset({"find_files", "find_folders", "folder_summary", "save_s3_files"})
 
     def __init__(self, analyzer: Any = None, *, read_files: bool = False):
         super().__init__(analyzer)
@@ -1005,7 +1007,7 @@ class S3Toolkit(_AsksFirst, Toolkit):
 Amazon S3
 - Locations are 's3://bucket/prefix' (or 'bucket/prefix'). S3 tells upper from lower case: when nothing is there,
   use the close_folders or close_keys the tool gives, and say which one you read.
-- list_folder reads one level and is fast. find_files and folder_summary read every key under a location, up to
+- list_folder reads one level and is fast. find_files, find_folders ("which folders ...") and folder_summary read every key under a location, up to
   {budget.s3_keys:,} keys: give them the narrowest prefix you can (a date's folder rather than the whole bucket).
 {_contents_rule(self.read_files)}
 - A file's time is when it was last written: an overwritten file shows only its newest write, and a deleted file
@@ -1043,14 +1045,14 @@ S3 and Lambda together
 
     def tools(self) -> list[Callable[..., dict[str, Any]]]:
         """
-        find_buckets, bucket_details, list_folder, find_files, folder_summary and file_info, preview_file with
+        find_buckets, bucket_details, list_folder, find_files, find_folders, folder_summary and file_info, preview_file with
         read_files=True, s3_triggers when the agent has the Lambda toolkit too, and save_s3_files when it has a
         Python workspace: methods whose type hints and
         docstrings tell the model how to call them, each reading through S3Analyzer and returning a compact,
         JSON-ready summary.
         """
-        tools = [self.find_buckets, self.bucket_details, self.list_folder, self.find_files, self.folder_summary,
-                 self.file_info]
+        tools = [self.find_buckets, self.bucket_details, self.list_folder, self.find_files, self.find_folders,
+                 self.folder_summary, self.file_info]
         if self.read_files:
             tools.append(self.preview_file)
         if self.peer("lambda") is not None:

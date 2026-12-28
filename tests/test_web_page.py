@@ -3194,16 +3194,16 @@ def test_files_described_in_a_sentence_are_searched_for(page, served):
     page.locator(".aa-s3-describe").click()
     expect(page.locator("#aa-s3-words")).to_be_focused()
     page.locator(".aa-s3-describe-tries button").first.click()
-    expect(page.locator("#aa-s3-find")).to_have_value(".csv >1GB older:30d")
+    expect(page.locator(".aa-s3-terms")).to_contain_text("larger than 1.0 GB")
+    expect(page.locator("#aa-s3-words")).to_have_value(re.compile("^big csv files"))
     expect(page.locator(".aa-s3-scope button", has_text="Whole bucket")).to_have_attribute("aria-pressed", "true")
     note = page.locator(".aa-s3-described")
     expect(note).to_contain_text("Read big as over 1 GB, nobody has touched in a month as not changed in 30 days.")
     expect(_browser_rows(page)).to_have_count(2, timeout=SEARCH_WAIT)
     expect(_browser_rows(page).last.locator(".aa-s3-where")).to_have_text("orders/")
 
-    note.get_by_role("button", name="Change the words").click()
-    expect(page.locator("#aa-s3-words")).to_have_value(re.compile("^big csv files"))
-    page.press("#aa-s3-words", "Escape")
+    page.locator(".aa-s3-describe", has_text="Edit the search").click()
+    expect(page.locator("#aa-s3-find")).to_have_value(".csv >1GB older:30d")
     page.locator(".aa-s3-terms button[aria-label*='larger']").click()
     expect(page.locator("#aa-s3-find")).to_have_value(".csv older:30d")
     expect(note).to_have_count(0)
@@ -3213,7 +3213,6 @@ def test_folders_are_described_by_what_they_hold(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
     page.locator(".aa-s3-describe").click()
     page.locator(".aa-s3-describe-tries button", has_text="folders with a file changed").click()
-    expect(page.locator("#aa-s3-find")).to_have_value("has:newer:4h")
     expect(page.locator(".aa-s3-terms")).to_contain_text("holds a file that changed in the last 4 hours")
     row = _browser_rows(page).first
     expect(row.locator(".aa-s3-label")).to_have_text(re.compile("/$"), timeout=SEARCH_WAIT)
@@ -3223,6 +3222,8 @@ def test_folders_are_described_by_what_they_hold(page, served):
     page.locator(".aa-s3-scope button", has_text="Whole bucket").click()
     expect(page.locator(".aa-s3-line")).to_contain_text("in the whole bucket", timeout=SEARCH_WAIT)
 
+    page.locator(".aa-s3-describe", has_text="Edit the search").click()
+    expect(page.locator("#aa-s3-find")).to_have_value("has:newer:4h")
     page.fill("#aa-s3-find", "files:>1000000")
     expect(page.locator(".aa-s3-empty")).to_contain_text("Nothing matches", timeout=SEARCH_WAIT)
 
@@ -3231,11 +3232,17 @@ def test_a_description_says_what_a_search_cant_do(page, served):
     _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/")
     page.locator(".aa-s3-describe").click()
     _describe(page, "CSV files with a channel column, anywhere in the bucket")
-    expect(page.locator("#aa-s3-find")).to_have_value(".csv")
+    expect(page.locator(".aa-s3-terms")).to_contain_text(".csv files")
     expect(page.locator(".aa-s3-described")).to_contain_text("means opening the files")
 
-    page.locator(".aa-s3-describe").click()
+    page.locator(".aa-s3-described").get_by_role("button", name="Ask the agent instead").click()
+    drawer = page.locator("aside.aa-ask")
+    expect(drawer.locator(".aa-ask-body")).to_contain_text("CSV files with a channel column")
+    drawer.get_by_role("button", name="Close").click()
+
     _describe(page, "the 10 largest files")
+    expect(page.locator(".aa-s3-described a", has_text="Open the largest files")).to_be_visible()
+    expect(page.locator(".aa-s3-terms")).to_have_count(0)
     page.locator(".aa-s3-described a", has_text="Open the largest files").click()
     assert "/s3/largest?uri=s3://acme-warehouse/" in _hash(page)
 

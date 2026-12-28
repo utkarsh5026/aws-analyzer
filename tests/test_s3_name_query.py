@@ -117,9 +117,7 @@ def _folders(text: str, *, one_level: bool = False, prefix: str = "raw/") -> lis
         item["Key"], size=item["Size"], days_old=(NOW - item["LastModified"]).total_seconds() / 86400))
     tally.add(items[::2])
     tally.add(items[1::2])
-    folders = {key: Item(key.rstrip("/").rsplit("/", 1)[-1], key, "folder", held.size, held.newest, files=held.files)
-               for key, held in tally.held().items()}
-    return sorted(key for key, folder in folders.items() if query.matches(folder))
+    return [folder.key for folder in tally.found()]
 
 
 WRITTEN = [

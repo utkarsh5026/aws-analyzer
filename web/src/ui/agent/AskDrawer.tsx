@@ -21,7 +21,7 @@ import { commandsFor, startingCommands } from "../../lib/agentCommands";
 import { aboutThing, sessionAbout, sessionAddress } from "../../lib/agentSessions";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth } from "../../lib/askWidth";
-import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
+import { askWidth, handedToAgent, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
 import { LOADING } from "../look";
 import { useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
@@ -249,6 +249,17 @@ function Drawer({ focus }: { focus: PageFocus }) {
     conversation.ask(question, scope, isFocusUsed ? asked : undefined);
   };
   const isReady = Boolean(setup?.model.ready);
+  const handed = handedToAgent.value;
+  useEffect(() => {
+    if (!handed || !setup) return;
+    if (session) {
+      setSession("");
+      return;
+    }
+    handedToAgent.value = "";
+    if (isReady) ask(handed);
+    else putInBox(handed);
+  }, [handed, session, setup]);
   const checks = checksFirst(commandsFor(startingCommands(setup?.commands ?? []), focus.service), focus);
   const chips = focus.parts.map((part) => part.text);
 

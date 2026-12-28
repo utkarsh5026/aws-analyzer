@@ -2794,7 +2794,7 @@ def test_tools_report_lists_each_tool_and_the_budget(view, capsys):
     out = run(capsys, view.tools)
     for name in ("find_functions", "function_health", "function_errors", "function_logs", "function_performance",
                  "function_details", "caller_limits", "function_code", "function_source", "search_code", "find_symbol", "diff_versions",
-                 "find_buckets", "bucket_details", "list_folder", "find_files",
+                 "find_buckets", "bucket_details", "list_folder", "find_files", "find_folders",
                  "folder_summary", "file_info", "s3_triggers"):
         assert name in out
     assert "logs:FilterLogEvents" in out and "7 days" in out and "Provider: Scripted" in out

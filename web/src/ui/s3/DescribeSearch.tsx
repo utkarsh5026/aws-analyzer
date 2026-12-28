@@ -1,8 +1,9 @@
 /**
  * S3's search in plain English: in the search box, "Describe it" takes a sentence ("big csv files nobody has touched
- * in a month") and the agent's model writes the search it means into the box, where it runs like one that was typed.
- * The line under the box says what was asked, how the vague words were read and what a search can't do of it. Only the
- * sentence is sent to the model, never a file's name.
+ * in a month") and the agent's model writes the search it means, which runs like one that was typed. The box keeps the
+ * sentence: the chips under it say the search in words, and the line below how the vague words were read and what a
+ * search can't do of it. Only the sentence is sent to the model, never a file's name; what a search can't do can be
+ * handed to the agent, which reads file names, so only with a click.
  */
 
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -10,6 +11,7 @@ import { ApiError } from "../../api/client";
 import { type DescribedSearch, describeSearch } from "../../api/s3describe";
 import { AGENT_PAGE } from "../../lib/agent";
 import { EXAMPLES, rankingRoute } from "../../lib/describe";
+import { askAgent } from "../../state";
 import { SPIN, SR } from "../look";
 
 const NO_MODEL = 409;
@@ -65,10 +67,11 @@ export interface Describing {
 }
 
 /**
- * The sentence being written and what came of it. `onSearch` gets each search written; `place` is the folder on
- * screen, and moving to another starts over.
+ * The sentence being written and what came of it. `onSearch` gets each search written, null when none
+ * could be, so the last sentence's never stays under a new one; `place` is the folder on screen, and moving to another
+ * starts over.
  */
-export function useDescribing(place: string, onSearch: (search: DescribedSearch) => void): Describing {
+export function useDescribing(place: string, onSearch: (search: DescribedSearch | null) => void): Describing {
   const [isOn, setOn] = useState(false);
   const [words, setWords] = useState("");
   const [isWriting, setWriting] = useState(false);
@@ -99,12 +102,11 @@ export function useDescribing(place: string, onSearch: (search: DescribedSearch)
       .then((search) => {
         if (asking.current !== mine) return;
         setDescribed({ asked, search });
-        if (!search.search) return;
-        setOn(false);
         onSearch(search);
       })
       .catch((error: Error) => {
         if (asking.current !== mine) return;
+        onSearch(null);
         setFailure({ words: error.message, needsModel: error instanceof ApiError && error.status === NO_MODEL });
       })
       .finally(() => {
@@ -180,14 +182,23 @@ function Readings({ readings }: { readings: DescribedSearch["readings"] }) {
   );
 }
 
-function DescribedNote({ described, uri, onChange }: { described: Described; uri: string; onChange: () => void }) {
+/** Hands the sentence to the agent, saying first what that sends. */
+function AskInstead({ words }: { words: string }) {
+  return (
+    <span class="tw:text-muted">
+      {"Not it? "}
+      <button type="button" class={LINK} onClick={() => askAgent(words)}>
+        Ask the agent instead
+      </button>
+      {" (it sends file names to your model)"}
+    </span>
+  );
+}
+
+function DescribedNote({ described, uri }: { described: Described; uri: string }) {
   const { asked, search } = described;
   return (
     <p class={NOTE} role="status">
-      <span>
-        {"You asked for "}
-        <q class="tw:font-semibold">{asked}</q>
-      </span>
       <Readings readings={search.readings} />
       {search.left_out ? <span>{search.left_out}</span> : null}
       {search.ranking ? (
@@ -196,20 +207,16 @@ function DescribedNote({ described, uri, onChange }: { described: Described; uri
           <a class={LINK} href={rankingRoute(search, uri)}>{`Open the ${search.ranking} files`}</a>
         </span>
       ) : null}
-      {search.search ? (
-        <button type="button" class={`${LINK} tw:ml-auto`} onClick={onChange}>
-          Change the words
-        </button>
-      ) : null}
+      <AskInstead words={asked} />
     </p>
   );
 }
 
 /**
  * The line under the search box: examples to try, that the search is being written, how it was read, or why there's
- * none. What was read shows only while the box still holds that search.
+ * none, with the agent to turn to.
  */
-export function DescribeLine({ describing, text, uri }: { describing: Describing; text: string; uri: string }) {
+export function DescribeLine({ describing, uri }: { describing: Describing; uri: string }) {
   const { described, failure } = describing;
   if (describing.isWriting) {
     return (
@@ -227,15 +234,12 @@ export function DescribeLine({ describing, text, uri }: { describing: Describing
           <a class={LINK} href={`#/${AGENT_PAGE}`}>
             Pick a model on the agent's page
           </a>
-        ) : null}
+        ) : (
+          <AskInstead words={describing.words} />
+        )}
       </p>
     );
   }
-  const isStale = !describing.isOn && described?.search.search !== text;
-  return (
-    <>
-      {described && !isStale ? <DescribedNote described={described} uri={uri} onChange={describing.open} /> : null}
-      {describing.isOn ? <Tries onAsk={describing.ask} /> : null}
-    </>
-  );
+  if (!describing.isOn) return null;
+  return described ? <DescribedNote described={described} uri={uri} /> : <Tries onAsk={describing.ask} />;
 }

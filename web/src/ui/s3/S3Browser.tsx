@@ -369,7 +369,8 @@ function FilesView({ service, args }: { service: Service; args: Record<string, s
 
   const scopes = scopeChoices(place.uri, place.deep);
   const describing = useDescribing(place.uri, (described) => {
-    setText(described.search);
+    setText(described?.search ?? "");
+    if (!described?.search) return;
     setScope(scopeFor(described.where, scopes, place.deep));
     const order = orderFor(described.sort);
     if (order) setSorting(order);

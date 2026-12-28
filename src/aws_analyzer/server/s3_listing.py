@@ -255,9 +255,8 @@ class S3Listings:
                 job.add("scanning", {"scanned": tally.scanned, "found": 0})
 
         def finish(fan_out: FanOut) -> None:
-            folders = [replace(browsed_entry(Entry("folder", bucket, key, held.size, held.newest)), files=held.files)
-                       for key, held in sorted(contents.held().items())]
-            found = [folder for folder in folders if wanted.matches(folder)]
+            found = [replace(browsed_entry(Entry("folder", bucket, held.key, held.size, held.modified)), files=held.files)
+                     for held in contents.found()]
             sender = _Sender(job, "found")
             for start in range(0, min(len(found), SEARCH_FOUND_MOST), SEND_MOST):
                 sender.add_browsed(found[start:min(start + SEND_MOST, SEARCH_FOUND_MOST)])

@@ -5,7 +5,7 @@ a prefix, in any order, and then says which folders the search (name_query.py) k
 
     tally = FolderTally(parse_name_query("has:newer:4h has:.csv"), "raw/", one_level=True, as_searched=browsed)
     tally.add(contents)          # a listing page's Contents
-    tally.held()                 # {'raw/events/': FolderContents(files=412, size=..., newest=...)}
+    tally.found()                # [HeldFolder(key='raw/events/', files=412, size=..., modified=...)]
 
 Each file counts towards one folder: with one_level, the folder right below the prefix it's in, however deep; without,
 the folder it's directly in. No AWS calls.
@@ -32,6 +32,34 @@ class FolderContents:
     size: int = 0
     newest: datetime | None = None
     settled: list[bool] = field(default_factory=list)
+
+
+@dataclass
+class HeldFolder:
+    """
+    A folder a search found, as a search sees it (name_query.Searched): its size is what its files add up to and
+    `modified` when the newest changed.
+    """
+
+    key: str
+    files: int
+    size: int
+    modified: datetime | None
+    kind: str = "folder"
+    storage_class: str = ""
+    archived: bool = False
+    types: list[str] = field(default_factory=list)
+
+    @property
+    def name(self) -> str:
+        return self.key.rstrip("/").rpartition("/")[2]
+
+
+def file_item(file: Any) -> dict[str, Any]:
+    """
+    An ObjectInfo as the listing item FolderTally.add takes.
+    """
+    return {"Key": file.key, "Size": file.size, "LastModified": file.last_modified, "StorageClass": file.storage_class}
 
 
 @dataclass
@@ -115,15 +143,16 @@ class FolderTally:
             if not contents.settled[place]:
                 contents.settled[place] = question.is_settled_by(file)
 
-    def held(self) -> dict[str, FolderContents]:
+    def found(self) -> list[HeldFolder]:
         """
-        The folders whose files are what has: and only: ask for, by key. The caller holds each to the rest of the
-        search (its name, date, size and number of files) with NameQuery.matches. A folder without files that holds
-        folders with some isn't an empty one, so it's left out.
+        The folders that fit the whole search, in key order. A folder without files that holds folders with some isn't
+        an empty one, so it's left out.
         """
         holders = self._holders()
-        return {key: contents for key, contents in self.folders.items()
-                if (contents.files or key not in holders) and self._fits(contents)}
+        folders = [HeldFolder(key, contents.files, contents.size, contents.newest)
+                   for key, contents in sorted(self.folders.items())
+                   if (contents.files or key not in holders) and self._fits(contents)]
+        return [folder for folder in folders if self.query.matches(folder)]
 
     def _fits(self, contents: FolderContents) -> bool:
         if self.needs_a_file and not contents.files:
