@@ -120,6 +120,18 @@ const LookContext = createContext<MarkdownLook>("compact");
  */
 export const MarkContext = createContext<((text: string) => ComponentChildren) | null>(null);
 
+/**
+ * How an answer's plain words are drawn, where a page links something in them (the code editor: the lines it names);
+ * null draws them as they are. Words in code and links aren't passed through it.
+ */
+export const TextContext = createContext<((text: string) => ComponentChildren) | null>(null);
+
+function Words({ text, cited }: { text: string; cited: boolean }): ComponentChildren {
+  const drawText = useContext(TextContext) ?? String;
+  if (cited) return <span class={MD_CITED}>{drawText(text)}</span>;
+  return drawText(text);
+}
+
 function Mark({ text }: { text: string }) {
   const drawMark = useContext(MarkContext);
   if (drawMark) return <>{drawMark(text)}</>;
@@ -148,16 +160,18 @@ function Wrapped({ node, children }: { node: InlineNode; children: ComponentChil
 }
 
 function Inline({ node }: { node: InlineNode }) {
-  if (node.t === "text") return node.cited ? <span class={MD_CITED}>{node.text}</span> : node.text;
+  if (node.t === "text") return <Words text={node.text} cited={Boolean(node.cited)} />;
   if (node.t === "mark") return <Mark text={node.text} />;
   if (node.t === "br") return <br />;
   const children = <Inlines nodes={node.children} />;
+  if (node.t === "code")
+    return <TextContext.Provider value={null}>{<Wrapped node={node}>{children}</Wrapped>}</TextContext.Provider>;
   if (node.t !== "a") return <Wrapped node={node}>{children}</Wrapped>;
   const href = safeHref(node.href);
   if (!href) return children;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
+      <TextContext.Provider value={null}>{children}</TextContext.Provider>
     </a>
   );
 }

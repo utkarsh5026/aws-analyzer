@@ -43,7 +43,7 @@ _CONFLICT = 409
 _VIEW_CALL_END = "()."
 
 
-FOCUS_PARTS_MOST = 8
+FOCUS_PARTS_MOST = 12
 FOCUS_VALUE_MOST = 600
 FOCUS_TEXT_MOST = 160
 FOCUS_NAME = r"^[a-z][a-z0-9_]{0,31}$"
@@ -293,12 +293,20 @@ def _numbers_json(answer: Any) -> dict[str, Any]:
             "operations": dict(sorted(answer.aws_calls.items(), key=lambda kv: (-kv[1], kv[0])))}
 
 
+def _suggested_json(answer: Any) -> list[dict[str, Any]]:
+    """
+    The changes to the code an answer suggests, for the editor to draw in the file.
+    """
+    return [{"function": change.function, "file": change.file, "start": change.start, "old": list(change.old),
+             "new": list(change.new), "why": change.why} for change in answer.suggested]
+
+
 def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     """
     One question and its answer as the page draws it: the question, what the page showed when it was asked (the
     focus's chips, [] for none), who answered, the answer's markdown as nodes
     (its [n] markers the refs of the calls it cites), the findings, the plan as it left it, every tool call, the
-    charts, the files it made, the case of an investigation, the numbers, what's worth running next (each as the page's command), the questions the user may ask
+    charts, the files it made, the case of an investigation, the changes to the code it suggests, the numbers, what's worth running next (each as the page's command), the questions the user may ask
     next (follow_ups) and, when it paused, the calls waiting for a choice.
     """
     from ..agent.answers import answer_next
@@ -313,7 +321,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
             "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
             "pages": _pages_json(answer), "files": _files_json(answer), "case": case_json(answer.case),
-            "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
+            "suggested": _suggested_json(answer), "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
             "runbooks": answer.runbooks, "investigated": answer.investigated,
             "rechecked": answer.recheck is not None, "follow_ups": list(answer.follow_ups),
             "waiting": [call_json(call) for call in answer.waiting]}

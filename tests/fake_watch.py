@@ -96,7 +96,8 @@ def _log_errors(group: str, now: datetime) -> None:
     logs.create_log_stream(logGroupName=group, logStreamName=stream)
     lines = [{"timestamp": int((now - timedelta(minutes=minute)).timestamp() * 1000),
               "message": "[ERROR] KeyError: 'customer_id'\nTraceback (most recent call last):\n"
-                         "  File \"/var/task/etl.py\", line 41, in handler\n    row = order['customer_id']"}
+                         "  File \"/var/task/etl.py\", line 22, in handler\n    "
+                         "table.put_item(Item={\"pk\": row[\"customer_id\"], \"sk\": row[\"order_id\"]})"}
              for minute in range(FAILING_FOR, 0, -1)]
     logs.put_log_events(logGroupName=group, logStreamName=stream, logEvents=lines)
 

@@ -1354,6 +1354,12 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   Lambda functions and VPCs have it; a tab without a verdict places `<InvestigationSlot />`.
   `tests/fake_investigator.py` plays the model for the demo and the tests (`fake_vpc_investigator.py` for VPCs, on
   `fake_case_parts.py`).
+- **Code from the editor** (`code_changes.py`, pure, with `toolkits/code_tools.py`): `for_code(agent)` gives an agent
+  asked about lines picked in the page's editor (`is_about_code`: its focus has a `lines` part) `CodeToolkit` (`"code"`,
+  not in `TOOLKITS`), whose `suggest_change(file, lines, code, why)` keeps a `CodeChange` on `AgentAnswer.suggested`.
+  `change_of` copies the old lines from what the tools read, never from the model, and refuses lines nothing read, a cut
+  or hidden-secret line and Python that would no longer parse. Nothing is applied. `tests/fake_code_reader.py` plays the
+  model for the demo and the tests.
 - **The runtime** (`runtime.py`, `as_tool`) wraps every toolkit's tools alike: it records a `ToolCall` on the
   question's `_Run`, checks the `Budget` first (`budget.py`'s `check_budget`: tool calls, time, cost; a toolkit that
   reads logs checks `log_days` itself, as `LambdaToolkit._log_window` does), turns `_Refused` into a refusal the model
@@ -1843,7 +1849,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `tok-*` classes; the marks a gutter of their own and a note under a line, drawn with `textContent`; Ctrl or Cmd click
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
-  closing Go to, then the name, then the editor. file=, line=, q=, symbol=, editor= and beside= are in the address.
+  closing Go to, then what the agent has open, then the name, then the editor. file=, line=, q=, symbol=, editor= and
+  beside= are in the address. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
+  `useCodeAsk.ts` holds the lines selected, the card, the panel, the change shown and one conversation, the same session
+  as the Ask drawer (which `App.tsx` leaves out while editor=1); `AssistedFile.tsx` draws the toolbar, `AskCard` and
+  `ChangeBar` with `createPortal` into elements that `code/assist.ts` places in CodeMirror, and `useSelectionAsk.tsx` is
+  the Code tab's toolbar, which opens the editor. A viewer gets all that only with `assist` in its handlers
+  (`isEditor` adds `code/minimap.ts` and `code/headers.ts`, headers kept in view and hover details), so Step Functions'
+  Definition tab stays plain. A question sent with a `lines` part (`etl.py:20-22`) in its focus is what ties an answer
+  to its lines, and gives the agent its Code toolkit. An `@` in its question boxes picks files of the package
+  (`Composer`'s `files`, `ui/agent/MentionMenu.tsx`, pure side `lib/mentions.ts`), which go as `mentioned_file` parts.
 - `lambda_changes.py`: a function's Changes tab (route in `app.py`'s `_add_code_routes`, imported on first use): `GET
   /api/lambda_functions/functions/<name>/changes?old=&new=` (`ChangesPage`: `diff()`, by default `$LATEST` against the
   newest version with different code), over the pure `lambda_functions/analysis/version_changes.py` (`changes_verdict`,

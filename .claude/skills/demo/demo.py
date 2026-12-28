@@ -2710,7 +2710,8 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     the first, it answers every question with its one plan. Given the query writer's tools, it writes queries instead
     (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py); asked for an S3 search
     or one of a function's logs, it writes it (tests/fake_search_writer.py, tests/fake_log_search.py); asked for an
-    artifact, it makes one (tests/fake_artist.py).
+    artifact, it makes one (tests/fake_artist.py); asked about lines picked in the code editor, it reads them
+    (tests/fake_code_reader.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
@@ -2718,6 +2719,7 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
 
     sys.path.insert(0, str(FAKES))
     from fake_artist import next_artifact_step
+    from fake_code_reader import next_code_step
     from fake_investigator import next_case_step
     from fake_log_search import PROMPT_START, log_search_reply
     from fake_query_writer import next_step
@@ -2787,6 +2789,7 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
         writes: bool = False
         investigates: bool = False
         hands_over: bool = False
+        reads_code: bool = False
 
         @property
         def _llm_type(self) -> str:
@@ -2796,7 +2799,8 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
             offered = {getattr(t, "name", None) or (t.get("name") if isinstance(t, dict) else None) for t in tools}
             return self.model_copy(update={"replies": "final_answer" in offered, "writes": "show_query" in offered,
                                            "hands_over": "investigate" in offered,
-                                           "investigates": "show_case" in offered})
+                                           "investigates": "show_case" in offered,
+                                           "reads_code": "suggest_change" in offered})
 
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):  # noqa: C901, PLR0912
             time.sleep(thinks_for)
@@ -2816,6 +2820,7 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
                     for i, (name, args) in enumerate(steps)])
 
             artifact = None if self.investigates or self.writes else next_artifact_step(messages)
+            about_code = next_code_step(messages, question) if self.reads_code else None
             if str(messages[0].content).startswith(PROMPT_START):
                 reply = AIMessage(content=log_search_reply(question), usage_metadata=usage)
             elif str(messages[0].content).startswith(SEARCH_WRITER):
@@ -2825,6 +2830,10 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
             elif artifact is not None:
                 reply = (calls(("final_answer", {"answer": artifact.text, "findings": [], "follow_ups": []}))
                          if self.replies else AIMessage(content=artifact.text, usage_metadata=usage))
+            elif about_code is not None:
+                move, then = about_code
+                reply = calls(*move.calls) if move.calls else calls(
+                    ("final_answer", {"answer": move.answer, "findings": [], "follow_ups": then}))
             elif self.investigates:
                 move = next_case_step(messages)
                 reply = calls(*move.calls) if move.calls else calls(

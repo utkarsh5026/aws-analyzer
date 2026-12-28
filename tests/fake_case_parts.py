@@ -56,6 +56,13 @@ class Told:
         return [number for number, text in enumerate(self.problems, 1) if re.search(pattern, text)]
 
 
+def told_results(messages: list[Any]) -> dict[str, dict[str, Any]]:
+    """
+    What the tools answered in these messages, each by its tool's name.
+    """
+    return {message.name: json.loads(message.content) for message in messages if message.type == "tool"}
+
+
 def told_in(messages: list[Any]) -> Told | None:
     """
     The investigation asked for last, or None when the last question is another.
@@ -67,7 +74,7 @@ def told_in(messages: list[Any]) -> Told | None:
         return None
     shown = json.loads(page.group(1))
     clicked = _CLICKED.search(asked)
-    results = {message.name: json.loads(message.content) for message in messages[start + 1:] if message.type == "tool"}
+    results = told_results(messages[start + 1:])
     problems = [problem["says"] for problem in shown["problems"]]
     return Told(shown["kind"], shown["name"], shown.get("region") or "", problems,
                 int(clicked.group(1)) if clicked else 0, results)

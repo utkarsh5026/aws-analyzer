@@ -155,6 +155,25 @@ def _new_writer(page: Any) -> None:
     page.reload()
 
 
+def _ask_about_the_loop(page: Any) -> None:
+    """
+    Selects etl.py's lines 20 to 22 in the full-window editor and shows the faster code the agent suggests for them.
+    """
+    editor = page.locator(".aa-code-editor")
+    lines = editor.locator(".aa-cm .cm-line")
+    first = lines.filter(has_text="for row in rows").first
+    first.wait_for()
+    start = first.bounding_box()
+    end = lines.filter(has_text="table.put_item").first.bounding_box()
+    page.mouse.move(start["x"] + 8, start["y"] + 6)
+    page.mouse.down()
+    page.mouse.move(end["x"] + 200, end["y"] + 8, steps=4)
+    page.mouse.up()
+    page.locator(".aa-ask-bar").get_by_role("button", name="Make faster").click()
+    editor.get_by_role("button", name="Show the change in the code").click(timeout=READ_WITHIN_MS)
+    editor.locator(".aa-cm-added").wait_for()
+
+
 def _policy_pdf() -> bytes:
     """
     The refund policy as a PDF of three pages, the passage the chat cites on the last.
@@ -346,6 +365,7 @@ FIGURES = (
     Figure("vpcs", "#/vpc/vpcs"),
 )
 ONE_BY_ONE = (
+    Figure("code-ask", f"{FN}?tab=code&file=etl.py&editor=1", (_ask_about_the_loop,)),
     Figure("chat-document", "#/bedrock_kb/chat", (
         _write_the_policy, *ASK_REFUNDS, click(".aa-chat-source"), button("See it in the document"),
         pause(3_000))),

@@ -8,11 +8,11 @@
  */
 
 import { ArrowUpRight, Hand, RotateCcw } from "lucide-preact";
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useContext, useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentPageInfo, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
-import { MarkContext, Markdown } from "../../blocks/Markdown";
+import { MarkContext, Markdown, type MarkdownLook } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, sentence, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
 import { ARTIFACT_COMMAND } from "../../lib/agentCommands";
 import type { ArtifactKind } from "../../lib/artifacts";
@@ -276,21 +276,7 @@ function turnMood(trouble: string, isAsking: boolean, isFresh: boolean): Mood {
   return isFresh ? "cheering" : "";
 }
 
-/** A question and its answer. `calls` holds every call of the conversation by ref, for the citations. */
-export function Answered({
-  turn,
-  calls,
-  watched,
-  picked,
-  onCite,
-  onChoose,
-  busy,
-  fresh = false,
-  onRetry,
-  onMake,
-  openPage = "",
-  onOpenPage,
-}: {
+interface AnsweredProps {
   turn: AgentTurn;
   calls: Map<number, AgentCall>;
   /** What it was watched doing while the page was open (its thoughts too), [] for an answer from before. */
@@ -310,7 +296,27 @@ export function Answered({
   openPage?: string;
   /** Opens a page beside the conversation; without it, a page opens over the whole window. */
   onOpenPage?: ((page: AgentPageInfo) => void) | undefined;
-}) {
+  /** What the place it's shown in adds under its words (the code editor: a change to see in the code). */
+  children?: ComponentChildren;
+}
+
+/** An answer without its question: its work, its words and what comes with them. */
+export function AnswerBody({
+  turn,
+  calls,
+  watched,
+  picked,
+  onCite,
+  onChoose,
+  busy,
+  fresh = false,
+  onRetry,
+  onMake,
+  openPage = "",
+  onOpenPage,
+  children,
+  look = "document",
+}: AnsweredProps & { look?: MarkdownLook }) {
   const cites = useMemo(
     () => (text: string) => <Cites text={text} calls={calls} picked={picked} onCite={onCite} />,
     [calls, picked, onCite],
@@ -323,103 +329,112 @@ export function Answered({
   const items = useMemo(() => trailOf(turn.calls, watched), [turn.calls, watched]);
   const isFailing = Boolean(trouble) || turn.calls.some((call) => call.state === "err");
   return (
+    <div class="tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:pt-[3px]">
+      {waiting && !busy ? (
+        <>
+          <Plan plan={turn.plan} live={false} />
+          <Waiting call={waiting} onChoose={onChoose} />
+        </>
+      ) : null}
+      {waiting ? null : (
+        <>
+          <Trail
+            items={items}
+            plan={turn.plan}
+            took={turn.numbers.seconds}
+            trouble={isFailing}
+            picked={picked}
+            onPick={onCite}
+          />
+          <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
+            {trouble ? (
+              <div class={`${TROUBLE} tw:mb-4 tw:flex tw:items-start tw:gap-3`}>
+                <p class="tw:m-0 tw:flex-1">{trouble}</p>
+                {onRetry ? (
+                  <button type="button" class={`aa-ag-retry ${GHOST} tw:shrink-0`} onClick={onRetry}>
+                    <RotateCcw size={14} aria-hidden="true" /> Try again
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {turn.case ? (
+              <MarkContext.Provider value={cites}>
+                <div class="tw:mb-5">
+                  <LazyCaseView found={turn.case} isLive={false} />
+                </div>
+              </MarkContext.Provider>
+            ) : null}
+            {turn.answer.length ? (
+              <MarkContext.Provider value={cites}>
+                <Markdown nodes={turn.answer} look={look} />
+              </MarkContext.Provider>
+            ) : (
+              <p class="tw:m-0 tw:text-muted">
+                It stopped before it wrote an answer: what it read is in the steps above.
+              </p>
+            )}
+            {children}
+            {turn.charts.length ? (
+              <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+                {turn.charts.map((chart) => (
+                  <figure key={chart.title} class="tw:m-0">
+                    <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
+                    <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            ) : null}
+            {turn.pages?.length ? (
+              <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
+                {turn.pages.map((page) => (
+                  <ArtifactCard key={page.id} page={page} isOpen={page.id === openPage} onOpen={onOpenPage} />
+                ))}
+              </div>
+            ) : null}
+            {turn.files?.length ? (
+              <div class="aa-ag-files tw:flex tw:flex-col tw:gap-3 tw:mt-6">
+                {turn.files.map((file) => (
+                  <FileCard key={file.id} file={file} cites={cites} />
+                ))}
+              </div>
+            ) : null}
+            {fixes.length ? (
+              <section class="aa-ag-fixes">
+                <h3 class={HEADING}>What to do</h3>
+                <ol class={FIXES}>
+                  {fixes.map((finding, index) => (
+                    <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+            <Notes findings={notes} />
+            {looks.length ? (
+              <p class="aa-ag-next tw:m-0 tw:mt-5 tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-4 tw:gap-y-1 tw:text-[.84rem] tw:text-muted">
+                <span>Look closer</span>
+                {looks.map((next) => (
+                  <LookCloser key={next.call} next={next} />
+                ))}
+              </p>
+            ) : null}
+            {onMake && turn.text && !turn.pages?.length ? <MakeArtifact turn={turn} onMake={onMake} /> : null}
+            <Footer turn={turn} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A question and its answer. `calls` holds every call of the conversation by ref, for the citations. */
+export function Answered(props: AnsweredProps) {
+  const { turn, fresh = false } = props;
+  return (
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-5">
       <Asked question={turn.question} command={turn.command} focus={turn.focus ?? []} />
       <div class={REPLY}>
-        <AgentMark size={34} mood={turnMood(trouble, Boolean(waiting), fresh)} />
-        <div class="tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:pt-[3px]">
-          {waiting && !busy ? (
-            <>
-              <Plan plan={turn.plan} live={false} />
-              <Waiting call={waiting} onChoose={onChoose} />
-            </>
-          ) : null}
-          {waiting ? null : (
-            <>
-              <Trail
-                items={items}
-                plan={turn.plan}
-                took={turn.numbers.seconds}
-                trouble={isFailing}
-                picked={picked}
-                onPick={onCite}
-              />
-              <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
-                {trouble ? (
-                  <div class={`${TROUBLE} tw:mb-4 tw:flex tw:items-start tw:gap-3`}>
-                    <p class="tw:m-0 tw:flex-1">{trouble}</p>
-                    {onRetry ? (
-                      <button type="button" class={`aa-ag-retry ${GHOST} tw:shrink-0`} onClick={onRetry}>
-                        <RotateCcw size={14} aria-hidden="true" /> Try again
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-                {turn.case ? (
-                  <MarkContext.Provider value={cites}>
-                    <div class="tw:mb-5">
-                      <LazyCaseView found={turn.case} isLive={false} />
-                    </div>
-                  </MarkContext.Provider>
-                ) : null}
-                {turn.answer.length ? (
-                  <MarkContext.Provider value={cites}>
-                    <Markdown nodes={turn.answer} look="document" />
-                  </MarkContext.Provider>
-                ) : (
-                  <p class="tw:m-0 tw:text-muted">
-                    It stopped before it wrote an answer: what it read is in the steps above.
-                  </p>
-                )}
-                {turn.charts.length ? (
-                  <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-                    {turn.charts.map((chart) => (
-                      <figure key={chart.title} class="tw:m-0">
-                        <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
-                        <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
-                      </figure>
-                    ))}
-                  </div>
-                ) : null}
-                {turn.pages?.length ? (
-                  <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
-                    {turn.pages.map((page) => (
-                      <ArtifactCard key={page.id} page={page} isOpen={page.id === openPage} onOpen={onOpenPage} />
-                    ))}
-                  </div>
-                ) : null}
-                {turn.files?.length ? (
-                  <div class="aa-ag-files tw:flex tw:flex-col tw:gap-3 tw:mt-6">
-                    {turn.files.map((file) => (
-                      <FileCard key={file.id} file={file} cites={cites} />
-                    ))}
-                  </div>
-                ) : null}
-                {fixes.length ? (
-                  <section class="aa-ag-fixes">
-                    <h3 class={HEADING}>What to do</h3>
-                    <ol class={FIXES}>
-                      {fixes.map((finding, index) => (
-                        <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
-                      ))}
-                    </ol>
-                  </section>
-                ) : null}
-                <Notes findings={notes} />
-                {looks.length ? (
-                  <p class="aa-ag-next tw:m-0 tw:mt-5 tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-4 tw:gap-y-1 tw:text-[.84rem] tw:text-muted">
-                    <span>Look closer</span>
-                    {looks.map((next) => (
-                      <LookCloser key={next.call} next={next} />
-                    ))}
-                  </p>
-                ) : null}
-                {onMake && turn.text && !turn.pages?.length ? <MakeArtifact turn={turn} onMake={onMake} /> : null}
-                <Footer turn={turn} />
-              </div>
-            </>
-          )}
-        </div>
+        <AgentMark size={34} mood={turnMood(troubleOf(turn), turn.waiting.length > 0, fresh)} />
+        <AnswerBody {...props} />
       </div>
     </article>
   );

@@ -1,1 +1,0 @@
-import{Sf as e,W_ as t,Z_ as n,fi as r}from"./main-L3Ki6I5U.js";n();function i({role:n}){return n?r(`a`,{href:e(n.split(`/`).at(-1)??n),children:r(`code`,{children:n})}):r(t,{children:`none`})}export{i as t};

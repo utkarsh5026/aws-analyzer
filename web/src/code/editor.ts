@@ -17,7 +17,6 @@ import {
   foldKeymap,
   type LanguageSupport,
   syntaxHighlighting,
-  syntaxTree,
   unfoldAll,
   unfoldEffect,
 } from "@codemirror/language";
@@ -27,6 +26,7 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
+  type Range,
   RangeSet,
   StateEffect,
   StateField,
@@ -46,7 +46,11 @@ import {
 } from "@codemirror/view";
 import type { LineMark } from "../api/code";
 import { foundRanges } from "../lib/codeTree";
-import { type OutlineItem, outlineOf } from "./outline";
+import { type AssistHandlers, type AssistLook, assistant, failingIn, showAssist } from "./assist";
+import { headersAndHover } from "./headers";
+import { minimap } from "./minimap";
+import { type OutlineItem, type PathStep, pathAt } from "./outline";
+import { nameAt, outlineIn, textOf, wholeTree } from "./reading";
 import { CODE_HIGHLIGHTERS } from "./tokens";
 
 const CM_NOTE = [
@@ -64,7 +68,8 @@ const CM_GUTTER_MARK = [
   "aa-cm-gutter-mark tw:inline-block tw:flex-none tw:w-2 tw:h-2 tw:rounded-xs",
   "tw:[:where(&).aa-cm-mark-aws]:bg-accent tw:[:where(&).aa-cm-mark-warn]:bg-warn",
   "tw:[:where(&).aa-cm-mark-warn]:rounded-[50%] tw:[:where(&).aa-cm-mark-info]:bg-muted",
-  "tw:[:where(&).aa-cm-mark-info]:rounded-[50%]",
+  "tw:[:where(&).aa-cm-mark-info]:rounded-[50%] tw:[:where(&).aa-cm-mark-failing]:bg-bad",
+  "tw:[:where(&).aa-cm-mark-failing]:rounded-[50%]",
 ].join(" ");
 const CM_MARKS = [
   "aa-cm-marks tw:[.aa-cm_&]:w-3.5 tw:[.aa-cm_&_.cm-gutterElement]:flex",
@@ -87,6 +92,11 @@ export interface ViewerHandlers {
   onLine: (line: number) => void;
   onName: (name: string) => void;
   onCursor: (line: number, column: number) => void;
+  /**
+   * With it, the viewer has what the full-window editor adds: lines picked and asked about (assist.ts), the minimap,
+   * the function's header kept in view and details on hover.
+   */
+  assist?: AssistHandlers | undefined;
 }
 
 /**
@@ -100,6 +110,14 @@ export interface Viewer {
   unfoldAll: () => void;
   find: () => void;
   outline: () => OutlineItem[];
+  /** What a line is inside: its function, loops and conditions, outermost first. */
+  path: (line: number) => PathStep[];
+  /** Draws the agent's part over the file (a viewer made with `assist`). */
+  assist: (look: AssistLook) => void;
+  /** Scrolls so a line, or an element of the page's in the code, is in view. */
+  reveal: (target: number | HTMLElement) => void;
+  /** Leaves only the cursor of what's selected. */
+  unselect: () => void;
   destroy: () => void;
 }
 
@@ -113,14 +131,6 @@ const LANGUAGES: Record<string, () => Promise<LanguageSupport>> = {
   yaml: () => import("@codemirror/lang-yaml").then((loaded) => loaded.yaml()),
 };
 
-const NAME_NODES = new Set([
-  "VariableName",
-  "PropertyName",
-  "VariableDefinition",
-  "PropertyDefinition",
-  "TypeName",
-  "TypeDefinition",
-]);
 const NOTE_KINDS = new Set(["warn", "info"]);
 const OUTLINE_PARSE_MS = 300;
 const TOP_MARGIN_PX = 8;
@@ -196,6 +206,23 @@ class MarkDot extends GutterMarker {
   }
 }
 
+class FailDot extends GutterMarker {
+  constructor(readonly says: string) {
+    super();
+  }
+
+  override eq(other: FailDot): boolean {
+    return other.says === this.says;
+  }
+
+  override toDOM(): Node {
+    const dot = document.createElement("span");
+    dot.className = `${CM_GUTTER_MARK} aa-cm-mark-failing`;
+    dot.title = this.says;
+    return dot;
+  }
+}
+
 function marksByLine(marks: LineMark[], lines: number): Map<number, LineMark[]> {
   const byLine = new Map<number, LineMark[]>();
   for (const mark of marks) {
@@ -252,27 +279,28 @@ function markGutter(): Extension {
     class: CM_MARKS,
     markers: (view) => {
       const doc = view.state.doc;
-      const dots = [...marksByLine(view.state.field(looks).marks, doc.lines)].sort(([one], [other]) => one - other);
-      return RangeSet.of(dots.map(([line, marks]) => new MarkDot(marks).range(doc.line(line).from)));
+      const failing = failingIn(view.state);
+      const dots: Range<GutterMarker>[] = [...marksByLine(view.state.field(looks).marks, doc.lines)]
+        .filter(([line]) => !failing.has(line))
+        .map(([line, marks]) => new MarkDot(marks).range(doc.line(line).from));
+      const failed = [...failing]
+        .filter(([line]) => line <= doc.lines)
+        .map(([line, says]) => new FailDot(says).range(doc.line(line).from));
+      return RangeSet.of([...dots, ...failed], true);
     },
   });
-}
-
-/** The name the cursor or a click is on, from the syntax tree; '' when it isn't on one. */
-function nameAt(state: EditorState, position: number): string {
-  const tree = syntaxTree(state);
-  for (const side of [1, -1] as const) {
-    const node = tree.resolveInner(position, side);
-    if (NAME_NODES.has(node.name)) return state.sliceDoc(node.from, node.to);
-  }
-  return "";
 }
 
 const PAGE_THEME = EditorView.theme({
   "&": { backgroundColor: "var(--surface)", color: "var(--ink)", fontSize: ".8rem", height: "100%" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.6" },
-  ".cm-gutters": { backgroundColor: "var(--paper)", color: "var(--muted)", borderRight: "1px solid var(--line)" },
+  ".cm-gutters": {
+    userSelect: "none",
+    backgroundColor: "var(--paper)",
+    color: "var(--muted)",
+    borderRight: "1px solid var(--line)",
+  },
   ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--accent-soft) 45%, transparent)" },
   ".cm-activeLineGutter": { backgroundColor: "var(--accent-soft)", color: "var(--accent-deep)" },
   ".cm-lineNumbers .cm-gutterElement": { cursor: "pointer", paddingLeft: "10px" },
@@ -291,7 +319,7 @@ const PAGE_THEME = EditorView.theme({
 
 function asksForName(handlers: ViewerHandlers): Extension {
   const ask = (view: EditorView, position: number): boolean => {
-    const name = nameAt(view.state, position);
+    const name = nameAt(view.state, position)?.name ?? "";
     if (name) handlers.onName(name);
     return Boolean(name);
   };
@@ -319,12 +347,23 @@ function tellsCursor(handlers: ViewerHandlers): Extension {
 function clickableNumbers(handlers: ViewerHandlers): Extension {
   return lineNumbers({
     domEventHandlers: {
-      click: (view, block) => {
-        handlers.onLine(view.state.doc.lineAt(block.from).number);
+      click: (view, block, event) => {
+        const number = view.state.doc.lineAt(block.from).number;
+        if (handlers.assist && (event as MouseEvent).shiftKey) selectToLine(view, number);
+        else handlers.onLine(number);
         return true;
       },
     },
   });
+}
+
+function selectToLine(view: EditorView, number: number): void {
+  const { doc, selection } = view.state;
+  const from = doc.lineAt(selection.main.anchor);
+  const to = doc.line(number);
+  const range =
+    to.from >= from.from ? EditorSelection.range(from.from, to.to) : EditorSelection.range(from.to, to.from);
+  view.dispatch({ selection: range });
 }
 
 function goToLine(view: EditorView, line: number): void {
@@ -358,12 +397,49 @@ function foldLines(view: EditorView, lines: number[]): void {
   view.dispatch({ effects });
 }
 
+const REVEAL_MARGIN_PX = 18;
+
+/** Scrolls as little as it takes to show an element that's in the code, its top first when it's taller than the view. */
+function revealElement(view: EditorView, element: HTMLElement): void {
+  view.requestMeasure({
+    read: () => {
+      const box = element.getBoundingClientRect();
+      const seen = view.scrollDOM.getBoundingClientRect();
+      const below = box.bottom + REVEAL_MARGIN_PX - seen.bottom;
+      const room = box.top - REVEAL_MARGIN_PX - seen.top;
+      return room < 0 ? room : Math.max(0, Math.min(below, room));
+    },
+    write: (by) => {
+      if (by) view.scrollDOM.scrollTop += by;
+    },
+  });
+}
+
+function reveal(view: EditorView, target: number | HTMLElement): void {
+  if (typeof target !== "number") {
+    revealElement(view, target);
+    return;
+  }
+  const line = view.state.doc.line(Math.min(Math.max(1, target), view.state.doc.lines));
+  view.dispatch({
+    effects: EditorView.scrollIntoView(line.from, { y: "nearest", yMargin: 4 * view.defaultLineHeight }),
+  });
+}
+
+/** What the full-window editor adds, for a viewer whose page takes it. */
+function editorExtras(handlers: ViewerHandlers, isPython: () => boolean): Extension {
+  if (!handlers.assist) return [];
+  if (!handlers.assist.isEditor) return assistant(handlers.assist);
+  return [assistant(handlers.assist), minimap(), headersAndHover((state) => state.field(looks).marks, isPython)];
+}
+
 /** A read-only editor in `parent` showing `look`, telling `handlers` what the reader does in it. */
 export async function createViewer(parent: HTMLElement, look: ViewerLook, handlers: ViewerHandlers): Promise<Viewer> {
   const languageSlot = new Compartment();
   const wrapSlot = new Compartment();
   const labelSlot = new Compartment();
   const support = await languageSupport(look.language);
+  let shown = look;
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -389,10 +465,10 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
         asksForName(handlers),
         tellsCursor(handlers),
         PAGE_THEME,
+        editorExtras(handlers, () => shown.language === "python"),
       ],
     }),
   });
-  let shown = look;
 
   const show = async (next: ViewerLook) => {
     const nextSupport = next.language === shown.language ? null : await languageSupport(next.language);
@@ -423,10 +499,17 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
     find: () => {
       openSearchPanel(view);
     },
-    outline: () => {
-      const tree = ensureSyntaxTree(view.state, view.state.doc.length, OUTLINE_PARSE_MS) ?? syntaxTree(view.state);
-      return outlineOf(tree, view.state.doc.toString());
+    outline: () => outlineIn(view.state),
+    path: (number) => {
+      const line = view.state.doc.line(Math.min(Math.max(1, number), view.state.doc.lines));
+      const start = line.from + (line.text.length - line.text.trimStart().length);
+      return pathAt(wholeTree(view.state), textOf(view.state), start);
     },
+    assist: (next) => {
+      if (handlers.assist) showAssist(view, next);
+    },
+    reveal: (target) => reveal(view, target),
+    unselect: () => view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head) }),
     destroy: () => view.destroy(),
   };
 }
