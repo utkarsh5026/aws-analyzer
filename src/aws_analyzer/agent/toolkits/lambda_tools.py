@@ -36,6 +36,9 @@ from ..results import (
     shares_pct,
 )
 from .base import Toolkit
+from .lambda_fleet import (
+    MATCHES_SHOWN, USES_SHOWN, fleet_summary, names_many, summarize_fleet_search, summarize_fleet_symbol,
+)
 from .lambda_search import (
     AUTO_CONTEXT, SEARCH_SHOWS, lines_around, page_size, summarize_search, summarize_symbol,
 )
@@ -69,8 +72,10 @@ TOOL_READS: dict[str, tuple[str, ...]] = {
                       "elasticloadbalancing:DescribeLoadBalancerAttributes"),
     "function_code": ("lambda:GetFunction", "the package's download link (HTTPS, from S3)"),
     "function_source": ("lambda:GetFunction", "the package's download link (HTTPS, from S3)"),
-    "search_code": ("lambda:GetFunction", "the package's download link (HTTPS, from S3)"),
-    "find_symbol": ("lambda:GetFunction", "the package's download link (HTTPS, from S3)"),
+    "search_code": ("lambda:GetFunction", "lambda:ListFunctions",
+                    "the package's download link (HTTPS, from S3)"),
+    "find_symbol": ("lambda:GetFunction", "lambda:ListFunctions",
+                    "the package's download link (HTTPS, from S3)"),
     "diff_versions": ("lambda:ListVersionsByFunction", "lambda:GetFunction",
                       "the packages' download links (HTTPS, from S3)"),
     "save_function_code": ("lambda:GetFunction", "the package's download link (HTTPS, from S3)"),
@@ -737,7 +742,7 @@ class LambdaToolkit(Toolkit):
     covers = ("AWS Lambda: which functions exist, how often they ran, failed, were throttled or ran close to their "
               "timeout, their errors and logs run by run, their run times and memory, their settings, triggers and "
               "estimated cost, what their code calls, and their source code, read line by line, searched across "
-              "files and followed from a call to its definition, so an error in the logs can be traced to the line "
+              "files or across every function, and followed from a call to its definition, so an error in the logs can be traced to the line "
               "that raised it, and what changed between two versions of its code and settings.")
     privacy = ("Environment variable values are never read. Lines of code the agent reads (function_source, "
                "search_code, find_symbol) go to the model with anything that looks like a secret hidden; secrets "
@@ -787,7 +792,9 @@ AWS Lambda
   file=..., lines='42') shows the lines around it; lines='150-300' reads any range. find_symbol says where a Python
   function, class or name is defined and every line that uses it, so you can follow a call into the function it
   calls; search_code finds a text or a regular expression in every file (an error message, a table, a variable)
-  and says which function each match is in. Neither upper and lower case nor a small typo should stop you: when a
+  and says which function each match is in. Which functions use a table, a bucket, a library or a helper, or whether
+  another function has the same bug, is one call: search_code or find_symbol with function='*' (or 'orders-*'), never
+  one call per function. When its answer has not_searched, "no other function" is only about the ones it read: say so. Neither upper and lower case nor a small typo should stop you: when a
   tool finds nothing and gives did_you_mean, close_names or close_files, search again with the one the user most
   likely meant and say which one you read. If more than one fits, ask.
   Read the code before saying what caused an error, quote the line, and say what to change. function_code says what
@@ -1018,20 +1025,26 @@ AWS Lambda
                     show: str = "lines", context: int = AUTO_CONTEXT, match_case: bool = False, start: int = 1,
                     region: str = "") -> dict[str, Any]:
         """
-        Every place in one function's code that holds a text, in any case, like ripgrep across its files: each match
-        with its file, line number and the function or class it's in (`in`), and the lines around it when there are
-        few (secrets hidden; nothing is run). Works for every runtime. text: a variable, an error message, a table
+        Every place in a function's code, or in every function's at once, that holds a text, in any case, like ripgrep:
+        each match with its file, line number and the function or class it's in (`in`), and the lines around it when there are
+        few (secrets hidden; nothing is run). Works for every runtime. function: one function's name, or '*' for every
+        function, 'orders-*' or 'a,b' for some: then matches holds a function each, the most matches first, with its
+        first few (name it alone for the rest), same_code_in the functions that run the very same code, and
+        not_searched the ones it couldn't read and why. text: a variable, an error message, a table
         name...; pasted over several lines, it matches whatever the indentation. regex: true to read text as a Python
         regular expression, which can run over lines ('except.*:\\s+pass'). files: empty for the function's own
         source files, or globs, folders or paths separated by commas ('*.py', 'app/', 'requests/*'; '*' for every
         file, the libraries packed with it too). show: 'files' lists each file with its count and no lines: start
         there when a word may be everywhere. context: how many lines to show around each match (0 to 20); -1 picks.
         match_case: true to tell upper from lower case. start: the match to go on from, next_start in the answer
-        before. When nothing matches, did_you_mean holds the closest words in the code. region: empty for the default
-        region.
+        before (a function's number when searching several). When nothing matches, did_you_mean holds the closest words
+        in the code. region: empty for the default region; with several functions, 'all' or 'us-east-1,eu-west-1' too.
         """
         if show not in SEARCH_SHOWS:
             raise ValueError(f"show takes 'lines' or 'files', not {show!r}")
+        if names_many(function):
+            return self._search_many(function, text, regex=regex, files=files or None, match_case=match_case,
+                                     show=show, context=context, start=start, region=region)
         search = self.analyzer.search_code(function, text, regex=regex, files=files or None, match_case=match_case,
                                            context=lines_around(context), start=start, limit=page_size(context),
                                            region=region or None)
@@ -1046,15 +1059,47 @@ AWS Lambda
                              "the first file it was found in, in colour")]
         return out
 
-    def find_symbol(self, function: str, name: str, region: str = "") -> dict[str, Any]:
+    def _search_many(self,  # noqa: PLR0913
+                     function: str, text: str, *, show: str, context: int, start: int, region: str,
+                     **how: Any) -> dict[str, Any]:
         """
-        Where a name is defined in one Python function's code and every line that uses it, like a language
+        search_code()'s answer over several functions.
+        """
+        sweep = self.analyzer.search_all_code(text, match=function, context=lines_around(context),
+                                              limit=MATCHES_SHOWN, regions=self._regions(region), **how)
+        out = summarize_fleet_search(sweep, match=function, show=show, context=context, start=start)
+        out["_summary"] = f"{_plural(sweep.total, 'place')} {fleet_summary(sweep)}"
+        out["_next"] = [(self._next_for(found.search.function, "code", next(iter(found.search.by_file))),
+                         "the first file it was found in, in colour") for found in sweep.found[:1]]
+        return out
+
+    def _find_everywhere(self, function: str, name: str, region: str, start: int) -> dict[str, Any]:
+        """
+        find_symbol()'s answer over several functions.
+        """
+        sweep = self.analyzer.find_symbol_everywhere(name, match=function, limit=USES_SHOWN,
+                                                     regions=self._regions(region))
+        out = summarize_fleet_symbol(sweep, match=function, start=start)
+        out["_summary"] = f"{sweep.name}: {fleet_summary(sweep)}"
+        out["_next"] = [(self._next_for(found.report.function, "code", found.report.definitions[0].file),
+                         "the file it's defined in, in colour")
+                        for found in sweep.found[:1] if found.report.definitions]
+        return out
+
+    def find_symbol(self, function: str, name: str, region: str = "", start: int = 1) -> dict[str, Any]:
+        """
+        Where a name is defined in a Python function's code, or in every function's at once, and every line that uses it, like a language
         server's go to definition and find references: each definition's file, lines, signature and docstring, and
         each call, import or reference with the function it's in (read with Python's ast module; nothing is run).
         name: a function, class, method or module-level name ('load_orders'), in any case, or a dotted one ('Orders.load',
         'store.load_orders') to pick one. Then read a definition with function_source(file=..., lines='17-60').
-        For other runtimes, use search_code. region: empty for the default region.
+        function: one function's name, or '*' for every function, 'orders-*' or 'a,b' for some: then matches holds a
+        function each, those that define it first, with its first few uses, and start is next_start in the answer
+        before. For other runtimes, use search_code. region: empty for the default region; with several functions,
+        'all' or 'us-east-1,eu-west-1' too.
         """
+        if names_many(function):
+            return self._find_everywhere(function, name, region, start)
         core = self.analyzer
         report = core.find_symbol(function, name, limit=_SYMBOL_USES, region=region or None)
         out = summarize_symbol(report)

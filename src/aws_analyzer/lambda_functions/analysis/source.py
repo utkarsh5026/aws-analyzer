@@ -68,6 +68,13 @@ class SourceIndex:
         self._texts: dict[str, str | None] = {}
         self._trees: dict[str, ast.Module | SyntaxError] = {}
 
+    @property
+    def has_files(self) -> bool:
+        """
+        Whether there's any file in it.
+        """
+        return bool(self._archive.namelist())
+
     def size(self, path: str) -> int:
         """
         The file's size unzipped, in bytes.
@@ -447,6 +454,14 @@ def _python_files(pkg: CodePackage) -> list[str]:
     return [path for path in source_files(pkg) if path.endswith(".py")]
 
 
+def check_symbol(name: str) -> None:
+    """
+    Raises a ValueError for what can't be a Python name, plain or dotted.
+    """
+    if not all(part.isidentifier() for part in name.strip().split(".")):
+        raise ValueError(f"{name!r} isn't a Python name: give one like 'load_orders' or 'Orders.load'")
+
+
 def find_symbol_in(fn: Function, data: bytes | SourceIndex | None, name: str, *, limit: int = 40) -> SymbolReport:
     """
     Where a Python name is defined in a deployment package and where it's used, like a language server's go to
@@ -458,9 +473,8 @@ def find_symbol_in(fn: Function, data: bytes | SourceIndex | None, name: str, *,
     ast module and runs nothing. A name that isn't there is looked for in any case (the report then holds the real one),
     and one nothing is called gives the closest names in did_you_mean. A runtime that isn't Python, or a container image, gives a note.
     """
+    check_symbol(name)
     report = SymbolReport(fn, name.strip())
-    if not all(part.isidentifier() for part in report.name.split(".")):
-        raise ValueError(f"{name!r} isn't a Python name: give one like 'load_orders' or 'Orders.load'")
     if runtime_family(fn.runtime) != "python" and fn.package_type != "Image":
         report.note = (f"It runs {fn.runtime or 'a custom runtime'}, and finding where a name is defined reads Python "
                        "code: search the code for the name instead.")

@@ -34,6 +34,7 @@ from .activity import _ActivityReads
 from .invoke import _InvokeRuns
 from .fate_reads import _FateReads
 from .caller_reads import _CallerReads
+from .code_reads import _CodeReads, is_the_code
 from .detail_reads import _DetailReads
 from .named_reads import _NamedReads
 from .network_reads import _NetworkReads
@@ -43,9 +44,9 @@ from .performance_reads import _PerformanceReads
 from .run_reads import _RunReads
 from .helpers import MB, _midnight, _pages, parse_function_ref, parse_qualifier, runtime_family
 from .models import (
-    AccountLimits, CodePackage, CodeSearch, DailyUsage, ErrorReport, Function, FunctionDetail,
+    AccountLimits, CodePackage, DailyUsage, ErrorReport, Function, FunctionDetail,
     FunctionMetrics, LogEvent, LogGroup, PackageDownload, PackageSources, ProvisionedConcurrency,
-    SavedPage, SymbolReport, Trigger, Version, VersionDiff,
+    SavedPage, Trigger, Version, VersionDiff,
 )
 from .analysis.functions import (
     _unqualified, parse_event_source_mapping, parse_function, parse_policy, parse_version,
@@ -56,8 +57,7 @@ from .analysis.logs import LogPage, LogRun, SearchReach, hit_windows, split_runs
 from .analysis.runs import RunTable, run_table
 from .analysis.word_search import runs_matching, line_test, word_search
 from .analysis.package import DOWNLOADS, _DOWNLOADS_MARK, package_file_name, page_file_name, read_package
-from .analysis.code_search import CONTEXT_LINES, search_package
-from .analysis.source import find_symbol_in, read_sources
+from .analysis.source import read_sources
 from .analysis.versions import diff_packages, nothing_before, version_before
 from .analysis.codemap.model import CodeMap
 from .analysis.codemap.mapping import map_package
@@ -190,7 +190,7 @@ def _qualifier(arn: str | None) -> str:
 
 
 class LambdaAnalyzer(
-    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NamedReads, _NetworkReads, _PerformanceReads,
+    _ActivityReads, _CallerReads, _CodeReads, _DetailReads, _FateReads, _NamedReads, _NetworkReads, _PerformanceReads,
     _SuggestionReads, _RunReads, _InvokeRuns, _BaseAnalyzer,
 ):
     """
@@ -229,6 +229,7 @@ class LambdaAnalyzer(
         self.max_workers = 8  # functions and regions read in parallel
         self._seen: dict[str, set[str]] = defaultdict(set)  # function name -> regions overview() found it in
         self._packages: dict[tuple[str, str], bytes] = {}
+        self._sources_kept: dict[str, bytes] = {}
 
     # ------------------------------------------------------------------ clients
 
@@ -1303,7 +1304,7 @@ class LambdaAnalyzer(
         """
         if key is None or len(data) > _KEPT_PACKAGE_BYTES:
             return
-        if base64.b64encode(hashlib.sha256(data).digest()).decode() != key[1]:
+        if not is_the_code(data, key[1]):
             return
         with self._lock:
             self._packages.pop(key, None)
@@ -1351,37 +1352,6 @@ class LambdaAnalyzer(
         """
         fn = self.function(ref, region=region)
         return read_sources(fn, self._package(fn, max_size), files=files)
-
-    def search_code(
-        self, ref: str, pattern: str, *, regex: bool = False, files: str | None = None, match_case: bool = False,
-        context: int = CONTEXT_LINES, start: int = 1, limit: int = 50, max_size: Any = "50MB",
-        region: str | None = None,
-    ) -> CodeSearch:
-        """
-        The lines of a function's code that contain `pattern`, or match it as a regular expression with regex=True,
-        across its package's own source files (or the files files= names, libraries too), like grep -rn (see
-        search_package()): in any case unless match_case=True, each with the function it's in and `context` lines
-        around it. Gives `limit` matches from match number `start` on, and how many there are in all and in each file.
-        Downloads the package like code(); nothing in it is run, and secrets files aren't read.
-        """
-        fn = self.function(ref, region=region)
-        search = search_package(fn, self._package(fn, max_size), pattern, regex=regex, files=files,
-                                match_case=match_case, context=context)
-        search.start = max(1, int(start))
-        search.matches = search.matches[search.start - 1:][:limit]
-        return search
-
-    def find_symbol(
-        self, ref: str, name: str, *, limit: int = 40, max_size: Any = "50MB", region: str | None = None
-    ) -> SymbolReport:
-        """
-        Where a Python name ('load_orders', 'Orders.load') is defined in a function's code and the lines that use it,
-        like go to definition and find references (see find_symbol_in()). Downloads the package like code() and
-        reads its .py files with Python's ast module; nothing in it is run.
-        """
-        fn = self.function(ref, region=region)
-        data = self._package(fn, max_size) if runtime_family(fn.runtime) == "python" else None
-        return find_symbol_in(fn, data, name, limit=limit)
 
     def code_map(self, ref: str, *, max_size: Any = "50MB", region: str | None = None) -> CodeMap:
         """

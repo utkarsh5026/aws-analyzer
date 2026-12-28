@@ -95,8 +95,9 @@ def summarize_search(search: CodeSearch, *, show: str = "lines", context: int = 
         few = len(search.matches) <= _MATCHES_WITH_CONTEXT
         out["matches"] = _excerpts(search.matches, with_context=few if context < 0 else context > 0)
         if search.next_start:
-            out.update(next_start=search.next_start, cut_short=True,
-                       more_matches=search.total - search.next_start + 1)
+            more = search.total - search.next_start + 1
+            out.update(next_start=search.next_start, cut_short=True, more_matches=more,
+                       stopped_at=f"{more:,} more {'match' if more == 1 else 'matches'} not shown")
     if search.skipped:
         out["not_read"] = search.skipped[:10]
     if not search.total:

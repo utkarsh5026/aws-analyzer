@@ -1158,7 +1158,10 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `lambda_functions/analysis/code_search.py` (`search_package`), `scopes.py` (`Scopes.name_at`, the function a line is
   in, for any language) and `source.py`: files up to `SOURCE_FILE_BYTES` read whole, a package unzipped and
   parsed once by `SourceIndex` / `source_index`, and `file_outline`, which `function_source(lines='outline')` and a
-  file over 500 lines without `lines` give), building blocks over `LambdaAnalyzer`
+  file over 500 lines without `lines` give; `search_code` and `find_symbol` take `function='*'`, a glob or `a,b`: every function in one call, `lambda_fleet.py`'s summaries of
+  `search_all_code()` and `find_symbol_everywhere()`, `code_reads.py`'s `_CodeReads`: packages read side by side, the
+  smallest first, within `SWEEP_SECONDS` and `SWEEP_DOWNLOADS`, code that functions share read once, each package's own
+  source files kept by hash, what wasn't read named in `FleetCode.unread`; pure side `analysis/fleet_code.py`), building blocks over `LambdaAnalyzer`
   methods, not one per question: methods of the toolkit that its `tools()` lists. Their type hints and
   docstrings are the schema and description the model sees (LangChain reads them), so write a docstring for the
   model: what it returns, how to pass times (ISO UTC or '24h'), when to use it, and nothing about how it works
