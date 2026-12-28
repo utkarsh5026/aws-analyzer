@@ -57,6 +57,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
   - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.
 
+### Changed
+
+- 🤖 **Browser: Nim is relieved, not cheering, when it finds a cause**
+  - At the end of an investigation it catches the bug in a jar and breathes out, once. A case you open again shows it holding the jar.
+
 ### Fixed
 
 - 🤖 **Agent: one you're done with no longer stays in memory** ([#582](https://github.com/utkarsh5026/aws-analyzer/pull/582))

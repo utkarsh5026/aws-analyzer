@@ -201,3 +201,18 @@ def test_a_vpc_where_nothing_runs_is_looked_at_deeper(page, served):  # noqa: F8
     page.locator(".aa-iv-ask").wait_for(timeout=ANSWER_MS)
 
     expect(page.locator(".aa-iv-standing")).to_have_text("Nothing to fix")
+
+
+def test_nim_catches_the_bug_once_and_then_only_holds_it(page, served):  # noqa: F811
+    _open(page, served, ORDERS)
+    _fix(page, "calls failed").get_by_role("button", name="Investigate").click()
+    nim = page.locator(".aa-iv-head .aa-live-nim")
+    expect(nim.locator(".aa-is-relieved .aa-nim-jar")).to_have_count(1, timeout=ANSWER_MS)
+    page.locator(".aa-iv-ask").wait_for(timeout=ANSWER_MS)
+    assert "aa-told" not in nim.get_attribute("class")
+
+    page.locator(".aa-iv").get_by_role("button", name="Fold").click()
+    page.get_by_role("button", name="See what it found").click()
+
+    expect(nim).to_have_class("aa-live-nim aa-told")
+    expect(nim.locator(".aa-is-relieved .aa-nim-jar")).to_have_count(1)
