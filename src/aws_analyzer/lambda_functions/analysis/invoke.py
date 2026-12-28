@@ -211,7 +211,8 @@ def tail_events(tail: str, *, request_id: str, started: datetime) -> list[LogEve
     """
     The tail's lines as LogEvents, oldest first. A line takes the time it says it was written, else the time of the
     line before it (the first: `started`), each a microsecond after the one before, so their order is kept. A tail
-    cut short starts mid-line: that line is marked with '…'.
+    cut short starts mid-line: that line is marked with '…'. Lambda writes a carriage return between the lines of a
+    traceback, to keep it one entry; it's a line break here.
     """
     lines = [line for line in tail.split("\n") if line.strip()]
     if lines and not tail_is_whole(tail) and len(tail.encode()) >= TAIL_BYTES - 64:
@@ -221,7 +222,7 @@ def tail_events(tail: str, *, request_id: str, started: datetime) -> list[LogEve
     for line in lines:
         said = _line_time(line)
         moment = max(said, moment + timedelta(microseconds=1)) if said else moment + timedelta(microseconds=1)
-        events.append(LogEvent(moment, line, TAIL_STREAM, request_id))
+        events.append(LogEvent(moment, line.rstrip("\r").replace("\r", "\n"), TAIL_STREAM, request_id))
     return events
 
 

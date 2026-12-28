@@ -351,6 +351,42 @@ export interface StepDetail {
   items: number | null;
   /** What it called, by the names the history recorded. */
   calls: Callee[];
+  /** How to run its Lambda function again on its own; null when it called none. */
+  again: RunAgain | null;
+}
+
+/** What a step's Lambda function is run again with (stepfunctions/analysis/run_again.py). */
+export interface RunAgain {
+  /** How the function's page is named: its ARN when it's in another region. */
+  target: string;
+  /** The alias or version the step called, '' for $LATEST. */
+  qualifier: string;
+  /** Why it can't be offered, '' when it can. */
+  problem: string;
+  note: string;
+}
+
+/** The event a step sent its Lambda function (GET /api/stepfunctions/step-event, server/sfn_step_event.py). */
+export interface StepEvent {
+  machine: string;
+  execution: string;
+  execution_arn: string;
+  execution_start: string | null;
+  step: number;
+  state: string;
+  function: string;
+  qualifier: string;
+  event: string;
+  note: string;
+  /** 'ok', 'failed', 'running', or 'sent' when the step didn't wait for the answer. */
+  outcome: string;
+  tries: number;
+  error: string;
+  seconds: number | null;
+  execution_failed: boolean;
+  was_caught: boolean;
+  /** The command that carries the execution on from this step, '' when it can't be. */
+  redrive: string;
 }
 
 export interface ExecutionCommand {

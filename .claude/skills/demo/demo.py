@@ -2551,7 +2551,7 @@ def _demo_invoke(client):
                   f"Memory Size: {memory} MB\tMax Memory Used: {int(memory * 0.17)} MB"]
         group = config.get("LoggingConfig", {}).get("LogGroup") or f"/aws/lambda/{config['FunctionName']}"
         region = config["FunctionArn"].split(":")[3]
-        _write_run_lines(region, group, rid, lines, seconds=seconds)
+        _write_run_lines(region, group, rid, [line.replace("\r", "\n") for line in lines], seconds=seconds)
         reply = {"StatusCode": 200, "ExecutedVersion": "$LATEST", "Payload": io.BytesIO(json.dumps(answer).encode()),
                  "ResponseMetadata": {"RequestId": rid}}
         if LogType == "Tail":

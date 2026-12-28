@@ -109,6 +109,27 @@ The page follows the new execution as it runs, a bar per state, and says how it 
 - **To go on from the state that failed** instead of the beginning, copy the redrive command on the *Failures* tab. The page doesn't redrive for you.
 - **It's [checked first](permissions.md#permission-check).** You need `states:StartExecution`, and the state machine's role needs what its states call. If something is missing, the tab says what before you start.
 
+## Run one step's function again { #run-step-again }
+
+When a step called a Lambda function, you can run that function on its own with the event the step sent it.
+{ .gist }
+
+On an execution, pick the step and click **Run it again with this event**. The function's *Invoke* tab opens with the event filled in. Edit it or leave it, then click **Invoke**. Nothing runs before that click.
+
+- **The event is the one the function got.** A step can reshape its input before it calls the function, so this is what was sent, not the step's input. The alias or version the step called is picked too.
+- **Then and now**, side by side: how the step went in the execution, and how your call went.
+- **What to do next.** When the same event works now, you get the redrive command to copy, or **Start again** when a redrive wouldn't come back to that step. When it works only with your edits, what makes the event is what needs fixing.
+
+!!! warning ""
+
+    This runs the function for real: whatever it writes, sends or charges happens again, and it's billed. The execution itself doesn't change.
+
+??? more "When it isn't offered"
+
+    The step says why instead of showing the button: the function is in another AWS account, the history doesn't hold the event (an Express workflow that logs without execution data), or the step is still waiting for a callback, which a second run could answer by mistake.
+
+    It needs `lambda:InvokeFunction` on the function, [checked before you click](permissions.md#permission-check).
+
 ## What a state machine says { #definition }
 
 A state machine's *Definition* tab shows its Amazon States Language as coloured JSON beside a list of its states.

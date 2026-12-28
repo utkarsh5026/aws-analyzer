@@ -5,15 +5,10 @@ import {
   checkEvent,
   eventFileProblem,
   eventFileText,
-  firstEvent,
   formatEvent,
-  keepEvent,
-  keptEvent,
-  madeCall,
   shareOf,
   shortRequest,
   timeSplit,
-  withCall,
 } from "./invoke";
 
 function page(overrides: Partial<InvokePage> = {}): InvokePage {
@@ -75,21 +70,6 @@ describe("the event typed", () => {
     expect(formatEvent('{"a":1}')).toBe('{\n  "a": 1\n}');
     expect(formatEvent("{a")).toBe("{a");
   });
-
-  it("is kept per function, and opens on the first offered without one", () => {
-    const kept = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => kept.set(key, value),
-    };
-    keepEvent("etl", '{"a": 1}', storage);
-    expect(keptEvent("etl", storage)).toBe('{"a": 1}');
-    expect(keptEvent("other", storage)).toBe("");
-    const offered = [{ label: "Empty", note: "", event: "{}", kind: "sample", at: null, request_id: "" }];
-    expect(firstEvent("", offered)).toBe("{}");
-    expect(firstEvent('{"a": 1}', offered)).toBe('{"a": 1}');
-    expect(firstEvent("", [])).toBe("{}");
-  });
 });
 
 describe("a call", () => {
@@ -102,13 +82,6 @@ describe("a call", () => {
     expect(timeSplit(page({ init_ms: null })).map((part) => part.key)).toEqual(["trip", "handler"]);
     expect(timeSplit(page({ duration_ms: null }))).toEqual([]);
     expect(timeSplit(page({ round_trip_s: 0.5 })).map((part) => part.key)).toEqual(["start", "handler"]);
-  });
-
-  it("is listed newest first, a few at a time", () => {
-    let calls = withCall([], madeCall(page(), "{}"));
-    for (let i = 0; i < 10; i++) calls = withCall(calls, madeCall(page({ request_id: `r${i}` }), "{}"));
-    expect(calls).toHaveLength(8);
-    expect(calls[0]?.request_id).toBe("r9");
   });
 
   it("has words for its numbers", () => {

@@ -1,15 +1,13 @@
 /**
- * The Invoke tab's pure side: whether the event typed can be sent, an event file picked or dropped, where a call's
- * time went, the events kept per function between visits, and the calls made this session.
+ * The Invoke tab's pure side for one call: whether the event typed can be sent, an event file picked or dropped, and
+ * where a call's time went. Its inputs are lib/invokeInputs.ts, its calls side by side lib/invokeCalls.ts.
  */
 
-import type { InvokePage, StartingEvent } from "../api/invoke";
+import type { InvokePage } from "../api/invoke";
 
 const KB = 1024;
 const MS_PER_SECOND = 1000;
 const SHORT_ID = 8;
-const KEPT_PREFIX = "aa-iv:";
-const CALLS_KEPT = 8;
 
 /** Whether the event can be sent: '' sends {}; else JSON, at most `most` bytes (what `taker` takes). */
 export interface EventCheck {
@@ -86,54 +84,6 @@ export function timeSplit(page: InvokePage): TimePart[] {
 
 export function shortRequest(id: string): string {
   return id.split("-")[0]?.slice(0, SHORT_ID) ?? "";
-}
-
-/** The event typed last for this function, kept in localStorage; '' for none. */
-export function keptEvent(name: string, storage: Pick<Storage, "getItem"> | null): string {
-  try {
-    return storage?.getItem(`${KEPT_PREFIX}${name}`) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export function keepEvent(name: string, text: string, storage: Pick<Storage, "setItem"> | null): void {
-  try {
-    storage?.setItem(`${KEPT_PREFIX}${name}`, text);
-  } catch {
-    return;
-  }
-}
-
-/** What the editor opens on: the event kept for it, else the first event offered, else {}. */
-export function firstEvent(kept: string, events: StartingEvent[]): string {
-  return kept || events[0]?.event || "{}";
-}
-
-/** A call made this session, for "Your calls". */
-export interface MadeCall {
-  at: string;
-  qualifier: string;
-  event: string;
-  tone: string;
-  headline: string;
-  request_id: string;
-}
-
-/** The calls made this session, newest first, at most CALLS_KEPT per function. */
-export function withCall(calls: MadeCall[], call: MadeCall): MadeCall[] {
-  return [call, ...calls].slice(0, CALLS_KEPT);
-}
-
-export function madeCall(page: InvokePage, event: string): MadeCall {
-  return {
-    at: page.started ?? new Date().toISOString(),
-    qualifier: page.qualifier,
-    event,
-    tone: page.verdict.tone,
-    headline: page.verdict.headline,
-    request_id: page.request_id,
-  };
 }
 
 /** The share of a limit used, 0 to 1, or null when either isn't known. */

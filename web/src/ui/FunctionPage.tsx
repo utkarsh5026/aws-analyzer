@@ -5,8 +5,8 @@
  * data, drawn with Recharts), Logs (RunsTab), Performance (lambda/PerformanceTab: its runs as data) and Cost
  * (lambda/CostTab: its cost worked out, and a memory what-if) and Code (lambda/CodeTab: its package's files, each
  * in colour, searched and with its Python names looked up), Changes (lambda/ChangesTab: what differs between two
- * of its versions, line by line) and Invoke (lambda/InvokeTab: runs it once with an event,
- * its log lines arriving while it runs) are the page's own; a tab with a command and no component
+ * of its versions, line by line) and Invoke (lambda/InvokeTab: runs it with events of
+ * your own, every call's log lines arriving while it runs) are the page's own; a tab with a command and no component
  * of its own would show that command's report. A call in a report about this function opens its tab here, so following a failure from
  * its cause to its run stays on one page. Its problems can each be looked into by the agent, whose case is drawn under
  * the verdict (investigate/Investigations).
@@ -151,7 +151,12 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
   if (tab.key === COST_TAB) return <CostTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === CHANGES_TAB)
     return <LazyChangesTab key={route.name} service={service} name={route.name} args={route.args} />;
-  if (tab.key === INVOKE_TAB) return <InvokeTab key={route.name} service={service} name={route.name} />;
+  if (tab.key === INVOKE_TAB) {
+    const { execution = "", step = "" } = route.args;
+    return (
+      <InvokeTab key={`${route.name}|${execution}|${step}`} service={service} name={route.name} args={route.args} />
+    );
+  }
   if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
   return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;
 }
