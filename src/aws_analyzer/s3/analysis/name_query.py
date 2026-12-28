@@ -11,11 +11,19 @@ A search is terms separated by spaces, every one of which an entry must meet:
     .csv  ext:csv     a file of that type (several: any of them; '.csv' also finds .csv.gz)
     is:file is:folder only files, or only folders
     >100MB  <=1KB     a file larger or smaller than that (size:>100MB too; B, KB, MB, GB, TB, binary)
-    newer:7d          changed in the last 7 days (s, m, h, d, w, mo, y; or a date: newer:2026-01-01)
+    newer:7d          changed in the last 7 days (s, m, h, d, w, mo, y; or a date: newer:2026-01-01, and a time of
+                      day in UTC: newer:2026-01-01T14:00)
     older:30d         changed longer ago than that (after: and before: take a date)
     class:glacier     stored in that storage class (several: any of them); is:archived needs a restore first
     in:2026/          the folder the entry is in holds that text
+    has:.csv          folders holding a file that fits the term (several: one file that fits them all)
+    only:older:30d    folders whose every file fits the term
+    files:>100        folders holding that many files (files:0, files:<=5)
     -tmp              a term with '-' before it leaves out what it finds
+
+A folder's date is its newest file's and its size is what its files add up to, so `is:folder newer:4h` finds the folders
+something was written to in the last 4 hours, and `is:folder >10GB` the big ones. S3 keeps neither, so a search about
+what folders hold (NameQuery.is_about_folders) reads every file below them first (folder_contents.py).
 
 A term that can't be read (a broken regular expression, a date that isn't one) is kept as a problem and finds
 everything, so the rest of the search still works; the page says what's wrong with it.
@@ -43,7 +51,10 @@ _TYPE_WORD = re.compile(r"^(?:\*?\.|(?:ext|type):\.?)(\w[\w+-]*(?:\.[\w+-]+)*)$"
 _SIZE = re.compile(r"^(?:size:)?(>=|<=|>|<)(\d+(?:\.\d+)?)([kmgtp]?)(?:i?b)?$")
 _DATE_TERM = re.compile(r"^(newer|older|after|before|since|changed|modified):(.*)$")
 _DURATION = re.compile(r"^(\d+(?:\.\d+)?)(mo|[smhdwy])$")
-_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}(?:t\d{2}:\d{2}(?::\d{2})?z?)?$")
+_CONTENTS_TERM = re.compile(r"^(has|only):(.*)$", re.IGNORECASE | re.DOTALL)
+_CONTENTS_PREFIX = re.compile(r"(?:has|only):-?", re.IGNORECASE)
+_FILES_TERM = re.compile(r"^files:(>=|<=|>|<|=)?(\d+)$")
 _PATTERN_CHARS = re.compile(r"[*?\[]")
 
 KIND_WORD = "word"
@@ -56,12 +67,20 @@ KIND_SIZE = "size"
 KIND_DATE = "date"
 KIND_STORAGE = "storage"
 KIND_FOLDER = "folder"
+KIND_HAS = "has"
+KIND_ONLY = "only"
+KIND_FILES = "files"
 KIND_PROBLEM = "problem"
+
+EITHER_KINDS = (KIND_TYPE, KIND_STORAGE)
+CONTENTS_KINDS = (KIND_HAS, KIND_ONLY)
+FILE_KINDS = (KIND_WORD, KIND_PHRASE, KIND_PATTERN, KIND_REGEX, KIND_TYPE, KIND_SIZE, KIND_DATE, KIND_STORAGE)
 
 
 class Searched(Protocol):
     """
-    What a search looks at in an entry: the browser's BrowsedEntry has all of it.
+    What a search looks at in an entry: the browser's BrowsedEntry has all of it. A folder has a size, a date and a
+    number of files only once what it holds was read (folder_contents.py).
     """
 
     kind: str
@@ -72,14 +91,16 @@ class Searched(Protocol):
     storage_class: str
     archived: bool
     types: list[str]
+    files: int | None
 
 
 @dataclass
 class QueryTerm:
     """
     One term of a search: what kind it is (KIND_*), its value as matched (lowercased words, a type, a storage class,
-    bytes or a moment), how it compares ('>', '>=', '<', '<=' for sizes and dates), whether '-' leaves out what it
-    finds, and for a problem, what's wrong.
+    bytes, a moment, a number of files, or for has: and only: the QueryTerm a folder's files are held to), how it
+    compares ('>', '>=', '<', '<=' for sizes and dates, '=' too for files), whether '-' leaves out what it finds, and
+    for a problem, what's wrong.
     """
 
     raw: str
@@ -101,27 +122,54 @@ class NameQuery:
     def __bool__(self) -> bool:
         return any(term.kind != KIND_PROBLEM for term in self.terms)
 
+    @property
+    def is_about_folders(self) -> bool:
+        """
+        Whether it asks for folders by what they hold, which takes reading every file below them: has:, only: or
+        files:, or is:folder beside a date, a size, a type or a storage class.
+        """
+        if any(term.kind in (*CONTENTS_KINDS, KIND_FILES) for term in self.terms):
+            return True
+        wants_folders = any(term.kind == KIND_SHOW and (term.value == "folder") != term.negated for term in self.terms)
+        return wants_folders and any(term.kind in (KIND_DATE, KIND_SIZE) or _is_either(term) for term in self.terms)
+
+    def held_terms(self) -> list[QueryTerm]:
+        """
+        What a search about folders asks of one file they hold: its has: terms, and its types and storage classes,
+        which no folder has itself (`is:folder .csv` is `has:.csv`).
+        """
+        held = [term.value for term in self.terms if term.kind == KIND_HAS and not term.negated]
+        return held + [term for term in self.terms if _is_either(term)]
+
     def matches(self, entry: Searched) -> bool:
         """
-        Whether the entry meets every term of the search.
+        Whether the entry meets every term of the search. In a search about folders, what their files must be
+        (held_terms, only:) is judged as the files are read (folder_contents.py), not here.
         """
-        either_kinds = (KIND_TYPE, KIND_STORAGE)
-        for kind in either_kinds:
-            wanted = [term for term in self.terms if term.kind == kind and not term.negated]
-            if wanted and not any(_holds(term, entry) for term in wanted):
-                return False
+        if not self.is_about_folders:
+            for kind in EITHER_KINDS:
+                wanted = [term for term in self.terms if term.kind == kind and not term.negated]
+                if wanted and not any(_holds(term, entry) for term in wanted):
+                    return False
         for term in self.terms:
-            if term.kind in either_kinds and not term.negated:
+            if _is_either(term) or term.kind in (*CONTENTS_KINDS, KIND_PROBLEM):
                 continue
-            if term.kind != KIND_PROBLEM and _holds(term, entry) == term.negated:
+            if _holds(term, entry) == term.negated:
                 return False
         return True
+
+
+def _is_either(term: QueryTerm) -> bool:
+    """
+    A type or storage class asked for, any one of which will do.
+    """
+    return term.kind in EITHER_KINDS and not term.negated
 
 
 def split_terms(text: str) -> list[str]:
     """
     'report "q3 sales" /a b/ .csv' -> ['report', '"q3 sales"', '/a b/', '.csv']: spaces and commas separate terms,
-    except inside a quoted phrase or a regular expression between slashes (each may have '-' before it).
+    except inside a quoted phrase or a regular expression between slashes (each may have '-', has: or only: before it).
     """
     tokens: list[str] = []
     position, length = 0, len(text)
@@ -143,6 +191,11 @@ def _token_end(text: str, body: int) -> int:
     expression (one followed by a separator or the end), else at the next separator.
     """
     length = len(text)
+    prefix = _CONTENTS_PREFIX.match(text, body)
+    if prefix:
+        body = prefix.end()
+    if body == length:
+        return length
     if text[body] == '"':
         closing = text.find('"', body + 1)
         return length if closing < 0 else closing + 1
@@ -167,7 +220,8 @@ def _type_of(word: str) -> str:
 
 def _moment(value: str, now: datetime) -> datetime | None:
     """
-    '7d' -> 7 days before now, '2026-01-01' -> that day's start (UTC), 'today' / 'yesterday' -> its start; else None.
+    '7d' -> 7 days before now, '2026-01-01' -> that day's start (UTC), '2026-01-01t14:00' -> that time (UTC), 'today' /
+    'yesterday' -> its start; else None.
     """
     duration = _DURATION.match(value)
     if duration:
@@ -177,7 +231,7 @@ def _moment(value: str, now: datetime) -> datetime | None:
         return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     if _DAY.match(value):
         try:
-            return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+            return datetime.fromisoformat(value.upper()).replace(tzinfo=timezone.utc)
         except ValueError:
             return None
     return None
@@ -216,6 +270,31 @@ def _regex_term(raw: str, negated: bool, body: str) -> QueryTerm:
         return QueryTerm(raw, KIND_PROBLEM, problem=f"not a regular expression: {exc}")
 
 
+def _contents_term(raw: str, negated: bool, body: str, now: datetime) -> QueryTerm | None:
+    """
+    has:... and only:..., each holding the term a folder's files are held to; None for anything else.
+    """
+    found = _CONTENTS_TERM.match(body)
+    if not found:
+        return None
+    kind = found.group(1).lower()
+    held = read_term(found.group(2), now) if found.group(2) else None
+    if held is not None and held.kind == KIND_PROBLEM:
+        return QueryTerm(raw, KIND_PROBLEM, problem=held.problem)
+    if held is None or held.kind not in FILE_KINDS:
+        return QueryTerm(raw, KIND_PROBLEM, problem=f"{kind}: takes a term about files: {kind}:.csv or {kind}:newer:4h")
+    return QueryTerm(raw, kind, held, negated=negated)
+
+
+def _files_term(raw: str, negated: bool, lower: str) -> QueryTerm | None:
+    if not lower.startswith("files:"):
+        return None
+    found = _FILES_TERM.match(lower)
+    if not found:
+        return QueryTerm(raw, KIND_PROBLEM, problem="files: takes a number: files:>100 or files:0")
+    return QueryTerm(raw, KIND_FILES, int(found.group(2)), found.group(1) or "=", negated)
+
+
 def _named_term(raw: str, negated: bool, body: str) -> QueryTerm | None:
     """
     is:..., class:..., in:... and file types; None for anything else.
@@ -249,6 +328,9 @@ def read_term(raw: str, now: datetime) -> QueryTerm | None:
     if len(body) > 2 and body.startswith("/") and body.endswith("/"):
         return _regex_term(raw, negated, body)
     lower = body.lower()
+    about_contents = _contents_term(raw, negated, body, now) or _files_term(raw, negated, lower)
+    if about_contents:
+        return about_contents
     size = _SIZE.match(lower)
     if size:
         compare, number, unit = size.groups()
@@ -277,7 +359,7 @@ def _compared(left: float, compare: str, right: float) -> bool:
         return left >= right
     if compare == "<":
         return left < right
-    return left <= right
+    return left == right if compare == "=" else left <= right
 
 
 def _modified(entry: Searched) -> datetime | None:
@@ -316,7 +398,7 @@ def _is_shown(term: QueryTerm, entry: Searched) -> bool:
 
 
 def _is_sized(term: QueryTerm, entry: Searched) -> bool:
-    return entry.kind == "file" and entry.size is not None and _compared(entry.size, term.compare, term.value)
+    return entry.size is not None and _compared(entry.size, term.compare, term.value)
 
 
 def _is_dated(term: QueryTerm, entry: Searched) -> bool:
@@ -336,6 +418,10 @@ def _is_in_folder(term: QueryTerm, entry: Searched) -> bool:
     return term.value in _folder_of(entry.key).lower()
 
 
+def _holds_files(term: QueryTerm, entry: Searched) -> bool:
+    return entry.files is not None and _compared(entry.files, term.compare, term.value)
+
+
 _MATCHERS = {
     KIND_WORD: _has_text,
     KIND_PHRASE: _has_text,
@@ -347,6 +433,7 @@ _MATCHERS = {
     KIND_DATE: _is_dated,
     KIND_STORAGE: _is_stored,
     KIND_FOLDER: _is_in_folder,
+    KIND_FILES: _holds_files,
 }
 
 

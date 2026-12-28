@@ -8,14 +8,31 @@
  * `older:30d` / `after:2026-01-01` / `before:2026-01-01` (when it changed), `class:glacier` / `is:archived` (how it's
  * stored; several: any of them), `in:2026/` (its folder holds the text), and `-` before a term to leave out what it
  * finds. A term that can't be read is a problem: it finds everything and says what's wrong.
+ *
+ * Folders are found by what they hold too: `has:newer:4h` (a file in it fits), `only:older:30d` (every file does),
+ * `files:>100` (how many), and beside `is:folder` a date is its newest file's and a size what its files add up to.
+ * S3 keeps none of that for a folder, so only the server can answer such a search (isAboutFolders).
  */
 
 import type { BrowsedEntry } from "../api/types";
 import { humanSize } from "./progress";
 
 export type TermKind =
-  "word" | "phrase" | "pattern" | "regex" | "type" | "show" | "size" | "date" | "storage" | "folder" | "problem";
-export type Compare = ">" | ">=" | "<" | "<=";
+  | "word"
+  | "phrase"
+  | "pattern"
+  | "regex"
+  | "type"
+  | "show"
+  | "size"
+  | "date"
+  | "storage"
+  | "folder"
+  | "has"
+  | "only"
+  | "files"
+  | "problem";
+export type Compare = ">" | ">=" | "<" | "<=" | "=";
 
 export interface QueryTerm {
   /** As typed, '-' included: what the box holds and a chip's ✕ takes out. */
@@ -25,8 +42,10 @@ export interface QueryTerm {
   text: string;
   negated: boolean;
   regex?: RegExp;
-  /** Bytes for a size, milliseconds since 1970 for a date. */
+  /** Bytes for a size, milliseconds since 1970 for a date, how many files for files:. */
   amount?: number;
+  /** What has: and only: ask of a folder's files. */
+  held?: QueryTerm;
   compare?: Compare;
   problem?: string;
 }
@@ -65,6 +84,8 @@ const STORAGE_ALIASES: Record<string, string> = {
 const NEWER_PREFIXES = new Set(["newer", "after", "since"]);
 const OLDER_PREFIXES = new Set(["older", "before"]);
 const EITHER_KINDS: TermKind[] = ["type", "storage"];
+const CONTENTS_KINDS: TermKind[] = ["has", "only"];
+const FILE_KINDS: TermKind[] = ["word", "phrase", "pattern", "regex", "type", "size", "date", "storage"];
 const DAY_MS = 86_400_000;
 
 const TYPE_WORD = /^(?:\*?\.|(?:ext|type):\.?)(\w[\w+-]*(?:\.[\w+-]+)*)$/;
@@ -72,6 +93,10 @@ const SIZE = /^(?:size:)?(>=|<=|>|<)(\d+(?:\.\d+)?)([kmgtp]?)(?:i?b)?$/;
 const DATE_TERM = /^(newer|older|after|before|since|changed|modified):(.*)$/;
 const DURATION = /^(\d+(?:\.\d+)?)(mo|[smhdwy])$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_AND_TIME = /^\d{4}-\d{2}-\d{2}t\d{2}:\d{2}(?::\d{2})?z?$/;
+const CONTENTS_TERM = /^(has|only):(.*)$/is;
+const CONTENTS_PREFIX = /^(?:has|only):-?/i;
+const FILES_TERM = /^files:(>=|<=|>|<|=)?(\d+)$/;
 const PATTERN_CHARS = /[*?[]/;
 
 function escapeForRegExp(text: string): string {
@@ -94,7 +119,8 @@ export function patternRegExp(pattern: string): RegExp {
   }
 }
 
-function tokenEnd(text: string, body: number): number {
+function tokenEnd(text: string, start: number): number {
+  const body = start + (CONTENTS_PREFIX.exec(text.slice(start))?.[0].length ?? 0);
   if (text[body] === '"') {
     const closing = text.indexOf('"', body + 1);
     return closing < 0 ? text.length : closing + 1;
@@ -113,7 +139,7 @@ function tokenEnd(text: string, body: number): number {
 
 /**
  * 'report "q3 sales" /a b/ .csv' -> ['report', '"q3 sales"', '/a b/', '.csv']: spaces and commas separate terms,
- * except inside a quoted phrase or a regular expression between slashes (each may have '-' before it).
+ * except inside a quoted phrase or a regular expression between slashes (each may have '-', has: or only: before it).
  */
 export function splitTerms(text: string): string[] {
   const tokens: string[] = [];
@@ -141,15 +167,21 @@ function dayStart(ms: number): number {
   return Math.floor(ms / DAY_MS) * DAY_MS;
 }
 
+/** A day's start or a day and time ('2026-01-01t14:00'), in UTC, as a moment; null for anything else. */
+function writtenMoment(value: string): number | null {
+  if (!DAY.test(value) && !DAY_AND_TIME.test(value)) return null;
+  const time = DAY.test(value) ? `${value}T00:00:00Z` : `${value.toUpperCase().replace(/Z$/, "")}Z`;
+  const moment = Date.parse(time);
+  return Number.isNaN(moment) ? null : moment;
+}
+
 /** '7d' -> 7 days before now, '2026-01-01' -> that day's start (UTC), 'today' -> its start; else null. */
 function momentOf(value: string, now: number): number | null {
   const duration = DURATION.exec(value);
   if (duration) return now - Number(duration[1]) * (UNIT_SECONDS[duration[2] ?? ""] ?? 0) * 1000;
   const back = DAYS_BACK[value];
   if (back !== undefined) return dayStart(now) - back * DAY_MS;
-  if (!DAY.test(value)) return null;
-  const moment = Date.parse(`${value}T00:00:00Z`);
-  return Number.isNaN(moment) ? null : moment;
+  return writtenMoment(value);
 }
 
 function dateCompare(prefix: string, value: string): Compare {
@@ -186,6 +218,29 @@ function regexTerm(raw: string, negated: boolean, body: string): QueryTerm {
   }
 }
 
+/** has:... and only:..., each holding what it asks of a folder's files; null for anything else. */
+function contentsTerm(raw: string, negated: boolean, body: string, now: number): QueryTerm | null {
+  const found = CONTENTS_TERM.exec(body);
+  if (!found) return null;
+  const kind = (found[1] ?? "").toLowerCase() as "has" | "only";
+  const text = found[2] ?? "";
+  const held = text ? readTerm(text, now) : null;
+  if (held?.kind === "problem") return { ...held, raw };
+  if (!held || !FILE_KINDS.includes(held.kind)) {
+    const problem = `${kind}: takes a term about files: ${kind}:.csv or ${kind}:newer:4h`;
+    return { ...term(raw, "problem", text, false), problem };
+  }
+  return { ...term(raw, kind, text, negated), held };
+}
+
+function filesTerm(raw: string, negated: boolean, lower: string): QueryTerm | null {
+  if (!lower.startsWith("files:")) return null;
+  const found = FILES_TERM.exec(lower);
+  if (!found) return { ...term(raw, "problem", lower, false), problem: "files: takes a number: files:>100 or files:0" };
+  const compare = (found[1] ?? "=") as Compare;
+  return { ...term(raw, "files", found[2] ?? "", negated), amount: Number(found[2]), compare };
+}
+
 function namedTerm(raw: string, negated: boolean, lower: string): QueryTerm | null {
   if (lower.startsWith("is:")) {
     const word = lower.slice(3);
@@ -215,6 +270,8 @@ export function readTerm(raw: string, now: number): QueryTerm | null {
   }
   if (body.length > 2 && body.startsWith("/") && body.endsWith("/")) return regexTerm(raw, negated, body);
   const lower = body.toLowerCase();
+  const aboutContents = contentsTerm(raw, negated, body, now) ?? filesTerm(raw, negated, lower);
+  if (aboutContents) return aboutContents;
   const size = SIZE.exec(lower);
   if (size) {
     const [, compare = ">", number = "0", unit = ""] = size;
@@ -242,10 +299,26 @@ export function isAsking(terms: QueryTerm[]): boolean {
   return terms.some((each) => each.kind !== "problem");
 }
 
+/**
+ * Whether the terms ask for folders by what they hold, which takes reading every file below them: has:, only: or
+ * files:, or is:folder beside a date, a size, a type or a storage class.
+ */
+export function isAboutFolders(terms: QueryTerm[]): boolean {
+  if (terms.some((each) => CONTENTS_KINDS.includes(each.kind) || each.kind === "files")) return true;
+  const wantsFolders = terms.some((each) => each.kind === "show" && (each.text === "folder") !== each.negated);
+  return wantsFolders && terms.some((each) => each.kind === "date" || each.kind === "size" || isEither(each));
+}
+
+/** A type or storage class asked for, any one of which will do. */
+function isEither(each: QueryTerm): boolean {
+  return EITHER_KINDS.includes(each.kind) && !each.negated;
+}
+
 function compared(left: number, compare: Compare | undefined, right: number): boolean {
   if (compare === ">") return left > right;
   if (compare === ">=") return left >= right;
   if (compare === "<") return left < right;
+  if (compare === "=") return left === right;
   return left <= right;
 }
 
@@ -271,7 +344,7 @@ function holds(each: QueryTerm, entry: BrowsedEntry): boolean {
     case "show":
       return isFile === (each.text === "file");
     case "size":
-      return isFile && entry.size !== null && compared(entry.size, each.compare, each.amount ?? 0);
+      return entry.size !== null && compared(entry.size, each.compare, each.amount ?? 0);
     case "date":
       return entry.modified !== null && compared(Date.parse(entry.modified), each.compare, each.amount ?? 0);
     case "storage":
@@ -281,19 +354,34 @@ function holds(each: QueryTerm, entry: BrowsedEntry): boolean {
         : (entry.storage_class || "STANDARD").toUpperCase() === each.text;
     case "folder":
       return folderOf(entry.key).toLowerCase().includes(each.text);
+    case "files":
+      return typeof entry.files === "number" && compared(entry.files, each.compare, each.amount ?? 0);
     default:
       return true;
   }
 }
 
-/** Whether an entry meets every term (types and storage classes asked for: any one of them). */
+/** Whether a folder the server found by what it holds meets the terms about the folder itself. */
+function folderMatches(entry: BrowsedEntry, terms: QueryTerm[]): boolean {
+  if (typeof entry.files !== "number") return false;
+  return terms.every((each) => {
+    const isJudgedByServer = isEither(each) || CONTENTS_KINDS.includes(each.kind);
+    return isJudgedByServer || each.kind === "problem" || holds(each, entry) !== each.negated;
+  });
+}
+
+/**
+ * Whether an entry meets every term (types and storage classes asked for: any one of them). In a search about folders
+ * only a folder the server read counts, and what its files must be was judged there.
+ */
 export function matchesQuery(entry: BrowsedEntry, terms: QueryTerm[]): boolean {
+  if (isAboutFolders(terms)) return folderMatches(entry, terms);
   for (const kind of EITHER_KINDS) {
     const wanted = terms.filter((each) => each.kind === kind && !each.negated);
     if (wanted.length && !wanted.some((each) => holds(each, entry))) return false;
   }
   return terms.every((each) => {
-    if (each.kind === "problem" || (EITHER_KINDS.includes(each.kind) && !each.negated)) return true;
+    if (each.kind === "problem" || isEither(each)) return true;
     return holds(each, entry) !== each.negated;
   });
 }
@@ -314,15 +402,15 @@ function timeWords(text: string): string {
 }
 
 function dayWords(text: string): string {
-  if (text in DAYS_BACK) return text;
-  const moment = Date.parse(`${text}T00:00:00Z`);
-  if (Number.isNaN(moment)) return text;
-  return new Date(moment).toLocaleDateString("en-GB", {
+  const moment = text in DAYS_BACK ? null : writtenMoment(text);
+  if (moment === null) return text;
+  const day = new Date(moment).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   });
+  return DAY.test(text) ? day : `${day}, ${new Date(moment).toISOString().slice(11, 16)} UTC`;
 }
 
 function dateWords(each: QueryTerm): string {
@@ -338,7 +426,31 @@ const SIZE_WORDS: Record<Compare, string> = {
   ">=": "at least",
   "<": "smaller than",
   "<=": "at most",
+  "=": "exactly",
 };
+const COUNT_WORDS: Record<Compare, string> = { ...SIZE_WORDS, ">": "over", "<": "under" };
+
+/** What a file is, for has: and only: 'a .csv file' -> 'is .csv', 'changed in the last 4 hours', '-tmp' -> "isn't ...". */
+function heldWords(held: QueryTerm): string {
+  const words = plainWords(held);
+  const named: Partial<Record<TermKind, string>> = {
+    type: `is .${held.text}`,
+    size: `is ${words}`,
+    storage: `is ${words}`,
+    word: words.replace(/^name has/, "has a name with"),
+    phrase: words.replace(/^name has/, "has a name with"),
+    pattern: words.replace(/^name like/, "has a name like"),
+    regex: words.replace(/^name matches/, "has a name matching"),
+  };
+  const said = named[held.kind] ?? words;
+  return held.negated ? `isn't one that ${said}` : said;
+}
+
+function filesWords(each: QueryTerm): string {
+  const amount = each.amount ?? 0;
+  if (amount === 0 && each.compare === "=") return "empty folders";
+  return `holds ${COUNT_WORDS[each.compare ?? "="]} ${amount.toLocaleString("en-US")} file${amount === 1 ? "" : "s"}`;
+}
 
 function plainWords(each: QueryTerm): string {
   switch (each.kind) {
@@ -361,6 +473,12 @@ function plainWords(each: QueryTerm): string {
       return each.text === "archived" ? "archived (needs a restore)" : `stored as ${each.text}`;
     case "folder":
       return `folder has “${each.text}”`;
+    case "has":
+      return each.held ? `holds a file that ${heldWords(each.held)}` : each.raw;
+    case "only":
+      return each.held ? `every file in it ${heldWords(each.held)}` : each.raw;
+    case "files":
+      return filesWords(each);
     default:
       return each.problem ?? each.raw;
   }

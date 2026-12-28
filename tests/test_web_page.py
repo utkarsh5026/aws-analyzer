@@ -3209,6 +3209,24 @@ def test_files_described_in_a_sentence_are_searched_for(page, served):
     expect(note).to_have_count(0)
 
 
+def test_folders_are_described_by_what_they_hold(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    page.locator(".aa-s3-describe").click()
+    page.locator(".aa-s3-describe-tries button", has_text="folders with a file changed").click()
+    expect(page.locator("#aa-s3-find")).to_have_value("has:newer:4h")
+    expect(page.locator(".aa-s3-terms")).to_contain_text("holds a file that changed in the last 4 hours")
+    row = _browser_rows(page).first
+    expect(row.locator(".aa-s3-label")).to_have_text(re.compile("/$"), timeout=SEARCH_WAIT)
+    expect(row.locator(".aa-s3-size")).to_have_attribute("title", re.compile(r"\d files?$"))
+    expect(row.locator(".aa-s3-size")).to_have_text(re.compile("B$"))
+    expect(row.locator(".aa-s3-age")).not_to_be_empty()
+    page.locator(".aa-s3-scope button", has_text="Whole bucket").click()
+    expect(page.locator(".aa-s3-line")).to_contain_text("in the whole bucket", timeout=SEARCH_WAIT)
+
+    page.fill("#aa-s3-find", "files:>1000000")
+    expect(page.locator(".aa-s3-empty")).to_contain_text("Nothing matches", timeout=SEARCH_WAIT)
+
+
 def test_a_description_says_what_a_search_cant_do(page, served):
     _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/")
     page.locator(".aa-s3-describe").click()

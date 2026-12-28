@@ -15,6 +15,7 @@ from langchain_core.messages import AIMessage
 
 from aws_analyzer.agent import AgentView
 from aws_analyzer.agent.search_writer import SEARCH_PROMPT, parse_search_reply
+from aws_analyzer.s3.analysis.name_query import KIND_PROBLEM, parse_name_query
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 from fake_search_writer import REPLIES
@@ -71,6 +72,20 @@ def test_a_search_the_browser_cant_read_is_mended_once():
     assert _asked(_client(still_wrong)).json()["search"] == ".csv newer:lastweek"
 
 
+def test_folders_can_be_asked_for_by_what_they_hold():
+    model = _model({"search": "has:is:folder newer:4h"}, {"search": "has:newer:4h"})
+    assert _asked(_client(model), "folders whose files are 4 hours old").json()["search"] == "has:newer:4h"
+    assert "has: takes a term about files" in model.prompts[1][-1].content
+
+
+def test_every_search_the_prompt_shows_can_be_read():
+    examples = [line.split(" -> ")[1].split(" (sort")[0] for line in SEARCH_PROMPT.splitlines() if " -> " in line]
+    assert len(examples) >= 6
+    for example in examples:
+        query = parse_name_query(example)
+        assert query.is_about_folders and all(term.kind != KIND_PROBLEM for term in query.terms), example
+
+
 @pytest.mark.parametrize("reply, search, ranking", [
     ({"search": "", "sort": "largest"}, "", "largest"),
     ({"search": "is:file", "sort": "oldest"}, "", "oldest"),
@@ -114,4 +129,4 @@ def test_a_reply_is_read_forgivingly():
 def test_the_pages_examples_are_ones_the_demo_knows():
     page = Path(__file__).resolve().parents[1].joinpath("web/src/lib/describe.ts").read_text()
     examples = page.split("EXAMPLES = [")[1].split("];")[0].split('"')[1::2]
-    assert len(examples) == 3 and set(examples) <= set(REPLIES)
+    assert len(examples) == 4 and set(examples) <= set(REPLIES)

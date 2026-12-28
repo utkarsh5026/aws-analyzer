@@ -6,7 +6,7 @@
  */
 
 import type { BrowsedEntry } from "../api/types";
-import { isAsking, markedWords, matchesQuery, parseQuery, type QueryTerm } from "./nameQuery";
+import { isAboutFolders, isAsking, markedWords, matchesQuery, parseQuery, type QueryTerm } from "./nameQuery";
 import { typeOfName } from "./preview";
 import { routeFor } from "./route";
 
@@ -67,6 +67,11 @@ export function isSearching(text: string): boolean {
   return isAsking(parseQuery(text));
 }
 
+/** Whether the search box asks for folders by what they hold, which only the server can look up. */
+export function isFolderSearch(text: string): boolean {
+  return isAboutFolders(parseQuery(text));
+}
+
 function byName(first: BrowsedEntry, second: BrowsedEntry): number {
   return naturalOrder.compare(first.name, second.name);
 }
@@ -86,7 +91,8 @@ function byPath(first: BrowsedEntry, second: BrowsedEntry): number {
 
 /**
  * Folders (or buckets) first, then files, each by `column`: names in natural order, sizes, or when they changed.
- * Folders have no size or date, so they stay by name then (buckets have a date: when they were made). With
+ * Folders have no size or date, so they stay by name then, but for buckets (when they were made) and folders found by
+ * what they hold (their files' total and newest). With
  * `wholePaths` (subfolders listed too), the name column sorts by whole path, folders and files together, so the list
  * reads like a tree: each folder, then what's in it; sorted by size or date, the folders keep that order.
  */
@@ -101,10 +107,11 @@ export function sortEntries(
   const compare = byColumn(column);
   const folders = entries.filter(isFolder);
   const files = entries.filter((entry) => !isFolder(entry));
-  const foldersHaveDates = column === "modified" && folders.some((entry) => entry.modified);
+  const hasValue = (entry: BrowsedEntry) => (column === "modified" ? Boolean(entry.modified) : entry.size !== null);
+  const foldersHaveValues = column !== "name" && folders.some(hasValue);
   const folderNames = wholePaths ? byPath : byName;
-  const foldersBy = column === "name" || foldersHaveDates ? compare : folderNames;
-  const folderDirection = column === "name" || foldersHaveDates ? direction : 1;
+  const foldersBy = column === "name" || foldersHaveValues ? compare : folderNames;
+  const folderDirection = column === "name" || foldersHaveValues ? direction : 1;
   folders.sort((first, second) => foldersBy(first, second) * folderDirection);
   files.sort((first, second) => compare(first, second) * direction);
   return [...folders, ...files];

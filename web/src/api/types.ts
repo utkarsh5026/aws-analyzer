@@ -467,7 +467,7 @@ export interface BrowsedEntry {
   key: string;
   uri: string;
   size: number | null;
-  /** ISO time it last changed (a bucket's: when it was made), null for a folder. */
+  /** ISO time it last changed (a bucket's: when it was made), null for a folder but one with `files`. */
   modified: string | null;
   storage_class: string;
   /** In Glacier or Deep Archive: it needs a restore before it can be read. */
@@ -476,6 +476,8 @@ export interface BrowsedEntry {
   type: string;
   /** Every type a '.csv' search word finds it by. */
   types: string[];
+  /** How many files a folder holds, when it was found by that: its size and date are then its files' too. */
+  files?: number | null;
 }
 
 /** One fact about a file in its Details (GET /api/s3/details): `time` is ISO UTC, written in the reader's zone. */

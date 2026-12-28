@@ -127,6 +127,10 @@ const SYNTAX: Example[] = [
   { example: "class:glacier", words: "a storage class; is:archived" },
   { example: "in:2026/", words: "its folder's path has the text" },
   { example: "is:file", words: "only files (or is:folder)" },
+  { example: "has:newer:4h", words: "folders holding a file that fits (has:.csv, ...)" },
+  { example: "only:older:30d", words: "folders where every file fits" },
+  { example: "files:>100", words: "folders holding that many files" },
+  { example: "is:folder >10GB", words: "a folder's total size, or its newest file's date" },
 ];
 
 function count(amount: number, word: string): string {
