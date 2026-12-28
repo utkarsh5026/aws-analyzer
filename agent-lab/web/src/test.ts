@@ -13,6 +13,7 @@ import type {
   Point,
   Question,
   Sheet,
+  Slip,
   TestState,
   Verdict,
 } from "./api";
@@ -36,6 +37,8 @@ export interface Item {
   steps: Step[];
   answer: Answer | null;
   mark: Mark | null;
+  /** Why it isn't right, when it isn't. */
+  slips: Slip[];
 }
 
 export interface Test {
@@ -103,6 +106,7 @@ function withQuestion(test: Test, question: Question, at: number): Test {
     steps: [],
     answer: null,
     mark: null,
+    slips: [],
   };
   return { ...test, items: [...test.items, item].sort((a, b) => a.question.number - b.question.number) };
 }
@@ -130,7 +134,12 @@ export function applyEvent(test: Test, event: LabEvent): Test {
     case "answered":
       return change(test, event.data.number, () => ({ answer: event.data.answer, answeredAt: at }));
     case "marked":
-      return change(test, event.data.number, () => ({ mark: event.data.mark, markedAt: at }));
+      return change(test, event.data.number, () => {
+        const { mark, slips } = event.data;
+        return { mark, slips, markedAt: at };
+      });
+    case "diagnosed":
+      return change(test, event.data.number, () => ({ slips: event.data.slips }));
     case "moved":
       return { ...test, moved: Object.fromEntries(event.data.facts.map((fact) => [fact.key, fact.says])) };
     case "marker":
@@ -180,7 +189,7 @@ export function countVerdicts(items: Item[]): Counts {
 
 export const markedIn = (counts: Counts) => Object.values(counts).reduce((sum, count) => sum + count, 0);
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function joined(parts: string[]): string {
   return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;

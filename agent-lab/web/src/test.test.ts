@@ -16,7 +16,7 @@ const ended: LabEvent = { kind: "ended", at: 20, data: { state: "done" } };
 
 function marked(number: number, verdict: Verdict): LabEvent {
   const mark: Mark = { verdict, why: "", points: [], wrong_claims: [] };
-  return { kind: "marked", at: 9, data: { number, mark } };
+  return { kind: "marked", at: 9, data: { number, mark, slips: [] } };
 }
 
 function calling(number: number, at: number, state: Call["state"]): LabEvent {

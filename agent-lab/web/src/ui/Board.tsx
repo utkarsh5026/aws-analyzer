@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { CAUSES, mainCause } from "../causes";
 import { placed, type Scale, scaleFor, tickLabel } from "../scale";
 import { formatSeconds, type Item, kindLabel, type Step, stageOf, type Test } from "../test";
 import { Stamp } from "./Verdict";
@@ -32,11 +33,13 @@ function Outcome({ item, now }: { item: Item; now: number }) {
   return <span class="outcome is-answering">{formatSeconds(now - (item.askedAt ?? now))}</span>;
 }
 
-/** What the row says under its question: what the agent does this moment, else its kind. */
+/** What the row says under its question: what the agent does this moment, else its kind and, when it isn't right, why. */
 function rowNote(item: Item): string {
   const last = item.steps.at(-1);
   if (stageOf(item) === "answering" && last) return last.call?.words ?? last.text;
-  return [kindLabel(item.question.kind), item.question.about].filter(Boolean).join(" · ");
+  const cause = mainCause(item);
+  const why = cause ? CAUSES[cause].label : "";
+  return [why, kindLabel(item.question.kind), item.question.about].filter(Boolean).join(" · ");
 }
 
 interface RowProps {
@@ -52,7 +55,7 @@ function Row({ item, scale, now, isOpen, onOpen }: RowProps) {
   return (
     <button
       type="button"
-      class={`row stage-${stageOf(item)}`}
+      class={`row stage-${stageOf(item)}${mainCause(item) ? " is-off" : ""}`}
       aria-current={isOpen || undefined}
       onClick={() => onOpen(number)}
     >

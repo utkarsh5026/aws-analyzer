@@ -6,7 +6,7 @@ everything as it happens.
 It's a separate project: aws-analyzer never imports it, isn't shipped with it and doesn't link to it. The lab installs
 aws-analyzer the way anyone would, because its agent is what's being tested.
 
-![A test that has ended: 7 of 8 answers right, every question on one time chart, and the wrong answer open beside what a right one says](images/end.webp)
+![A test that has ended: 7 of 8 answers right, why the other one is wrong, every question on one time chart, and that answer followed from the account through what its tools returned to what it said](images/end.webp)
 
 ## Try it
 
@@ -68,6 +68,44 @@ Nobody knows the right answers about your account beforehand, so each test works
    quote that isn't there counts for nothing. Counts that move by themselves are read again before an answer is called
    wrong.
 5. **The marker is tested too**, on answers known to be right and wrong. The page says so when it fails.
+
+6. **Causes.** Code, not a model, then works out why an answer isn't right, by following the values in it.
+
+## Why an answer went wrong
+
+A wrong answer isn't always the model's doing: its tool may have told it something else, or nothing at all. So each
+point an answer got wrong or left out is followed from the account, through what the agent's tools returned, to what it
+said, and the page marks the link that broke:
+
+![An answer that suggests 208 MB: the fact and the tool's result both say 256 MB, and the link from the tools to the answer is marked as broken](images/why.webp)
+
+**Why answers went wrong** adds these up over the test, with whose doing each is, what to do about it, and the questions
+to open. A click on a cause shows only its questions.
+
+| Cause | Whose | Means |
+| --- | --- | --- |
+| Made up | The model | No tool returned what it says |
+| Took the wrong value | The model | Its tools returned the right value, and it said another one they returned |
+| Worked it out itself | The model | No tool returned its number as such; it was counted or worked out from what they did return |
+| Left out | The model | Its tools returned it, and the answer doesn't say it |
+| Read another time window | The model | It read a week where the question asks about a day |
+| Used the wrong tool | The model | Its calls didn't return it, and another question's call did |
+| Never looked | The model | It answered without a tool call |
+| It failed | The model | It stopped with an error before it answered |
+| The tool says otherwise | The tools | It repeated its tool, and the lab read something else from the same account |
+| No tool returned it | The tools | No call in the whole test returned it, so the agent may have no way to know |
+| A read failed or stopped early | The tools | A missing permission, or a limit |
+| The question names no time window | The test | The fact covers a day, the agent read a week, and the question didn't say which |
+| The marker may be wrong | The test | The answer seems to say it after all |
+| The marker couldn't settle it | The test | It quoted no words of the answer for its mark |
+| Not traced | Nobody's yet | Only words differ, with no number or name to follow |
+
+It compares values (numbers, names, errors, paths, times), however each is written: 44,405 ms is 44.4 s. That makes a cause
+a strong hint with its evidence beside it, not proof: the places it names are shown, and a click opens the tool call. A
+name in a tool's result counts as returned, even where the result doesn't say what the point says about it.
+
+**What's true in the account**, at the end of the page, lists the facts by what they're about, each with the questions that
+rest on it and how they went. A fact that several questions got wrong is worth reading twice.
 
 ## Reading the chart
 

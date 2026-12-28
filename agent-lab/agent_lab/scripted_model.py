@@ -46,7 +46,7 @@ MISSING = re.compile(r"no access log|no request limit|wasn't called|no secondary
                      r"one type of value|recovery is o(?:n|ff)|is (?:ACTIVE|FAILED|COMPLETE|DELETE|RETAIN)|none of the syncs|never been synced|"
                      r"indexed as it is now")
 COUNTED = ("calls failed", "files were written", "executions didn't succeed", "calls got a server error",
-           "were throttled", "are up to date")
+           "were throttled", "are up to date", "used at most")
 ABOUT = re.compile(r"^([\w-]+): ")
 
 

@@ -1627,7 +1627,10 @@ it; the code style above does.
   only copy from its facts), `questions.py` (a point whose numbers, names, paths or errors its facts don't hold is
   turned down), `marking.py` (a mark must quote the answer; `check_marker` tests the marker itself), `helper.py`
   (`agent_like`: a copy of the agent with an analyzer of its own) and `runner.py` (`TrialRunner`, telling a listener
-  each `TrialEvent`; facts that move are read again before an answer resting on them is called wrong).
+  each `TrialEvent`; facts that move are read again before an answer resting on them is called wrong) and `diagnosis.py`
+  (`diagnose`: why an answer isn't right, a `Slip` per point with its cause, from `CAUSES`, worked out by code from where
+  `values.py`'s `Returned` finds each value in the tools' results; **a new cause** goes there, in `web/src/causes.ts` in the
+  same order, which a test checks, and in the lab's README).
 - `lab.py` holds the tests a running lab has (`TestRun`, one at a time), `events.py` writes events as JSON, `app.py` is
   the server (a long poll per batch of events, so it's live through any proxy) and `cli.py` is `agent-lab`, with `--demo`
   on `scripted_model.py`, which plays the writer, the agent and the marker and slips on purpose (what it asks is
@@ -1636,7 +1639,7 @@ it; the code style above does.
   words in `lab.py`'s `SERVICES`, its topics, and its data in `demo.py` (`demo_tables.py` for DynamoDB's; a copy of
   the agent makes each analyzer anew, so fake clients stay on the toolkit: `DemoWorkflows`, `DemoApis`,
   `DemoKnowledgeBases`).
-- `web/` is the page (Preact; pure side `test.ts`, `scale.ts`, `quote.ts`), built into `agent_lab/site/`, committed:
+- `web/` is the page (Preact; pure side `test.ts`, `causes.ts`, `scale.ts`, `quote.ts`), built into `agent_lab/site/`, committed:
   `npm run build` there after a change, which `tests/test_site.py` checks.
 - `cd agent-lab && python -m pytest` runs its tests; CI's Agent Lab job does too. `/agent-eval` is the other way to
   measure the agent: fixed questions on demo data, whose answers are known.

@@ -14,7 +14,8 @@ from aws_analyzer.agent.answers import AgentStep
 from aws_analyzer.agent.view import _coverage_text, answer_tree
 from aws_analyzer.agent.window.chat import _tool_words
 
-from .trials import FactSheet, Mark, TrialEvent, TrialQuestion
+from .trials import FactSheet, Mark, Slip, TrialEvent, TrialQuestion
+from .trials.values import Place, near
 
 THOUGHT_CHARACTERS = 600
 RESULT_CHARACTERS = 20_000
@@ -81,6 +82,18 @@ def _mark_json(mark: Mark) -> dict[str, Any]:
                              for claim in mark.wrong_claims]}
 
 
+def _place_json(place: Place) -> dict[str, Any]:
+    return {"call": place.call.key, "ref": place.call.ref, "code": place.call.brief, "path": place.path,
+            "holds": near(place.holds, place.value), "value": place.value}
+
+
+def _slip_json(slip: Slip) -> dict[str, Any]:
+    return {"cause": slip.cause, "why": slip.why, "point": slip.point, "claim": slip.claim, "truth": list(slip.truth),
+            "said": list(slip.said), "truth_at": [_place_json(place) for place in slip.truth_at],
+            "said_at": [_place_json(place) for place in slip.said_at],
+            "elsewhere": _place_json(slip.elsewhere) if slip.elsewhere else None}
+
+
 def event_json(event: TrialEvent) -> dict[str, Any]:
     """
     An event's data for the page (TrialEvent lists the kinds).
@@ -100,7 +113,10 @@ def event_json(event: TrialEvent) -> dict[str, Any]:
         case "moved":
             return {"facts": [{"key": fact.key, "says": fact.says} for fact in data["facts"]]}
         case "marked":
-            return {"number": data["number"], "mark": _mark_json(data["mark"])}
+            return {"number": data["number"], "mark": _mark_json(data["mark"]),
+                    "slips": [_slip_json(slip) for slip in data["slips"]]}
+        case "diagnosed":
+            return {"number": data["number"], "slips": [_slip_json(slip) for slip in data["slips"]]}
         case "marker":
             check = data["check"]
             return {"given": check.given, "got_right": check.got_right, "mistakes": list(check.mistakes)}
