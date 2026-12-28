@@ -127,9 +127,15 @@ function openedHeld({ model, turns, unanswered, problem }: OpenedSession): Held 
 /**
  * The session with this ID, '' for a new one, about `about` (lib/agentSessions.ts's aboutThing). `onStarted` hears the
  * session a first question made; the page then passes its ID, and what's drawn stays as it is. Another session is taken
- * up before the browser draws, so nothing typed goes into the box of the one just left.
+ * up before the browser draws, so nothing typed goes into the box of the one just left. While `isWanted` is false it
+ * reads nothing, for a page that only may ask something (the server loads the agent for the first reader).
  */
-export function useConversation(session: string, about: string, onStarted: (line: SessionLine) => void): Conversation {
+export function useConversation(
+  session: string,
+  about: string,
+  onStarted: (line: SessionLine) => void,
+  isWanted = true,
+): Conversation {
   const [setup, setSetup] = useState<AgentSetup | null>(null);
   const [setupProblem, setSetupProblem] = useState("");
   const [held, setHeld] = useState<Held>(EMPTY);
@@ -215,14 +221,15 @@ export function useConversation(session: string, about: string, onStarted: (line
   };
 
   useEffect(() => {
+    if (!isWanted) return;
     readSetup()
       .then(setSetup)
       .catch((error: Error) => setSetupProblem(error.message));
-    return unfollow;
-  }, []);
+  }, [isWanted]);
+  useEffect(() => unfollow, []);
 
   useLayoutEffect(() => {
-    if (session === shown.current) return;
+    if (!isWanted || session === shown.current) return;
     shown.current = session;
     unfollow();
     setLastJob("");
@@ -242,7 +249,7 @@ export function useConversation(session: string, about: string, onStarted: (line
       .catch((error: Error) => {
         if (shown.current === session) setHeld({ ...EMPTY, problem: error.message });
       });
-  }, [session]);
+  }, [session, isWanted]);
 
   /**
    * Sends a question, a change or a choice, and follows it unless the user has gone to another session meanwhile.

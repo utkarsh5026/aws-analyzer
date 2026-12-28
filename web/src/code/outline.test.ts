@@ -1,7 +1,7 @@
 import { parser as javascript } from "@lezer/javascript";
 import { parser as python } from "@lezer/python";
 import { describe, expect, it } from "vitest";
-import { outlineOf } from "./outline";
+import { outlineOf, pathAt } from "./outline";
 
 const PYTHON = `import boto3
 
@@ -43,6 +43,25 @@ describe("a file's outline", () => {
       { name: "run", kind: "function", line: 2, depth: 0 },
       { name: "Store", kind: "class", line: 3, depth: 0 },
       { name: "save", kind: "method", line: 3, depth: 1 },
+    ]);
+  });
+});
+
+describe("where a line sits", () => {
+  const labels = (words: string) =>
+    pathAt(python.parse(PYTHON), PYTHON, PYTHON.indexOf(words)).map((step) => `${step.label}:${step.line}`);
+
+  it("names the classes and functions around it, outermost first", () => {
+    expect(labels("return order\n")).toEqual(["Orders:6", "save:10", "one:11"]);
+    expect(labels("import boto3")).toEqual([]);
+  });
+
+  it("names a loop by its own words", () => {
+    const text = "def run(rows):\n    for row in rows:\n        print(row)\n";
+    const steps = pathAt(python.parse(text), text, text.indexOf("print"));
+    expect(steps).toEqual([
+      { label: "run", line: 1, isDefinition: true },
+      { label: "for row in rows", line: 2, isDefinition: false },
     ]);
   });
 });

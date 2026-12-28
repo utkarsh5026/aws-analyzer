@@ -197,7 +197,7 @@ def _changed(piece: dict[str, Any], start: int, lines: list[str]) -> list[_DiffL
     return diff
 
 
-def _check_python(before: list[str], after: list[str]) -> None:
+def check_python(before: list[str], after: list[str]) -> None:
     """
     PieceError when the lines were whole Python and the change leaves something that isn't.
     """
@@ -212,7 +212,7 @@ def _check_python(before: list[str], after: list[str]) -> None:
                          f"{(error.text or '').strip()!r}. Keep the indentation of the lines around it") from None
 
 
-def _is_unbroken(lines: list[str]) -> bool:
+def is_unbroken(lines: list[str]) -> bool:
     """
     Whether the lines are the file's own, all of each: false when one was cut or had a secret hidden, since copying that
     into a file would break it.
@@ -229,7 +229,7 @@ def _as_changed(piece: dict[str, Any], start: int, lines: list[str]) -> str:
     diff = _changed(piece, start, lines)
     after = [line.text for line in diff if line.mark != "-"]
     if file.endswith(".py"):
-        _check_python(lines, after)
+        check_python(lines, after)
     new_html = iter(coloured_lines(after, file))
     old_html = iter(coloured_lines(lines, file))
     near = {at + step for at, line in enumerate(diff) if line.mark != " "
@@ -246,7 +246,7 @@ def _as_changed(piece: dict[str, Any], start: int, lines: list[str]) -> str:
         body.append(f'<div class="{css}"><i>{line.number or ""}</i><u>{line.mark.strip()}</u>'
                     f"<code>{html or ' '}</code></div>")
     new = "\n".join(after)
-    can_copy = _is_unbroken(after)
+    can_copy = is_unbroken(after)
     button = '<button type="button" data-aa-copy-new>Copy the new lines</button>' if can_copy else ""
     tail = f"<template>{_esc(new)}</template>" if can_copy else ""
     return _figure(piece, '<span class="aa-suggested">Suggested by the agent, not run</span>', "".join(body),

@@ -27,23 +27,18 @@ function doingNow(work: Work): string {
   return work.items.length ? "Putting the answer together…" : "Working out how to answer…";
 }
 
-export function Working({
-  work,
-  startedAt,
-  waiting = "",
-  focus = [],
-  picked = 0,
-  onPick = () => undefined,
-}: {
+interface WorkingProps {
   work: Work;
   startedAt: number;
   /** Why it hasn't started, when it waits for its turn. */
   waiting?: string;
-  focus?: string[];
   /** The call open in the trail, 0 for none. */
   picked?: number;
   onPick?: (ref: number) => void;
-}) {
+}
+
+/** The work without its question: each step as it happens, and what it's doing now. */
+export function WorkingBody({ work, startedAt, waiting = "", picked = 0, onPick = () => undefined }: WorkingProps) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
@@ -52,21 +47,29 @@ export function Working({
   const calls = workCalls(work);
   const took = Math.max(0, (now - startedAt) / MS_PER_SECOND);
   return (
+    <div class="tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:pt-[3px]">
+      <Trail items={work.items} plan={work.plan} took={took} live picked={picked} onPick={onPick} />
+      <p class="aa-ag-working tw:m-0 tw:flex tw:items-center tw:gap-2.5 tw:text-[.92rem] tw:pl-1.5">
+        <span class={SPIN} aria-hidden="true" />
+        <span class={SHINE}>{waiting || doingNow(work)}</span>
+        <span class="tw:text-muted tw:text-[.8rem] tw:[font-variant-numeric:tabular-nums]">
+          {seconds(took)}
+          {calls.length ? ` · ${stepsLine(calls)[0]} so far` : ""}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+export function Working({ focus = [], ...shown }: WorkingProps & { focus?: string[] }) {
+  const { work } = shown;
+  const isRunning = workCalls(work).some((call) => call.state === "run");
+  return (
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-5" aria-live="polite">
       {work.question ? <Asked question={work.question} command="" focus={focus} /> : null}
       <div class={REPLY}>
-        <AgentMark size={34} mood={calls.some((call) => call.state === "run") ? "working" : "thinking"} />
-        <div class="tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:pt-[3px]">
-          <Trail items={work.items} plan={work.plan} took={took} live picked={picked} onPick={onPick} />
-          <p class="aa-ag-working tw:m-0 tw:flex tw:items-center tw:gap-2.5 tw:text-[.92rem] tw:pl-1.5">
-            <span class={SPIN} aria-hidden="true" />
-            <span class={SHINE}>{waiting || doingNow(work)}</span>
-            <span class="tw:text-muted tw:text-[.8rem] tw:[font-variant-numeric:tabular-nums]">
-              {seconds(took)}
-              {calls.length ? ` · ${stepsLine(calls)[0]} so far` : ""}
-            </span>
-          </p>
-        </div>
+        <AgentMark size={34} mood={isRunning ? "working" : "thinking"} />
+        <WorkingBody {...shown} />
       </div>
     </article>
   );

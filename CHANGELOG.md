@@ -11,6 +11,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: ask the agent about code, in the code** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))
+  - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question. The answer opens under the lines.
+  - Type `@` to pick another file of the function to go with the question; `@db.py:20-30` names some of its lines.
+  - A change it suggests is drawn in the file, old lines in red and new ones in green, for you to copy. Nothing is applied. Lines that failed in the last 24 hours are marked in the code; click one to ask why.
+- ⚡ **Browser: find your way in the code editor** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))
+  - A small map of the whole file, the path to the line you're on, and a function's first line kept in view as you scroll.
+  - Rest the mouse on a name to see where it's defined and how often it's used.
 - 🤖 **Agent: a much better code search** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
   - It finds a text in any case, matches patterns that run over several lines, and says which function each match is in.
   - It can count matches per file first, show more lines around each, and page through the rest.

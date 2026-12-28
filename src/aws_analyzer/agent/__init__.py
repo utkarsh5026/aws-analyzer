@@ -327,7 +327,9 @@ from .toolkits.page_tools import PageToolkit
 from .made_files import FILES_FOLDER, AgentFile
 from .toolkits.file_tools import FileToolkit, summarize_made
 from .cases import AgentCase, CaseFix, CaseLink, CaseNote, CaseRequest, CaseStep, PageIssue, case_of, checked_case
+from .code_changes import AskedChange, CodeChange, change_of
 from .toolkits.case_tools import CaseToolkit
+from .toolkits.code_tools import CodeToolkit
 from .toolkits.runbook_tools import RunbookToolkit, summarize_runbook
 from .toolkits.investigator_tools import InvestigatorToolkit, summarize_investigation
 from .toolkits.mcp_tools import McpToolkit, summarize_mcp_result
@@ -409,6 +411,10 @@ __all__ = [
     "PageToolkit",
     "CaseToolkit",
     "AgentCase",
+    "CodeToolkit",
+    "CodeChange",
+    "AskedChange",
+    "change_of",
     "CaseFix",
     "CaseLink",
     "CaseNote",

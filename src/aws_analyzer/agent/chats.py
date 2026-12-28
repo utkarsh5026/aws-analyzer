@@ -32,6 +32,7 @@ from .._kit.focus import Focus, FocusPart
 from .._kit.text import _clip
 from .answers import AgentAnswer, AgentFinding, BigRead, PlanStep, ToolCall
 from .cases import case_of
+from .code_changes import change_from_record
 from .grounding import Recheck
 from .llm import Rates
 from .made_files import AgentFile
@@ -223,6 +224,7 @@ def answer_from_record(text: str) -> AgentAnswer:
         pages=[_page(page) for page in record.get("pages") or [] if isinstance(page, dict)],
         files=[_file(file) for file in record.get("files") or [] if isinstance(file, dict)],
         case=case_of(record.get("case")),
+        suggested=[change for change in map(change_from_record, record.get("suggested") or []) if change],
         prompt=str(record.get("prompt") or ""),
         aws_calls=dict(record.get("aws_calls") or {}),
         blocked=list(record.get("blocked") or []),

@@ -2048,6 +2048,98 @@ def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(pag
     assert "editor=" not in _hash(page) and "beside=" not in _hash(page)
 
 
+def _select_lines(viewer, first: str, last: str) -> None:
+    """
+    Drags over the code in `viewer` from the line that holds `first` to the one that holds `last`.
+    """
+    page = viewer.page
+    boxes = [viewer.locator(".aa-cm .cm-line", has_text=text).first for text in (first, last)]
+    boxes[0].evaluate("""line => {
+        line.scrollIntoView({block: 'center'});
+        line.closest('.cm-scroller').scrollLeft = 0;
+    }""")
+    start, end = (box.bounding_box() for box in boxes)
+    page.mouse.move(start["x"] + 8, start["y"] + 6)
+    page.mouse.down()
+    page.mouse.move(end["x"] + 200, end["y"] + 8, steps=4)
+    page.mouse.up()
+
+
+def test_lines_selected_in_the_editor_are_asked_about_where_they_are(page, served):
+    _code_tab(page, served)
+    page.get_by_role("link", name="Open in editor").click()
+    editor = page.locator(".aa-code-editor")
+    expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    _select_lines(editor, "for row in rows", "table.put_item")
+    page.locator(".aa-ask-bar").get_by_role("button", name="Make faster").click()
+
+    card = editor.locator(".aa-ask-card")
+    expect(card).to_contain_text("etl.py 20\u201322")
+    card.get_by_role("button", name="Show the change in the code").click(timeout=30_000)
+    expect(editor.locator(".aa-cm-added")).to_contain_text("batch_writer()")
+    expect(editor.locator(".aa-change-bar")).to_contain_text("Suggested, not applied.")
+    expect(editor.locator(".aa-cm-removed")).to_have_count(4)
+
+    page.keyboard.press("Escape")
+    expect(editor.locator(".aa-cm-added")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(card).to_have_count(0)
+    editor.locator(".aa-cm-pill-answered").click()
+    expect(card).to_contain_text("Make this faster")
+    page.keyboard.press("Control+i")
+    expect(editor.locator(".aa-ask-panel")).to_contain_text("batch_writer()")
+    editor.locator(".aa-ask-panel .aa-line-link").first.hover()
+    expect(editor.locator(".aa-cm-cited")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(editor.locator(".aa-ask-panel")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(editor).to_have_count(0)
+
+
+def test_ctrl_k_in_the_editor_asks_about_the_cursors_line_and_not_the_finder(page, served):
+    _code_tab(page, served)
+    page.get_by_role("link", name="Open in editor").click()
+    page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
+    page.keyboard.press("Control+k")
+    expect(page.locator(".aa-ask-card")).to_contain_text("etl.py 2")
+    expect(page.locator(".aa-ask-card textarea")).to_be_focused(timeout=20_000)
+    expect(page.locator(".aa-finder")).to_have_count(0)
+
+
+def test_a_file_named_with_an_at_sign_goes_with_the_question(page, served):
+    _code_tab(page, served)
+    page.get_by_role("link", name="Open in editor").click()
+    page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
+    page.keyboard.press("Control+k")
+    card = page.locator(".aa-ask-card")
+    box = card.locator("textarea")
+    expect(box).to_be_focused(timeout=20_000)
+
+    box.press_sequentially("Explain this with @d")
+    files = card.get_by_role("listbox", name="The function's files")
+    expect(files.get_by_role("option").first).to_contain_text("db.py")
+    page.keyboard.press("Escape")
+    expect(files).to_have_count(0)
+    expect(card).to_be_visible()
+    box.press_sequentially("b")
+    page.keyboard.press("Enter")
+    expect(box).to_have_value("Explain this with @db.py ")
+    expect(card).to_contain_text("Goes with")
+
+    page.keyboard.press("Enter")
+    page.keyboard.press("Control+i")
+    expect(page.locator(".aa-ask-panel-body")).to_contain_text("@db.py", timeout=30_000)
+
+
+def test_a_selection_on_the_code_tab_is_asked_about_in_the_editor(page, served):
+    _code_tab(page, served)
+    expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    _select_lines(page.locator(".aa-code-tab"), "for row in rows", "table.put_item")
+    page.locator(".aa-ask-bar").get_by_role("button", name="Explain").click()
+    expect(page.locator(".aa-code-editor .aa-ask-card")).to_contain_text("Explain this")
+    assert "editor=1" in _hash(page)
+
+
 def test_ctrl_p_finds_a_file_and_opens_it_on_a_line(page, served):
     _code_tab(page, served)
     page.keyboard.press("Control+p")
