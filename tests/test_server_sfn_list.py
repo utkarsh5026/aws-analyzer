@@ -93,6 +93,7 @@ def test_a_read_is_kept_until_refresh(core):
     first = lister.read(core)
     again = lister.read(core)
     assert again.from_memory and not first.from_memory
+    assert again.read_at == first.read_at
     assert [machine.name for machine in again.machines] == [machine.name for machine in first.machines]
     fresh = lister.read(core, refresh=True)
     assert not fresh.from_memory

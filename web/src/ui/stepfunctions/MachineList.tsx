@@ -20,6 +20,7 @@ import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { DAY_LIMITS } from "../../lib/apiPage";
 import { askedDays, type DayWindow, daysWords, isUsual, lastDays, windowKey } from "../../lib/dayWindow";
+import { isOld } from "../../lib/freshness";
 import {
   analyzeAddress,
   chipCounts,
@@ -96,7 +97,7 @@ import { SmallTrouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { WatchLineButton } from "../watch/WatchButton";
 
 /** The lists read this session, by their days, kept so coming back to the page shows one at once. */
@@ -165,8 +166,9 @@ function remember(listing: Listing): void {
 }
 
 /**
- * The list, read step by step: each answer replaces the one before, and is kept for the session. A first visit this
- * session starts from the list kept from the last visit, if there's one, shown until the first step comes back.
+ * The list, read step by step: each answer replaces the one before, and is kept for the session; one read over a
+ * minute ago is shown while it's read again. A first visit this session starts from the list kept from the last visit,
+ * if there's one, shown until the first step comes back.
  */
 function useMachineList(days: DayWindow, refreshed: number): Reading {
   const key = windowKey(days);
@@ -182,10 +184,12 @@ function useMachineList(days: DayWindow, refreshed: number): Reading {
 
   useEffect(() => {
     let isCurrent = true;
-    const refresh = refreshed > 0;
+    const before = kept.get(key) ?? null;
+    const isOutdated = before !== null && isOld(before.read_at, Date.now());
+    const refresh = refreshed > 0 || isOutdated;
     const read = async () => {
-      const inSession = refresh ? null : (kept.get(key) ?? null);
-      let listing = inSession ?? atFirst();
+      const inSession = refresh ? null : before;
+      let listing = before ?? atFirst();
       let isRemembered = !inSession && listing !== null;
       let step: MachineListStep | null = inSession ? nextStep(inSession) : "list";
       const took: Partial<Record<MachineListStep, number>> = {};
@@ -529,7 +533,8 @@ function Analysis({ name }: { name: string }) {
   const days = useListDays();
   const inWindow = useInWindow();
   const [isAsked, setAsked] = useState(false);
-  const read = useRead<MachinePage>(isAsked ? analyzeAddress(name, days) : null);
+  const address = analyzeAddress(name, days);
+  const read = useRead<MachinePage>(isAsked ? address : null);
   if (!isAsked) {
     return (
       <div class={FL_ANALYZE}>
@@ -561,7 +566,7 @@ function Analysis({ name }: { name: string }) {
     return (
       <div class={FL_ANALYZING}>
         <SmallTrouble class={FL_LINE}>{`Couldn't analyze it: ${read.error}`}</SmallTrouble>
-        <button type="button" class={GHOST} onClick={read.readAgain}>
+        <button type="button" class={GHOST} onClick={() => readAfresh(address)}>
           Try again
         </button>
       </div>
@@ -573,7 +578,7 @@ function Analysis({ name }: { name: string }) {
     <section class={FL_FIXES} aria-label="What to fix">
       <div class="aa-fl-fixes-head tw:flex tw:items-baseline tw:justify-between tw:gap-2.5 tw:mb-1">
         <h3>{findings.length ? `${count(findings.length, "thing")} worth fixing` : "Nothing to fix"}</h3>
-        <button type="button" class={LINK_BUTTON} onClick={read.readAgain}>
+        <button type="button" class={LINK_BUTTON} onClick={() => readAfresh(address)}>
           Check again
         </button>
       </div>

@@ -128,6 +128,27 @@ def test_the_executions_list_is_read_again_after_a_start(client, fakes):
     assert len(fakes["stepfunctions"].called("list_executions")) > reads
 
 
+def test_the_overview_is_read_again_after_a_start_too(client):
+    page = "/api/stepfunctions/machines/order-pipeline"
+    client.get(page, headers=HEADERS)
+    _start(client, "order-pipeline", name="ord-fresh")
+    recent = client.get(page, headers=HEADERS).json()["recent"]
+    assert "ord-fresh" in [each["name"] for each in recent]
+
+
+def test_an_execution_still_running_is_never_kept(client, fakes):
+    started = _start(client, "order-pipeline", name="ord-going").json()
+    query = {"machine": "order-pipeline", "ref": started["arn"]}
+    address = "/api/stepfunctions/execution"
+    assert client.get(address, params=query, headers=HEADERS).json()["execution"]["status"] == "RUNNING"
+    marks = "/api/stepfunctions/machines/order-pipeline/marks"
+    by = {"by": "execution", "execution": "ord-going"}
+    assert client.get(marks, params=by, headers=HEADERS).json()["execution"]["status"] == "RUNNING"
+    fakes["stepfunctions"].finishing = {arn: (0.0, run) for arn, (_, run) in fakes["stepfunctions"].finishing.items()}
+    assert client.get(address, params=query, headers=HEADERS).json()["execution"]["status"] == "SUCCEEDED"
+    assert client.get(marks, params=by, headers=HEADERS).json()["execution"]["status"] == "SUCCEEDED"
+
+
 def test_an_express_workflow_starts_too_and_is_named_without_its_id(client):
     started = _start(client, "image-resize-express", name="r-9").json()
     assert started["name"] == "r-9" and ":express:image-resize-express:r-9:" in started["arn"]

@@ -39,7 +39,7 @@ from .page_parts import PageFinding, page_findings
 STEPS = ("list", "numbers")
 DAYS = 7
 LONGEST_DAYS = 30
-LIST_KEPT = 300.0
+LIST_KEPT = 60.0
 _MOST_NAMED = 3
 
 
@@ -186,6 +186,7 @@ class _Kept:
     errors: dict[str, str]
     steps: list[str]
     seconds_at: float
+    read_at: datetime
     numbers: dict[str, MachineNumbers] = field(default_factory=dict)
     metrics_read: int = 0
 
@@ -216,7 +217,7 @@ class MachineLister:
             is_stale = kept is None
             if kept is None:
                 machines, errors = core.state_machines()
-                kept = self._reads.keep(window, _Kept(machines, dict(errors), ["list"], time.monotonic()))
+                kept = self._reads.keep(window, _Kept(machines, dict(errors), ["list"], time.monotonic(), _utcnow()))
             missing = [name for name in wanted if name not in kept.steps]
             for name in missing:
                 self._add(core, kept, name, window)
@@ -242,7 +243,7 @@ class MachineLister:
         return MachineList(
             region=core.region, steps=list(kept.steps), days=window.days, until=window.until, machines=machines,
             notes=list_notes(core.region, kept.errors), metrics_read=kept.metrics_read,
-            read_cost=kept.metrics_read * core.prices["metric_read"], read_at=_utcnow(), from_memory=from_memory,
+            read_cost=kept.metrics_read * core.prices["metric_read"], read_at=kept.read_at, from_memory=from_memory,
         )
 
 
