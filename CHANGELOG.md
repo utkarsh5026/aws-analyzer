@@ -11,14 +11,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🌐 **Browser: one code editor for functions, state machines and S3 files**
+- 🌐 **Browser: one code editor for functions, state machines and S3 files** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
   - The *Code editor* tab is always beside Watch and keeps what you had open. Ctrl O there finds a function, a state machine or an S3 file by its name, ARN or `s3://` path, up to 12 side by side.
   - *Open in the code editor* is on the Functions list, a state machine's Definition tab and S3's text files. In a definition, a click opens the code of the function a state runs.
   - Ctrl P finds a file, and Ctrl Shift F searches everything open.
   - Ctrl Shift P lists what the editor can do, and Ctrl B folds the side panel, which you can drag wider.
-- 🎨 **Browser: themes for the code editor**
+- 🎨 **Browser: themes for the code editor** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
   - *Theme* has 13 to pick from, such as Dark Modern, Dracula, Monokai, GitHub and Solarized, or it matches the page; it also makes the code bigger.
-- 🔎 **Browser: a better Ctrl F in code**
+- 🔎 **Browser: a better Ctrl F in code** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
   - A small box over the code says which match you're on (*3 of 12*) and shows the first one as you type.
   - Match case, whole words and patterns are buttons in the box, and the map of the file marks every line found.
 - 🤖 **Browser: put the code chat where you want it, and read it at a glance** ([#588](https://github.com/utkarsh5026/aws-analyzer/pull/588))
