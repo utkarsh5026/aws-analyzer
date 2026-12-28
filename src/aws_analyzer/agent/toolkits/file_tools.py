@@ -35,7 +35,7 @@ _QUESTION = "question"
 _WORKSPACE = "workspace:"
 _REFS = re.compile(r"\s*\[?\s*\d+\s*\]?(?:\s*,\s*\[?\s*\d+\s*\]?)*\s*")
 _COLUMNS_TOLD = 40
-_NO_DATA_TOOLS = frozenset({"save_file", "show_page", "show_chart", "run_python", "workspace_files", "read_runbook",
+_NO_DATA_TOOLS = frozenset({"save_file", "show_page", "show_chart", "run_python", "workspace_files", "read_runbook", "shell",
                             *FILE_TOOLS})
 _LEADS = (REF_KEY, COMPLETE_KEY)
 

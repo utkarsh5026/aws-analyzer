@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: chains commands over your code and logs** ([#580](https://github.com/utkarsh5026/aws-analyzer/pull/580))
+  - It can search, filter and count in one step (`grep ... | sort | uniq -c`, `awk`, `jq`, `diff`) over every function's code, their logs and what it read before.
+  - The commands are aws-analyzer's own and only read: no program starts, nothing is written, and secrets are hidden first.
+  - `AgentView(shell=False)` leaves it out.
 - 🤖 **Agent: a much better code search** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
   - It finds a text in any case, matches patterns that run over several lines, and says which function each match is in.
   - It can count matches per file first, show more lines around each, and page through the rest.

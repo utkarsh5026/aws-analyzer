@@ -1290,6 +1290,18 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `VersionMenu.tsx`), pure side
   `lib/artifacts.ts`. `tests/fake_artist.py` plays the model for the demo and the page tests. A notebook only names the
   pages (`view.py`'s `_pages_note`).
+- **The shell** (`shell/`, pure, with `toolkits/shell_tools.py` and `shell_places.py`): `shell(command)` (`ShellToolkit`,
+  `"shell"`, not in `TOOLKITS`: the analyzer adds it after files unless `shell=False`) runs a command line over folders:
+  `/lambda/<function>[@version]/`, `/logs/<function>/<window>/`, `/results/<ref>.json` and `/workspace/`. **Every command
+  is written here in Python; never start a process, and never read the machine's own files.** `reading.py` parses the
+  line (`ShellError` for `>`, `$(...)`, variables), `running.py`'s `run_line` runs it into a `ShellAnswer`, capped, with
+  its `notes`, `problems` and `cut_short`; `searching.py` (ls, find, grep), `text.py`, `sed.py`, `awk.py` and `jq.py` are
+  the commands, `session.py`'s `Meter` the time and text they may take. `tree.py`'s `Tree` finds a path in any case, with
+  the closest names for a typo, in `ShellFolder`s: **another service's data is a `ShellFolder` in `shell_places.py`**
+  reading through its toolkit's analyzer (`peer`), so the guard and the limits hold (a long window of logs asks through
+  `_log_window`). Secrets files are never read and `hidden_text` hides the rest before a command sees a line, so none can
+  take one apart. `tests/shell_commands.txt` holds what bash, GNU's tools, mawk and jq wrote for each command: a command
+  that changes is recorded from the real one, not from ours. `save_file` never copies from its output (`_NO_DATA_TOOLS`).
 - **Files** (`made_files/`, pure but for `write_files`, with `toolkits/file_tools.py`): `save_file(name, source, ...)`
   (`FileToolkit`, `"files"`, not in `TOOLKITS`: the analyzer adds it after pages unless `files=False`) makes a CSV, TSV,
   JSON or JSON Lines file. **The model never hands over a value**: `source` is the ref of a call in the conversation, an

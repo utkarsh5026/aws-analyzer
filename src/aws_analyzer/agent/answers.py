@@ -40,7 +40,8 @@ if TYPE_CHECKING:
 _OPERATION = re.compile(r"[a-z0-9-]+:[A-Za-z0-9]+")
 
 
-CODE_ARGS = {"run_python": "code", "write_file": "content"}
+CODE_ARGS = {"run_python": "code", "write_file": "content", "shell": "command"}
+_SHORT_CODE = frozenset({"shell"})
 _BRIEF_CHARACTERS = 40
 PLAN_STATUSES = ("pending", "in_progress", "completed")
 _PLAN_STEP_CHARACTERS = 200
@@ -239,7 +240,7 @@ class ToolCall:
     @property
     def code(self) -> str:
         """
-        The code the call was given to run (run_python's), or '' for a tool that takes none.
+        The code the call was given to run (run_python's, or shell's command line), or '' for a tool that takes none.
         """
         arg = CODE_ARGS.get(self.name)
         return str(self.args.get(arg) or "") if arg else ""
@@ -248,12 +249,12 @@ class ToolCall:
     def brief(self) -> str:
         """
         The call as a line shows it: the code it was given left out (it's drawn under the line) and long text clipped,
-        "write_file('/analysis.py')", or "run_python(…)" when the code is all it was given.
+        "write_file('/analysis.py')", or "run_python(…)" when the code is all it was given. A command line is short, so its start stays.
         """
-        code_arg = CODE_ARGS.get(self.name)
+        code_arg = CODE_ARGS.get(self.name) if self.name not in _SHORT_CODE else None
         args = {k: _short(v) for k, v in self.args.items()
                 if k != code_arg and v not in ("", None) and not _is_records(v)}
-        if not args and self.code:
+        if not args and code_arg and self.code:
             return f"{self.name}(…)"
         first = args.pop(self.first, None) if self.first else None
         return _call(self.name, first, **args) if first is not None else _call(self.name, **args)
@@ -651,6 +652,8 @@ def _coverage_findings(call: ToolCall, budget: Budget) -> list[tuple[str, str]]:
         return [("info", f"{call.call} stopped after {keys:,} S3 keys (the budget's s3_keys), in key order: "
                          "its counts cover those keys only. Ask about a narrower prefix, or raise the limit: "
                          f"AgentView(budget={{'s3_keys': {max(keys, budget.s3_keys) * 5}}}).")]
+    if coverage.get("stopped_at") and call.name == "shell":
+        return [("info", f"{call.call} didn't cover everything: {coverage['stopped_at'].rstrip('.')}.")]
     if coverage.get("stopped_at"):
         return [("info", f"{call.call} stopped at {coverage['stopped_at']}.")]
     reach = coverage.get("covered_from")

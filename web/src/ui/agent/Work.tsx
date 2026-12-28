@@ -26,6 +26,7 @@ import {
   workedLine,
 } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
+import { CodeText } from "../Coloured";
 import { SHINE, SPIN } from "../look";
 import { OpenLink } from "./opening";
 import { ServiceBadges } from "./parts";
@@ -175,10 +176,10 @@ function CallDetail({ call }: { call: AgentCall }) {
       ) : null}
       {call.code ? (
         <>
-          <dt>Code</dt>
+          <dt>{call.name === "shell" ? "Command" : "Code"}</dt>
           <dd>
-            <pre class="tw:m-0 tw:p-2.5 tw:rounded-lg tw:bg-paper tw:overflow-auto tw:[font:.74rem_var(--mono)]">
-              {call.code}
+            <pre class="tw:m-0 tw:p-2.5 tw:rounded-lg tw:bg-paper tw:overflow-auto tw:whitespace-pre-wrap tw:[font:.74rem_var(--mono)]">
+              <CodeText text={call.code} language={call.name === "shell" ? "shell" : "python"} />
             </pre>
           </dd>
         </>

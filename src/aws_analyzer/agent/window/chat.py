@@ -49,7 +49,7 @@ from ..._bedrock.markdown import _markdown_html
 from ..._bedrock.prices import short_model
 from ..._kit.blocks import _Findings, _Note
 from ..._kit.fmt import _duration, _plural, human_money, human_size
-from ..._kit.highlight import _python_html
+from ..._kit.highlight import _python_html, _shell_tokens, _tokens_html
 from ..._kit.jsontree import _json_tree_css, _JsonTree
 from ..._kit.render import _blocks_html, _copyable, _prose
 from ..._kit.text import _clip, _esc
@@ -465,6 +465,13 @@ def _target(call: ToolCall) -> str | None:
     return None
 
 
+def _code_html(call: ToolCall) -> str:
+    """
+    The code a call was given, in colour: a command line as shell, anything else as Python.
+    """
+    return _tokens_html(_shell_tokens(call.code)) if call.name == "shell" else _python_html(call.code)
+
+
 def _tool_words(call: ToolCall, *, running: bool) -> str:
     """
     What a tool call does, in plain English: "reading orders-etl's errors" while it runs, "read orders-etl's
@@ -546,7 +553,7 @@ def _tool_html(call: ToolCall, *, running: bool) -> str:
             f'<span class="ag-cm"># {_esc(_tool_words(call, running=running or state == "ask"))}</span>'
             f'<span class="ag-tm">{timing}</span></div>')
     if call.code:
-        line += _copyable(f'<div class="ag-code">{_python_html(call.code)}</div>', call.code, "the code it ran")
+        line += _copyable(f'<div class="ag-code">{_code_html(call)}</div>', call.code, "what it ran")
 
     if running or state == "ask":
         return f'<div class="ag-step ag-{state}{within}">{line}</div>'

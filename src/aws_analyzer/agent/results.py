@@ -24,9 +24,9 @@ _SECRETS = (
     (re.compile(r"(?i)\b(bearer|basic)\s+[\w.~+/=-]{12,}"), r"\1 [hidden]"),
     (re.compile(r"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----).*?(-----END [A-Z ]*PRIVATE KEY-----|$)", re.S),
      r"\1 [hidden]"),
-    (re.compile(r"(?i)\b([\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|"
-                r"credential)[\w-]*)([\"']?\s*[:=]\s*[\"']?)([^\s\"',;&}]+)"), r"\1\2[hidden]"),
-    (re.compile(r"(?i)([a-z][a-z0-9+.-]*://[^\s:/@]+:)([^\s@/]+)(@)"), r"\1[hidden]\3"),
+    (re.compile(r"(?i)((?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|"
+                r"credential)[\w-]{0,200})([\"']?\s*[:=]\s*[\"']?)([^\s\"',;&}]+)"), r"\1\2[hidden]"),
+    (re.compile(r"(?i)((?<=[a-z0-9+.-])://[^\s:/@]+:)([^\s@/]+)(@)"), r"\1[hidden]\3"),
 )
 
 
