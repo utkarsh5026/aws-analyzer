@@ -9,6 +9,7 @@ import { effect, signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { api, apiDelete } from "./api/client";
 import type { Notification, NotificationList } from "./api/notifications";
+import { dismissLater } from "./corner";
 import { notifyDesktop } from "./desktopNotice";
 import { justEnded, shownAt } from "./lib/notifications";
 import { hash } from "./state";
@@ -79,7 +80,7 @@ export function dismissTold(id: string) {
 
 function tell(news: Notification) {
   toldNow.value = [news, ...toldNow.value.filter((each) => each.id !== news.id)].slice(0, MOST_TOLD);
-  if (news.tone === "ok") setTimeout(() => dismissTold(news.id), GOOD_NEWS_STAYS_MS);
+  if (news.tone === "ok") dismissLater(() => dismissTold(news.id), GOOD_NEWS_STAYS_MS);
   notifyDesktop(`aws-analyzer ${news.id}`, news.title, news.more, news.href);
 }
 

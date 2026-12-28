@@ -132,6 +132,9 @@
   .aa-mood-icon:is(.aa-is-working, .aa-is-thinking) > svg { animation: aa-turn 1s linear infinite; }
   .aa-live-nim { animation: aa-nim-land .75s cubic-bezier(.3, .9, .4, 1) backwards; }
   .aa-nim-gaze { transition: translate .18s ease-out; }
+  /* In the corner (ui/Notices.tsx), at the edge of what someone is reading: it fades in, and its mood plays once. */
+  .aa-live-nim.aa-quiet { animation: aa-notice-in .35s ease-out backwards; }
+  .aa-quiet .aa-nim { --aa-rounds: 1; }
 
   /* What Nim says appears word by word, and its mouth and body go along until the last one (ui/nim/Talk.tsx). */
   .aa-word { animation: aa-word .25s ease-out backwards; animation-delay: calc(var(--aa-i) * var(--aa-word)); }

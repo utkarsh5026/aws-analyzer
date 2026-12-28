@@ -297,10 +297,28 @@ export function playGesture(box: HTMLElement, gesture: Gesture) {
   }
 }
 
-/** Has the Nim in `box` make a small gesture now and then, for as long as it's on the page. */
-export function useIdle(box: { current: HTMLElement | null }, mood: Mood) {
+/** One gesture for one piece of news, told from the next by its key. */
+export interface Greeting {
+  key: string;
+  gesture: Gesture;
+}
+
+const GREETS_AFTER_MS = 400;
+
+/** Has the Nim in `box` greet each piece of news with one gesture, and then stand still. */
+export function useGreeting(box: { current: HTMLElement | null }, greeting: Greeting | undefined) {
+  const { key, gesture } = greeting ?? {};
   useEffect(() => {
-    if (prefersStillness()) return;
+    if (!gesture || prefersStillness()) return;
+    const timer = window.setTimeout(() => box.current && playGesture(box.current, gesture), GREETS_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [box, key, gesture]);
+}
+
+/** Has the Nim in `box` make a small gesture now and then, for as long as it's on the page, unless it keeps `isStill`. */
+export function useIdle(box: { current: HTMLElement | null }, mood: Mood, isStill = false) {
+  useEffect(() => {
+    if (isStill || prefersStillness()) return;
     let timer = 0;
     let isFirst = true;
     const gesture = () => {
@@ -311,5 +329,5 @@ export function useIdle(box: { current: HTMLElement | null }, mood: Mood) {
     };
     timer = window.setTimeout(gesture, firstWait(mood));
     return () => window.clearTimeout(timer);
-  }, [box, mood]);
+  }, [box, mood, isStill]);
 }
