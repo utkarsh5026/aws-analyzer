@@ -63,7 +63,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🤖 **Browser: Nim is relieved, not cheering, when it finds a cause**
+- 🤖 **Browser: Nim is relieved, not cheering, when it finds a cause** ([#584](https://github.com/utkarsh5026/aws-analyzer/pull/584))
   - At the end of an investigation it catches the bug in a jar and breathes out, once. A case you open again shows it holding the jar.
 
 ### Fixed
