@@ -63,7 +63,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🌐 **Browser: calmer notices in the corner** ([#589](https://github.com/utkarsh5026/aws-analyzer/pull/589))
+- 🌐 **Browser: calmer notices in the corner** ([#590](https://github.com/utkarsh5026/aws-analyzer/pull/590))
   - Nim is there for each notice and shows what kind of news it is: a wave, a bug in a jar, a warning sign, a padlock. No more confetti for a finished report or a storm for a failure.
   - It makes one gesture and stands still. Notices fade out when they go, and one you're pointing at stays.
 - 🔎 **OpenSearch: a search to copy that runs as it is** ([#585](https://github.com/utkarsh5026/aws-analyzer/pull/585))
