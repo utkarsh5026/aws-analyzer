@@ -174,7 +174,7 @@ On Serverless, shards, replicas and memory are managed for you, so the report le
 
 ### One vector index in detail { #index-info }
 
-`index_info()` explains one index in plain English, with the k-NN query and the filters to copy.
+`index_info()` explains one index in plain English, with a Python script to copy that searches it (opensearch-py) and the filters to use.
 { .gist }
 
 Each vector field's dimensions, engine and settings, the similarity and **what a score means**, the memory its graphs need against what the nodes have, and the fields you can filter on, each with its `where=`.
