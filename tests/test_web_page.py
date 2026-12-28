@@ -2048,6 +2048,122 @@ def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(pag
     assert "editor=" not in _hash(page) and "beside=" not in _hash(page)
 
 
+def _editor(page: Page, served: str, options: str = ""):
+    """
+    orders-etl's code in the full-window editor, once its file is drawn.
+    """
+    _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=code&file=etl.py&editor=1{options}")
+    editor = page.locator(".aa-code-editor")
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    return editor
+
+
+def test_the_editor_holds_two_functions_side_by_side(page, served):
+    editor = _editor(page, served)
+    editor.get_by_role("button", name="Add a function").click()
+    page.keyboard.type("support-agent")
+    expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions")
+    page.keyboard.press("Control+Enter")
+    beside = editor.locator(".aa-ce-beside")
+    expect(beside.locator(".aa-cm")).to_contain_text("find_order", timeout=20_000)
+    expect(beside.locator(".aa-ce-tab")).to_contain_text("actions.py")
+    expect(editor.get_by_label("Files in support-agent-actions's package")).to_contain_text("tickets.py")
+    editor.get_by_label("Files in support-agent-actions's package").get_by_text("tickets.py").click()
+    expect(editor.locator(".aa-ce-tab.aa-on").first).to_contain_text("tickets.py")
+    expect(editor.locator(".aa-ce-tab.aa-on").first).to_contain_text("support-agent-actions")
+    page.reload()
+    expect(editor.locator(".aa-ce-beside .aa-cm")).to_contain_text("find_order", timeout=20_000)
+    editor.get_by_role("button", name="Close support-agent-actions", exact=True).click()
+    expect(editor.locator(".aa-ce-beside")).to_have_count(0)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+    assert "with=" not in _hash(page)
+
+
+def test_several_functions_are_added_without_closing_the_box(page, served):
+    editor = _editor(page, served)
+    page.keyboard.press("Control+o")
+    box = page.locator(".aa-goto")
+    page.keyboard.type("arn:aws:lambda:us-east-1:123456789012:function:support-agent-actions")
+    expect(box.locator("li").first).to_contain_text("support-agent-actions", timeout=20_000)
+    page.keyboard.press("Shift+Enter")
+    expect(box.locator("li").first).to_contain_text("Open")
+    page.keyboard.type("report-api")
+    box.get_by_role("button", name="Add report-api", exact=True).click()
+    page.keyboard.press("Escape")
+    expect(editor.get_by_label("Files in support-agent-actions's package")).to_be_visible(timeout=20_000)
+    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+
+
+def test_go_to_and_search_work_across_the_functions_open(page, served):
+    editor = _editor(page, served, "&with=support-agent-actions")
+    page.keyboard.press("Control+p")
+    page.keyboard.type("tickets")
+    expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions", timeout=20_000)
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("tickets.py")
+    page.keyboard.press("Control+Shift+f")
+    expect(editor.locator(".aa-code-search input[type='search']")).to_be_focused()
+    page.keyboard.type("environ")
+    page.keyboard.press("Enter")
+    side = editor.locator(".aa-ce-side")
+    expect(side.get_by_role("heading", name="orders-etl")).to_be_visible(timeout=20_000)
+    expect(side.get_by_role("heading", name="support-agent-actions")).to_be_visible()
+    expect(side).to_contain_text("support/orders.py")
+
+
+def test_a_theme_is_tried_in_the_command_list_and_kept_once_picked(page, served):
+    editor = _editor(page, served)
+    ground = "e => getComputedStyle(e).backgroundColor"
+    first = editor.locator(".cm-editor").evaluate(ground)
+    page.keyboard.press("Control+Shift+p")
+    page.keyboard.type("dracula")
+    expect(editor).to_have_attribute("data-code-theme", "dark")
+    page.keyboard.press("Escape")
+    assert editor.locator(".cm-editor").evaluate(ground) == first
+    editor.get_by_role("button", name="Theme", exact=True).click()
+    page.get_by_role("button", name="Monokai").click()
+    page.keyboard.press("Escape")
+    expect(editor).to_be_visible()
+    page.reload()
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    assert editor.locator(".cm-editor").evaluate(ground) == "rgb(39, 40, 34)"
+
+
+def test_the_side_panel_folds_and_comes_back(page, served):
+    editor = _editor(page, served)
+    expect(editor.locator(".aa-ce-side")).to_be_visible()
+    page.keyboard.press("Control+b")
+    expect(editor.locator(".aa-ce-side")).to_have_count(0)
+    editor.get_by_role("button", name="Files", exact=True).click()
+    expect(editor.locator(".aa-ce-side")).to_be_visible()
+
+
+def test_find_says_which_match_it_shows_and_steps_through_them(page, served):
+    editor = _editor(page, served)
+    page.keyboard.press("Control+f")
+    box = editor.locator(".aa-find")
+    count = box.locator(".aa-find-count")
+    expect(box.get_by_label("Words to find")).to_be_focused()
+    page.keyboard.type("LOADED")
+    expect(count).to_have_text("1 of 6")
+    page.keyboard.press("Enter")
+    expect(count).to_have_text("2 of 6")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.press("Shift+Enter")
+    expect(count).to_have_text("6 of 6")
+    box.get_by_role("button", name="Match case").click()
+    expect(count).to_have_text("No matches")
+    expect(box.get_by_role("button", name="Next match")).to_be_disabled()
+    box.get_by_role("button", name="Match case").click()
+    page.keyboard.press("Alt+r")
+    box.get_by_label("Words to find").fill("row(")
+    expect(count).to_have_text("Not a valid pattern")
+    page.keyboard.press("Escape")
+    expect(box).to_have_count(0)
+    expect(editor).to_be_visible()
+
+
 def _select_lines(viewer, first: str, last: str) -> None:
     """
     Drags over the code in `viewer` from the line that holds `first` to the one that holds `last`.

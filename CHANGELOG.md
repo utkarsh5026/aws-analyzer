@@ -11,6 +11,15 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser: read several Lambda functions in one editor**
+  - *Add a function*, or Ctrl O, opens others beside the first by name, ARN or console link, up to 8: a file tree each, tabs from any of them, two side by side.
+  - Ctrl P finds a file, and Ctrl Shift F searches the code, across every function open.
+  - Ctrl Shift P lists what the editor can do, and Ctrl B folds the side panel, which you can drag wider.
+- 🎨 **Browser: themes for the code editor**
+  - *Theme* has 13 to pick from, such as Dark Modern, Dracula, Monokai, GitHub and Solarized, or it matches the page; it also makes the code bigger.
+- 🔎 **Browser: a better Ctrl F in code**
+  - A small box over the code says which match you're on (*3 of 12*) and shows the first one as you type.
+  - Match case, whole words and patterns are buttons in the box, and the map of the file marks every line found.
 - 🤖 **Browser: put the code chat where you want it, and read it at a glance** ([#588](https://github.com/utkarsh5026/aws-analyzer/pull/588))
   - Beside the code, as an editor tab, or written into the code with each point under its line. The three buttons at its top move the same conversation.
   - Answers come in full, and type tells their parts apart: a large first sentence, a bold title per point, its explanation smaller and lighter.

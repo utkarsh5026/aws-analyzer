@@ -29,9 +29,9 @@ const ROOT_TOOL = [
   "tw:group-hover:opacity-100 tw:group-focus-within:opacity-100",
 ].join(" ");
 const ADD = [
-  "aa-ce-add tw:flex tw:flex-none tw:items-center tw:justify-center tw:gap-1.5 tw:w-full tw:py-1.5 tw:px-2.5 tw:border",
-  "tw:[border-style:dashed] tw:border-line-2 tw:rounded-lg tw:[background:none] tw:text-muted",
-  "tw:[font:.82rem_var(--sans)] tw:cursor-pointer tw:hover:text-ink tw:hover:border-accent",
+  "aa-ce-add tw:flex tw:flex-none tw:items-center tw:w-full tw:py-1.5 tw:px-2.5 tw:border",
+  "tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:[font:.82rem_var(--sans)] tw:cursor-pointer",
+  "tw:hover:border-accent",
 ].join(" ");
 const FOUND_IN = "tw:sticky tw:top-0 tw:z-1 tw:m-0 tw:py-1 tw:bg-paper tw:[font:600_.82rem_var(--sans)]";
 
@@ -113,6 +113,11 @@ export function FilesPanel({ name, args, open, main, onAdd }: SideProps & { main
   const [filter, setFilter] = useState("");
   return (
     <>
+      <button type="button" class={ADD} onClick={onAdd}>
+        <Icon of={Plus} size={14} />
+        Add a function
+        <kbd class="tw:ml-auto">Ctrl O</kbd>
+      </button>
       <FileFilter filter={filter} onFilter={setFilter} />
       {open.map((each) => (
         <Root
@@ -124,10 +129,6 @@ export function FilesPanel({ name, args, open, main, onAdd }: SideProps & { main
           filter={filter}
         />
       ))}
-      <button type="button" class={ADD} onClick={onAdd}>
-        <Icon of={Plus} size={14} />
-        Add a function
-      </button>
     </>
   );
 }

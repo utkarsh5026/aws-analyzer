@@ -3,9 +3,11 @@ import type { PageFile } from "../api/code";
 import {
   besideFunction,
   findEverywhere,
+  functionAsked,
   functionsOpen,
   MOST_FUNCTIONS,
   readTab,
+  relatedFirst,
   shownFunction,
   tabKey,
   withFunction,
@@ -68,5 +70,26 @@ describe("tabs of several functions", () => {
     ]);
     expect(findEverywhere(packages, "app", "churn").map((each) => each.of)).toEqual(["churn", HOME]);
     expect(findEverywhere(packages, "db", "churn").map((each) => each.of)).toEqual([HOME]);
+  });
+});
+
+describe("functionAsked", () => {
+  it("reads the name out of an ARN or a console link", () => {
+    expect(functionAsked("arn:aws:lambda:us-east-1:123456789012:function:orders-etl:live")).toBe("orders-etl");
+    const link = "https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions/report-api?tab=code";
+    expect(functionAsked(link)).toBe("report-api");
+    expect(functionAsked(" orders ")).toBe("orders");
+  });
+});
+
+describe("relatedFirst", () => {
+  it("puts the functions named alike first and keeps the others' order", () => {
+    const names = ["billing", "orders-api", "report-api", "orders-etl-retry"].map((name) => ({ name }));
+    expect(relatedFirst(names, "orders-etl").map(({ name }) => name)).toEqual([
+      "orders-etl-retry",
+      "orders-api",
+      "billing",
+      "report-api",
+    ]);
   });
 });

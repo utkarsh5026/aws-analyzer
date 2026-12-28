@@ -88,3 +88,22 @@ export function findEverywhere(packages: Map<string, PageFile[]>, query: string,
     query,
   );
 }
+
+const PASTED = /(?:function:|functions\/)([\w-]+)/;
+
+/** What to look for from what's typed or pasted: the function's name in an ARN or a console link, else the text. */
+export function functionAsked(text: string): string {
+  return PASTED.exec(text)?.[1] ?? text.trim();
+}
+
+function sharedWords(one: string, other: string): number {
+  const words = one.toLowerCase().split(/[-_]/);
+  const others = other.toLowerCase().split(/[-_]/);
+  const differs = words.findIndex((word, at) => word !== others[at]);
+  return differs < 0 ? words.length : differs;
+}
+
+/** Functions with those whose names start as `name` does first ('orders-etl', then 'orders-api'): likely one app's. */
+export function relatedFirst<T extends { name: string }>(functions: T[], name: string): T[] {
+  return [...functions].sort((one, other) => sharedWords(other.name, name) - sharedWords(one.name, name));
+}

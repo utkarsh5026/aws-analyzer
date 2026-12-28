@@ -1869,7 +1869,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
   closing Go to, then what the agent has open, then the name, then the editor. file=, line=, q=, symbol=, editor= and
-  beside= are in the address. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
+  beside= are in the address. **It reads several functions at once** (pure side `lib/codeWorkspace.ts`): with= lists the
+  others open, and fn=, besidefn= and symbolfn= say whose file is in front, whose is beside and whose name is looked up,
+  each left out for the page's own; a tab is `<function>/<path>`. `useEditorPanes.ts` reads each function and pane,
+  `CodeSide.tsx` is the trees and the search over all of them, and `CodePalette.tsx` the one box for files (Ctrl P),
+  functions to add (Ctrl O, `+`) and commands (Ctrl Shift P, `>`): a new thing the editor does is a line in
+  `CodeEditor.tsx`'s `commands`. The pane last clicked is what the outline, Find, the status line and the chat are about, and
+  each function side by side has a conversation of its own. Its themes are `lib/editorTheme.ts`'s `EDITOR_THEMES`, the
+  page's colour variables set on the editor's element (`EditorTheme.tsx`'s `themed()`; `lib/codeLook.ts`, kept as
+  `aa-code-look`), so colour everything in it through those. Ctrl F is `code/find.tsx`, a box over the code on
+  CodeMirror's search, and `foundMatches` what the minimap marks. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
   `useCodeAsk.ts` holds the lines selected, where the chat is, the question shown, the change shown and one
   conversation, the same session as the Ask drawer (which `App.tsx` leaves out while editor=1). The chat has three
   places (`lib/codeChat.ts`, kept as `aa-code-chat`): `AskPanel.tsx` beside the code, `AskTab.tsx` a tab of the editor

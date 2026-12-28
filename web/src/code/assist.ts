@@ -231,12 +231,17 @@ function selectedLines(state: EditorState): LineRange | null {
   return { first, last };
 }
 
+/** Whether the reader is in the find box, whose matches are selected one after another without being picked. */
+function isFinding(view: EditorView): boolean {
+  return Boolean(view.root.activeElement?.closest(".cm-panels"));
+}
+
 /** Tells of a selection once it's made: while the mouse is down it's still changing. */
 function tellsSelection(handlers: AssistHandlers): Extension {
   let isHeld = false;
   let told = "";
   const tell = (view: EditorView) => {
-    const lines = selectedLines(view.state);
+    const lines = isFinding(view) ? null : selectedLines(view.state);
     const now = JSON.stringify(lines);
     if (now === told) return;
     told = now;

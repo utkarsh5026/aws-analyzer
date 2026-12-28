@@ -2,7 +2,7 @@
  * The Code tab's full-window editor (editor=1 in the address), over the function's page, for reading one function's
  * code or several at once: the page's own and the ones added to it (with=), a tree of files each at the left, any of
  * their files as tabs, a second file beside the first (beside=), and one box for files, lines, commands and functions
- * (CodePalette: Ctrl P, Ctrl Shift P). Whichever pane was last clicked is what the outline, the status line, Find and the
+ * (CodePalette: Ctrl P, Ctrl O, Ctrl Shift P). Whichever pane was last clicked is what the outline, the status line, Find and the
  * chat are about. Each file is CodeMirror, read-only (CodeView): Ctrl F finds in it, Ctrl G goes to a line, and Ctrl or
  * Cmd and a click on a Python name, or F12, shows where it's defined. Its theme and size are the reader's
  * (EditorTheme). Esc closes the box, then what the agent has open, then the name's panel, then the editor.
@@ -12,7 +12,7 @@
  * with two functions side by side each pane has its own.
  */
 
-import { Code2, Columns2, Files, ListTree, Search, TriangleAlert, WrapText, X } from "lucide-preact";
+import { Code2, Columns2, Files, ListTree, Plus, Search, TriangleAlert, WrapText, X } from "lucide-preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodePage, LineMark, PageFile } from "../../api/code";
 import { CopyButton } from "../../blocks/actions";
@@ -22,7 +22,15 @@ import { type CodeLines, type FailingLine, failingLines, placeOf } from "../../l
 import { filesWarned, withoutTab, withTab } from "../../lib/codeEditor";
 import { clampSideWidth, DEFAULT_SIDE_WIDTH } from "../../lib/codeLook";
 import { languageOf } from "../../lib/codeTree";
-import { besideFunction, functionOption, functionsOpen, readTab, shownFunction, tabKey } from "../../lib/codeWorkspace";
+import {
+  besideFunction,
+  functionOption,
+  functionsOpen,
+  readTab,
+  shownFunction,
+  tabKey,
+  withFunction,
+} from "../../lib/codeWorkspace";
 import { codeChat, codeLook, setCodeChat, setCodeLook } from "../../state";
 import { PanelEdge } from "../agent/PanelEdge";
 import { AgentMark } from "../agent/parts";
@@ -109,6 +117,10 @@ const CE_TAB = [
   "tw:[&_a]:no-underline tw:[&.aa-on]:bg-surface tw:[&.aa-on]:[box-shadow:inset_0_2px_0_var(--accent)]",
   "tw:[&.aa-on_a]:text-ink tw:[&.aa-on_a]:font-semibold",
 ].join(" ");
+const CE_TAB_ADD = [
+  "aa-ce-tab-add tw:grid tw:flex-none tw:place-items-center tw:w-8 tw:p-0 tw:border-0 tw:[background:none]",
+  "tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2 tw:hover:text-ink",
+].join(" ");
 const CE_TAB_OF = "aa-ce-tab-of tw:text-muted tw:[font:.72rem_var(--sans)]";
 const CE_CHAT = [
   "tw:py-2 tw:pl-3 tw:pr-2 tw:border-0 tw:[background:none] tw:text-muted tw:cursor-pointer",
@@ -128,7 +140,8 @@ const PANEL_KEY = "i";
 const FIRST_CURSOR: Cursor = { line: 1, column: 1 };
 
 const COMMANDS_KEY = "F1";
-const SEARCH_KEY = "f";
+const ADD_KEY = "o";
+const FIND_KEY = "f";
 const SIDE_KEY = "b";
 const MIDDLE_BUTTON = 1;
 const NAME_PANEL = "Where a name is defined";
@@ -241,10 +254,10 @@ interface CodeEditorProps {
 }
 
 /** The tabs, by lib/codeWorkspace.ts's keys: the file in front is always one, once it's known. */
-function useTabs(shown: string): [string[], (tabs: string[]) => void] {
+function useTabs(shown: string) {
   const [tabs, setTabs] = useState<string[]>(() => withTab([], shown));
   useEffect(() => setTabs((before) => withTab(before, shown)), [shown]);
-  return [tabs, setTabs];
+  return [tabs, setTabs] as const;
 }
 
 function useLockedPage(): void {
@@ -447,7 +460,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   }, [beside.of, beside.file]);
   useEffect(() => {
     const isOpen = (tab: string) => functions.includes(readTab(tab).of);
-    if (!tabs.every(isOpen)) setTabs(tabs.filter(isOpen));
+    setTabs((before) => (before.every(isOpen) ? before : before.filter(isOpen)));
   }, [functions.join(",")]);
 
   const chat = {
@@ -470,13 +483,16 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     else if (args.symbol) go(codeRoute(name, args, { symbol: "", symbolfn: "" }));
     else close();
   };
+  const find = () => viewers.current[focusedSide]?.find();
   const flipSide = () => setCodeLook({ isSideOpen: !codeLook.value.isSideOpen });
   const askHere = () => ask.open(ask.selected ?? (ask.isOpen ? null : atCursor));
   const onShortcut = useRef<(event: KeyboardEvent) => boolean>(() => false);
   onShortcut.current = (event) => {
     if (isWithCtrl(event, GO_TO_KEY)) setAsking("");
     else if (isWithCtrl(event, GO_TO_KEY, true) || event.key === COMMANDS_KEY) setAsking(COMMAND_MARK);
-    else if (isWithCtrl(event, SEARCH_KEY, true)) search();
+    else if (isWithCtrl(event, FIND_KEY, true)) search();
+    else if (isWithCtrl(event, FIND_KEY)) find();
+    else if (isWithCtrl(event, ADD_KEY)) setAsking(FUNCTION_MARK);
     else if (isWithCtrl(event, SIDE_KEY)) flipSide();
     else if (isWithCtrl(event, PANEL_KEY)) ask.toggle();
     else if (isWithCtrl(event, ASK_KEY) && focused.page?.source) askHere();
@@ -501,10 +517,10 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   }, []);
 
   const commands: EditorCommand[] = [
-    { label: "Add a function", run: () => setAsking(FUNCTION_MARK) },
+    { label: "Add a function", keys: "Ctrl O", run: () => setAsking(FUNCTION_MARK) },
     { label: "Go to a file", keys: "Ctrl P", run: () => setAsking("") },
     { label: "Search the code of every function open", keys: "Ctrl Shift F", run: search },
-    { label: "Find in this file", keys: "Ctrl F", run: () => viewers.current[focusedSide]?.find() },
+    { label: "Find in this file", keys: "Ctrl F", run: find },
     { label: "Ask the agent", keys: "Ctrl I", run: ask.toggle },
     { label: "Show or hide the side panel", keys: "Ctrl B", run: flipSide },
     { label: "Wrap long lines, or stop", run: flipWrap },
@@ -557,7 +573,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
               Ask <kbd>Ctrl I</kbd>
             </button>
           ) : null}
-          <button type="button" class={CE_TOOL} onClick={() => viewers.current[focusedSide]?.find()}>
+          <button type="button" class={CE_TOOL} onClick={find}>
             <Icon of={Search} />
             Find
           </button>
@@ -636,6 +652,15 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                   />
                 );
               })}
+              <button
+                type="button"
+                class={CE_TAB_ADD}
+                aria-label="Open another function"
+                title="Add a function (Ctrl O)"
+                onClick={() => setAsking(FUNCTION_MARK)}
+              >
+                <Icon of={Plus} alone size={15} />
+              </button>
               {isWholeTab ? <ChatTab ask={ask} isOn={isCodeCovered} onOpen={() => setChatInFront(true)} /> : null}
             </div>
             <div class="tw:relative tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[minmax(0,1fr)] tw:min-h-0">
@@ -708,6 +733,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
           commands={commands}
           onOpen={openFile}
           onAdd={addFunction}
+          onKeep={(of) => go(codeRoute(name, args, { with: withFunction(name, args, of) }))}
           onClose={() => setAsking(null)}
         />
       )}

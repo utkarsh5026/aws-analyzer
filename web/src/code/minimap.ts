@@ -1,13 +1,14 @@
 /**
  * The whole file in small down the editor's right edge: a bar per line as long as the line, the picked lines and the
- * ones that failed in colour, and the part in view shaded. A click or a drag scrolls there. It's one SVG path per
- * colour, so a file of thousands of lines costs four elements and the page's theme colours it. An editor under NARROW pixels
+ * ones that failed in colour, the lines Ctrl F found behind them, and the part in view shaded. A click or a drag scrolls there. It's one SVG path per
+ * colour, so a file of thousands of lines costs five elements and the page's theme colours it. An editor under NARROW pixels
  * wide (a second file beside the first) keeps the room for its code.
  */
 
 import type { EditorState, Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { failingIn, pickedIn } from "./assist";
+import { foundMatches } from "./find";
 
 const SVG = "http://www.w3.org/2000/svg";
 const WIDTH = 84;
@@ -21,12 +22,14 @@ interface Bars {
   plain: string;
   picked: string;
   failing: string;
+  found: string;
 }
 
 function barsOf(state: EditorState): Bars {
   const picked = pickedIn(state);
   const failing = failingIn(state);
-  const bars: Bars = { plain: "", picked: "", failing: "" };
+  const found = new Set(foundMatches(state).map((match) => state.doc.lineAt(match.from).number));
+  const bars: Bars = { plain: "", picked: "", failing: "", found: "" };
   let number = 0;
   for (const text of state.doc.iterLines()) {
     number += 1;
@@ -35,6 +38,9 @@ function barsOf(state: EditorState): Bars {
     if (long <= 0) continue;
     const isPicked = picked !== null && number >= picked.first && number <= picked.last;
     const kind = failing.has(number) ? "failing" : isPicked ? "picked" : "plain";
+    if (found.has(number)) {
+      bars.found += `M0 ${(number - 1) * LINE_HEIGHT - 1}h${CHARACTERS_ACROSS}v${LINE_HEIGHT}h${-CHARACTERS_ACROSS}z`;
+    }
     bars[kind] += `M${from} ${(number - 1) * LINE_HEIGHT}h${long}v${BAR_HEIGHT}h${-long}z`;
   }
   return bars;
@@ -54,6 +60,7 @@ class Minimap {
     plain: shape("path", "plain"),
     picked: shape("path", "picked"),
     failing: shape("path", "failing"),
+    found: shape("path", "found"),
   };
   readonly onScroll = () => this.place();
 
@@ -62,7 +69,7 @@ class Minimap {
     this.dom.setAttribute("aria-hidden", "true");
     this.seen.className = "aa-cm-map-seen";
     this.svg.setAttribute("preserveAspectRatio", "none");
-    this.svg.append(this.paths.plain, this.paths.picked, this.paths.failing);
+    this.svg.append(this.paths.found, this.paths.plain, this.paths.picked, this.paths.failing);
     this.dom.append(this.seen, this.svg);
     view.dom.append(this.dom);
     this.dom.addEventListener("pointerdown", (event) => this.drag(event));
@@ -82,7 +89,7 @@ class Minimap {
     const { state } = this.view;
     const bars = barsOf(state);
     this.svg.setAttribute("viewBox", `0 0 ${CHARACTERS_ACROSS} ${state.doc.lines * LINE_HEIGHT}`);
-    for (const kind of ["plain", "picked", "failing"] as const) this.paths[kind].setAttribute("d", bars[kind]);
+    for (const kind of ["plain", "picked", "failing", "found"] as const) this.paths[kind].setAttribute("d", bars[kind]);
     this.place();
   }
 
@@ -163,6 +170,7 @@ const MINIMAP_THEME = EditorView.theme({
   ".aa-cm-map-plain": { fill: "color-mix(in srgb, var(--ink) 26%, transparent)" },
   ".aa-cm-map-picked": { fill: "var(--accent)" },
   ".aa-cm-map-failing": { fill: "var(--bad)" },
+  ".aa-cm-map-found": { fill: "var(--code-found)" },
 });
 
 export function minimap(): Extension {

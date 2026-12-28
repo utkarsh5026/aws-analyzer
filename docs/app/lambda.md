@@ -211,7 +211,7 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 
 #### The editor, full window { #code-editor }
 
-**Open in editor**, or **Ctrl P** anywhere on the tab, shows the same files over the whole page, for reading more than one at a time.
+**Open in editor**, or **Ctrl P** anywhere on the tab, shows the same files over the whole page, for reading more than one at a time, from this function and others.
 { .gist }
 
 ![orders-etl's code full window: on the left the package's files as a tree, with buttons for the outline and the lines worth a look; etl.py open on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](../images/browser-code-editor-light.webp#only-light){ width="1280" height="800" loading=lazy }
@@ -220,11 +220,22 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 etl.py on line 22, with db.py beside it and the package's files on the left.
 { .muted }
 
-- **Go to** (Ctrl P) finds a file by part of its name: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
+- **Add a function** (Ctrl O, or the + after the tabs) opens another function's code here too, up to 8. Type part of its name, or paste its ARN or console link. Enter opens it, Ctrl Enter opens it beside, and Shift Enter adds it and lets you pick the next.
+- **Go to** (Ctrl P) finds a file by part of its name, in every function open: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
 - **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
-- **The rail on the left** switches between the files, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look.
+- **Find** (Ctrl F) says which match you're on and of how many, and shows the first one as you type. Enter goes to the next, Shift Enter to the one before. The three buttons in the box match case, whole words or a regular expression.
+- **Search** (Ctrl Shift F) looks through the code of every function open, grouped by function.
+- **Theme** has 13 looks, such as Dark Modern, Dracula, GitHub and Solarized, and the size of the code. Your pick stays.
+- **Every command** is in the list that Ctrl Shift P opens. Point at a theme there to try it.
+- **The rail on the left** switches between the files, the search, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look. Ctrl B folds the panel beside it; drag its edge to make it wider.
 - **Where you are**: the path above the code names the function, loops and conditions the cursor's line is inside, and a function's first line stays at the top as you scroll through it. The strip on the right is the whole file in small; click it to go there.
-- **Esc** closes Go to, then what the agent has open, then a name's panel, then the editor. The editor and the file beside are in the address too (`editor=1`, `beside=`).
+- **Esc** closes Go to, then what the agent has open, then a name's panel, then the editor. What's open is in the address too (`editor=1`, `beside=`, and `with=` for the other functions), so a link opens the same view.
+
+![orders-etl and support-agent-actions open in one editor: a tree of files each on the left under Add a function, etl.py and actions.py side by side, each tab saying whose file it is, in the Dark Modern theme](../images/browser-code-functions-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![orders-etl and support-agent-actions open in one editor: a tree of files each on the left under Add a function, etl.py and actions.py side by side, each tab saying whose file it is, in the Dark Modern theme](../images/browser-code-functions-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+Two functions side by side, in the Dark Modern theme.
+{ .muted }
 
 #### Ask about the code, in the code { #code-ask }
 
@@ -249,7 +260,7 @@ Select some lines and ask the agent about them. The answer comes in full, set so
 - **Editor tab**, with more room to read. The arrows button gives it the whole editor, with each point beside its line of code.
 - **In the code**, each point written under its own line. The arrows step from one to the next.
 
-The `Aa` button makes the text bigger. It's the same conversation as *Ask the agent* on the function's page.
+The `Aa` button makes the text bigger. It's the same conversation as *Ask the agent* on the function's page. With two functions side by side, the chat is about the one you last clicked in.
 
 ![etl.py in the editor with the answer written into it: a card above line 19 saying the code saves every order twice, line 19 lit in amber with its note under it, and more notes under the lines below](../images/browser-code-notes-light.webp#only-light){ width="1280" height="800" loading=lazy }
 ![etl.py in the editor with the answer written into it: a card above line 19 saying the code saves every order twice, line 19 lit in amber with its note under it, and more notes under the lines below](../images/browser-code-notes-dark.webp#only-dark){ width="1280" height="800" loading=lazy }

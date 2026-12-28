@@ -1,6 +1,6 @@
 /**
  * A file of a Lambda function's package in a read-only CodeMirror 6 editor, for the Code tab and its full-window
- * editor: line numbers, folding, the cursor and selection, Ctrl F to find and Ctrl G to go to a line, Lezer's colours
+ * editor: line numbers, folding, the cursor and selection, Ctrl F to find (find.tsx) and Ctrl G to go to a line, Lezer's colours
  * (the same `tok-*` classes the rest of the page draws code with), and the lines .../code/marks names marked in a
  * gutter of their own, a finding's sentence under its line. Ctrl or Cmd and a click on a name, or F12 on it, asks
  * where it's defined. The file's text is the editor's document, never HTML, and the marks' words go in as text. This
@@ -20,7 +20,7 @@ import {
   unfoldAll,
   unfoldEffect,
 } from "@codemirror/language";
-import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import {
   Compartment,
   EditorSelection,
@@ -47,6 +47,7 @@ import {
 import type { LineMark } from "../api/code";
 import { foundRanges } from "../lib/codeTree";
 import { type AssistHandlers, type AssistLook, assistant, failingIn, showAssist } from "./assist";
+import { findInFile } from "./find";
 import { headersAndHover } from "./headers";
 import { minimap } from "./minimap";
 import { type OutlineItem, type PathStep, pathAt } from "./outline";
@@ -323,13 +324,6 @@ const PAGE_THEME = EditorView.theme({
   ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--code-found) 55%, transparent)" },
   ".cm-cursor": { borderLeftColor: "var(--accent)" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--paper-2)", border: "1px solid var(--line)", color: "var(--muted)" },
-  ".cm-panels": { backgroundColor: "var(--paper)", color: "var(--ink)", fontFamily: "var(--sans)" },
-  ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--line)" },
-  ".cm-searchMatch": { backgroundColor: "var(--code-found)", outline: "1px solid var(--warn)" },
-  ".cm-searchMatch.cm-searchMatch-selected": {
-    backgroundColor: "var(--accent-soft)",
-    outline: "2px solid var(--accent)",
-  },
 });
 
 function asksForName(handlers: ViewerHandlers): Extension {
@@ -486,7 +480,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
         highlightActiveLineGutter(),
         drawSelection(),
         highlightSelectionMatches(),
-        search({ top: true }),
+        findInFile(),
         keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
         ...CODE_HIGHLIGHTERS.map((highlighter) => syntaxHighlighting(highlighter)),
         languageSlot.of(support ?? []),

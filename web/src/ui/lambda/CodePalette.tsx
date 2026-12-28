@@ -1,16 +1,18 @@
 /**
  * The editor's one box to type in (Ctrl P): a file of any function open by part of its name, 'parse.py:12' for a line of
  * it and ':40' for a line of the file shown; '>' for a command (Ctrl Shift P), a theme being shown while it's pointed
- * at; '+' for another function to open. Enter opens, Ctrl Enter opens beside, the arrow keys move and Esc closes.
+ * at. Adding functions (Ctrl O, or '+' typed) is the same box: Enter opens one, Ctrl Enter opens it beside, and Shift
+ * Enter or a line's Add button adds it and leaves the box open for the next. A function that isn't open is found by its
+ * name among the files too. The arrow keys move and Esc closes.
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { CornerDownRight, FileText, Palette, Search, SquareFunction, Terminal } from "lucide-preact";
+import { Check, CornerDownRight, FileText, Palette, Plus, Search, SquareFunction, Terminal } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ResourceIndex } from "../../api/types";
+import type { Resource, ResourceIndex } from "../../api/types";
 import { readGoTo } from "../../lib/codeEditor";
-import { findEverywhere, MOST_FUNCTIONS } from "../../lib/codeWorkspace";
+import { findEverywhere, functionAsked, MOST_FUNCTIONS, relatedFirst } from "../../lib/codeWorkspace";
 import { EDITOR_THEMES } from "../../lib/editorTheme";
 import { LAMBDA } from "../../lib/pages";
 import { rankResources } from "../../lib/search";
@@ -29,7 +31,7 @@ const GOTO = [
 const GOTO_BOX = [
   "aa-goto-box tw:flex tw:items-center tw:gap-2 tw:py-2.5 tw:px-3 tw:border-b tw:border-b-line",
   "tw:text-muted tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
-  "tw:[&_input]:[outline:none] tw:[&_input]:[background:none] tw:[&_input]:text-ink",
+  "tw:[&_input]:[outline:none]! tw:[&_input]:[background:none] tw:[&_input]:text-ink",
   "tw:[&_input]:[font:.9rem_var(--mono)]",
 ].join(" ");
 const GOTO_LIST = [
@@ -42,6 +44,15 @@ const GOTO_LIST = [
 ].join(" ");
 const DETAIL = `${QUIET} tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap`;
 const TAIL = `${QUIET} aa-goto-kind tw:ml-auto tw:flex-none`;
+
+const ADD = [
+  "aa-goto-add tw:[li_>_&]:absolute tw:[li_>_&]:right-1.5 tw:[li_>_&]:top-1 tw:[li_>_&]:w-auto tw:[li_>_&]:py-[3px]",
+  "tw:[li_>_&]:px-2 tw:[li_>_&]:gap-0 tw:[li_>_&]:border tw:[li_>_&]:border-line-2 tw:[li_>_&]:bg-surface",
+  "tw:[li_>_&]:rounded-md tw:[li_>_&]:[font:.76rem_var(--sans)] tw:[li_>_&:hover]:border-accent",
+].join(" ");
+const ADDED = [
+  "aa-goto-added tw:absolute tw:right-3.5 tw:top-2 tw:text-ok tw:[font:.76rem_var(--sans)] tw:pointer-events-none",
+].join(" ");
 
 export const COMMAND_MARK = ">";
 export const FUNCTION_MARK = "+";
@@ -61,6 +72,8 @@ interface Item {
   tail?: string;
   /** The theme shown while it's pointed at. */
   theme?: string;
+  /** Adds it and leaves the box open; null once it's added. */
+  add?: (() => void) | null;
   run: (isBeside: boolean) => void;
 }
 
@@ -80,25 +93,53 @@ interface PaletteProps {
   commands: EditorCommand[];
   onOpen: (of: string, file: string, line: number, isBeside: boolean) => void;
   onAdd: (of: string, isBeside: boolean) => void;
+  /** Opens a function's files without showing one. */
+  onKeep: (of: string) => void;
   onClose: () => void;
 }
 
-const FILE_KEYS = "Enter opens · Ctrl Enter opens beside · > for commands · + for another function · Esc closes";
+const FILE_KEYS = "Enter opens · Ctrl Enter opens beside · > for commands · Ctrl O adds a function";
+const FILE_HINT = "Go to a file, or parse.py:12, or :40 for a line";
+const FUNCTION_HINT = "Add a function: its name, ARN or console link";
 const COMMAND_KEYS = "Enter runs · ↑ ↓ move · Esc closes";
-const FUNCTION_KEYS = "Enter opens its code · Ctrl Enter opens it beside · ↑ ↓ move · Esc closes";
+const FUNCTION_KEYS = "Enter opens · Ctrl Enter opens beside · Shift Enter adds it and goes on · Esc closes";
 
 function baseName(path: string): string {
   return path.split("/").pop() ?? path;
 }
 
-function foundFiles({ open, shown, onOpen }: PaletteProps, text: string): Found {
+type FunctionNames = ReturnType<typeof useFunctionNames>;
+
+const MOST_OFFERED = 4;
+
+function functionItem({ open, onAdd, onKeep }: PaletteProps, { name, detail }: Resource): Item {
+  const isOpen = open.some(({ of }) => of === name);
+  return {
+    key: `function-${name}`,
+    icon: SquareFunction,
+    label: name,
+    detail,
+    add: isOpen ? null : () => onKeep(name),
+    run: (isBeside) => onAdd(name, isBeside),
+  };
+}
+
+/** The functions not open whose names hold what's typed, offered after the files. */
+function offeredFunctions(props: PaletteProps, { index }: FunctionNames, query: string): Item[] {
+  if (!query || !index || props.open.length >= MOST_FUNCTIONS) return [];
+  const others = index.resources.filter(({ name }) => !props.open.some(({ of }) => of === name));
+  return rankResources(others, query, MOST_OFFERED).map((each) => functionItem(props, each));
+}
+
+function foundFiles(props: PaletteProps, names: FunctionNames, text: string): Found {
+  const { open, shown, onOpen } = props;
   const { query, line } = readGoTo(text);
   if (!query && line) {
     const item = { key: "line", icon: CornerDownRight, label: `Line ${line} of the file shown` };
     return { items: [{ ...item, run: () => onOpen(shown, "", line, false) }], none: null, help: FILE_KEYS };
   }
   const packages = new Map(open.map(({ of, page }) => [of, page?.files ?? []]));
-  const items = findEverywhere(packages, query, shown).map(({ of, path, kind }) => ({
+  const files = findEverywhere(packages, query, shown).map(({ of, path, kind }) => ({
     key: `${of}/${path}`,
     icon: FileText,
     label: baseName(path),
@@ -106,7 +147,8 @@ function foundFiles({ open, shown, onOpen }: PaletteProps, text: string): Found 
     tail: [kind === "library" ? "library" : "", open.length > 1 ? of : ""].filter(Boolean).join(" · "),
     run: (isBeside: boolean) => onOpen(of, path, line, isBeside),
   }));
-  return { items, none: "No file's name holds that.", help: FILE_KEYS };
+  const items = [...files, ...offeredFunctions(props, names, query)];
+  return { items, none: "No file or function's name holds that.", help: FILE_KEYS };
 }
 
 function foundCommands(commands: EditorCommand[], text: string): Found {
@@ -135,34 +177,28 @@ function useFunctionNames(isWanted: boolean): { index: ResourceIndex | undefined
   return { index: known ?? read?.data ?? undefined, error: read?.error ?? "" };
 }
 
-function foundFunctions(
-  { open, onAdd }: PaletteProps,
-  { index, error }: ReturnType<typeof useFunctionNames>,
-  text: string,
-): Found {
+function foundFunctions(props: PaletteProps, { index, error }: FunctionNames, text: string): Found {
+  const { open, shown } = props;
   const help = FUNCTION_KEYS;
   if (open.length >= MOST_FUNCTIONS) {
     return { items: [], none: `${MOST_FUNCTIONS} functions are open. Close one to open another.`, help };
   }
   if (error) return { items: [], none: <SmallTrouble class="">{error}</SmallTrouble>, help };
   if (!index) return { items: [], none: "Reading your functions' names…", help };
-  const others = index.resources.filter(({ name }) => !open.some(({ of }) => of === name));
-  const items = rankResources(others, text).map(({ name, detail }) => ({
-    key: name,
-    icon: SquareFunction,
-    label: name,
-    detail,
-    run: (isBeside: boolean) => onAdd(name, isBeside),
-  }));
-  return { items, none: "No other function's name holds that.", help };
+  const offered = text ? index.resources : index.resources.filter(({ name }) => name !== shown);
+  const items = rankResources(relatedFirst(offered, shown), functionAsked(text)).map((each) =>
+    functionItem(props, each),
+  );
+  return { items, none: "No function's name holds that.", help };
 }
 
 function useFound(props: PaletteProps, text: string): Found {
   const isFunctions = text.startsWith(FUNCTION_MARK);
-  const names = useFunctionNames(isFunctions);
+  const isCommands = text.startsWith(COMMAND_MARK);
+  const names = useFunctionNames(isFunctions || (!isCommands && text !== ""));
   if (isFunctions) return foundFunctions(props, names, text.slice(1).trim());
-  if (text.startsWith(COMMAND_MARK)) return foundCommands(props.commands, text.slice(1));
-  return foundFiles(props, text);
+  if (isCommands) return foundCommands(props.commands, text.slice(1));
+  return foundFiles(props, names, text);
 }
 
 /** Shows the theme pointed at, and the one in use again once nothing is. */
@@ -181,7 +217,7 @@ function ItemLine({ item, isOn, onPick }: { item: Item; isOn: boolean; onPick: (
     if (isOn) line.current?.scrollIntoView({ block: "nearest" });
   }, [isOn]);
   return (
-    <li class={isOn ? "aa-on" : ""} ref={line}>
+    <li class={`tw:relative${isOn ? " aa-on" : ""}`} ref={line}>
       <button
         type="button"
         aria-current={isOn ? "true" : undefined}
@@ -192,6 +228,24 @@ function ItemLine({ item, isOn, onPick }: { item: Item; isOn: boolean; onPick: (
         <span class={DETAIL}>{item.detail}</span>
         {item.tail ? <span class={TAIL}>{item.tail}</span> : null}
       </button>
+      {item.add ? (
+        <button
+          type="button"
+          class={ADD}
+          aria-label={`Add ${item.label}`}
+          title="Add it and go on (Shift Enter)"
+          onClick={item.add}
+        >
+          <Icon of={Plus} size={13} />
+          Add
+        </button>
+      ) : null}
+      {item.add === null ? (
+        <span class={ADDED}>
+          <Icon of={Check} size={13} />
+          Open
+        </span>
+      ) : null}
     </li>
   );
 }
@@ -203,6 +257,7 @@ export function CodePalette(props: PaletteProps) {
   const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => input.current?.focus(), []);
   const { items, none, help } = useFound(props, text);
+  const isFunctions = text.startsWith(FUNCTION_MARK);
   usePreview(items[active]?.theme ?? "");
 
   const pick = (item: Item, isBeside: boolean) => {
@@ -216,23 +271,32 @@ export function CodePalette(props: PaletteProps) {
       setActive((at) => Math.max(0, Math.min(items.length - 1, at + step)));
       return;
     }
+    if (event.key === "Backspace" && text === FUNCTION_MARK) {
+      event.preventDefault();
+      setText("");
+    }
     if (event.key !== "Enter") return;
     event.preventDefault();
     const item = items[active];
-    if (item) pick(item, event.ctrlKey || event.metaKey);
+    if (!item) return;
+    if (event.shiftKey && item.add !== undefined) {
+      item.add?.();
+      input.current?.select();
+    } else pick(item, event.ctrlKey || event.metaKey);
   };
   return (
     <div class={GOTO} role="dialog" aria-label="Go to a file or line">
       <label class={GOTO_BOX}>
-        <Icon of={Search} />
+        <Icon of={isFunctions ? Plus : Search} />
         <input
           ref={input}
           type="text"
-          aria-label="Go to a file, or file:line"
-          placeholder="Go to a file, or parse.py:12, or :40 for a line"
-          value={text}
+          aria-label={isFunctions ? "Add a function" : "Go to a file, or file:line"}
+          placeholder={isFunctions ? FUNCTION_HINT : FILE_HINT}
+          value={isFunctions ? text.slice(1) : text}
           onInput={(event) => {
-            setText(event.currentTarget.value);
+            const typed = event.currentTarget.value;
+            setText(isFunctions ? FUNCTION_MARK + typed : typed);
             setActive(0);
           }}
           onKeyDown={keyDown}

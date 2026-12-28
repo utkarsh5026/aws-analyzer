@@ -1,0 +1,1 @@
+import{Kf as e,Pi as t,pv as n,uv as r}from"./main-0-80COjq.js";n();function i({role:n}){return n?t(`a`,{href:e(n.split(`/`).at(-1)??n),children:t(`code`,{children:n})}):t(r,{children:`none`})}export{i as t};
