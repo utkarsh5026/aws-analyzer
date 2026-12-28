@@ -2245,7 +2245,7 @@ def test_a_theme_is_tried_in_the_command_list_and_kept_once_picked(page, served)
     page.keyboard.type("dracula")
     expect(editor).to_have_attribute("data-code-theme", "dark")
     page.keyboard.press("Escape")
-    assert editor.locator(".cm-editor").evaluate(ground) == first
+    expect(editor.locator(".cm-editor")).to_have_css("background-color", first)
     editor.get_by_role("button", name="Theme", exact=True).click()
     page.get_by_role("button", name="Monokai").click()
     page.keyboard.press("Escape")
