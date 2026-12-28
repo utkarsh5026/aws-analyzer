@@ -69,6 +69,11 @@ export class ReadStore {
     return { address: isOutdated ? afreshAddress(address) : address, sentAt: this.clock };
   }
 
+  /** Whether nothing has said, since this request was sent, that what it reads is out of date. */
+  isStillGood(sent: Sent): boolean {
+    return sent.sentAt > this.outdatedAt(plainAddress(sent.address));
+  }
+
   /** Keeps an answer, unless a request sent after its own was answered first. */
   keep(sent: Sent, data: unknown): void {
     const plain = plainAddress(sent.address);

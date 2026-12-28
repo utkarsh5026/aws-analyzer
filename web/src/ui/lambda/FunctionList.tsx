@@ -9,7 +9,7 @@
  * are on a runtime past or near end of support, a banner above the list says how many, when Lambda stops updating them
  * and which to move first, and its Show them picks the Old runtime view. Once the third step is read, a function AWS
  * Compute Optimizer suggests a smaller size for shows the saving under its cost ("AWS: −$31.20"), and the Can save view
- * keeps those. Running now, asked for with its button, shows what ran in the last 10 minutes in your own region.
+ * keeps those. Functions ticked open together in the code editor. Running now, asked for with its button, shows what ran in the last 10 minutes in your own region.
  */
 
 import {
@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Code2,
   History,
   RotateCw,
   ScanSearch,
@@ -32,6 +33,7 @@ import type { ListedFunction, FunctionList as Listing, ListStep, RuntimeNotice }
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { functionLabel, MOST_FUNCTIONS } from "../../lib/codeWorkspace";
 import { askedDays, type DayWindow, daysWords, isUsual, keptWindow, windowKey } from "../../lib/dayWindow";
 import { readDenied } from "../../lib/denied";
 import {
@@ -70,7 +72,7 @@ import { functionPage, pageForAction } from "../../lib/pages";
 import { readPasted } from "../../lib/pasted";
 import { regionWords } from "../../lib/regions";
 import { parseRoute } from "../../lib/route";
-import { catalog } from "../../state";
+import { catalog, openInCodeEditor } from "../../state";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -340,11 +342,14 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 const SKELETON_ROWS = 8;
 
+/** The line's left edge, wide enough for a checkbox. */
+const ROOM_TO_TICK = "tw:pl-10!";
+
 /** Rows drawn while the first list is read, the shape of the table to come. */
 function SkeletonTable() {
   return (
     <div class={`${FL_TABLE} aa-fl-skeleton`} aria-hidden="true">
-      <div class={FL_HEAD}>
+      <div class={`${FL_HEAD} ${ROOM_TO_TICK}`}>
         {COLUMNS.map(({ column, label }) => (
           <span key={column} class={`${FL_COL} aa-fl-c-${column}`}>
             {label}
@@ -353,7 +358,7 @@ function SkeletonTable() {
       </div>
       <ul class={FL_ROWS}>
         {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-          <li key={row} class={FL_ROW} style={{ "--aa-row": row }}>
+          <li key={row} class={`${FL_ROW} ${ROOM_TO_TICK}`} style={{ "--aa-row": row }}>
             <span class={FL_WHO}>
               <span class={`${SKEL} ${SHEEN}`} style={{ width: `${40 + ((row * 17) % 35)}%` }} />
               <span
@@ -476,7 +481,7 @@ interface HeaderProps {
 
 function Header({ sorting, onSort }: HeaderProps) {
   return (
-    <div class={FL_HEAD}>
+    <div class={`${FL_HEAD} ${ROOM_TO_TICK}`}>
       {COLUMNS.map(({ column, label, title }) => {
         const isSorted = sorting.column === column;
         const arrow = isSorted ? (sorting.descending ? " ↓" : " ↑") : "";
@@ -518,6 +523,50 @@ function StatusPill({ fn }: { fn: ListedFunction }) {
   );
 }
 
+const TICKING = "tw:group";
+const TICK = [
+  "aa-fl-tick tw:absolute tw:left-0 tw:top-0 tw:bottom-0 tw:grid tw:place-items-center tw:w-9 tw:cursor-pointer",
+  "tw:pointer-events-auto! tw:opacity-40 tw:group-hover:opacity-100 tw:focus-within:opacity-100",
+  "tw:has-[:checked]:opacity-100 tw:[.aa-ticking_&]:opacity-100 tw:[&_input]:m-0 tw:[&_input]:w-4 tw:[&_input]:h-4",
+  "tw:[&_input]:[accent-color:var(--accent)] tw:[&_input]:cursor-pointer",
+].join(" ");
+const TICKED_BAR = [
+  "aa-fl-ticked tw:fixed tw:left-[50%] tw:bottom-6 tw:z-4 tw:flex tw:items-center tw:gap-3 tw:max-w-[min(760px,90vw)]",
+  "tw:py-2.5 tw:pr-2.5 tw:pl-4.5 tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:text-[.88rem]",
+  "tw:[translate:-50%_0] tw:[box-shadow:0_10px_34px_rgb(0_0_0_/_18%)] tw:whitespace-nowrap",
+  "tw:motion-safe:[animation:aa-tip-in_.16s_ease-out]",
+].join(" ");
+const TICKED_GO = [
+  "tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1.5 tw:px-3.5 tw:border-0 tw:rounded-lg tw:bg-accent tw:text-surface!",
+  "tw:[font:600_.85rem_var(--sans)] tw:cursor-pointer tw:disabled:opacity-50 tw:disabled:cursor-default",
+].join(" ");
+
+/** The functions ticked, and the way to read their code together. */
+function TickedBar({ names, onClear }: { names: string[]; onClear: () => void }) {
+  const isTooMany = names.length > MOST_FUNCTIONS;
+  const count = `${names.length} ${names.length === 1 ? "function" : "functions"} picked`;
+  return (
+    <section class={TICKED_BAR} aria-label="Functions picked">
+      <strong>{count}</strong>
+      <span class={`${QUIET} tw:min-w-0 tw:overflow-hidden tw:text-ellipsis`}>
+        {isTooMany ? `The code editor holds ${MOST_FUNCTIONS} at most` : names.map(functionLabel).join(", ")}
+      </span>
+      <button
+        type="button"
+        class={TICKED_GO}
+        disabled={isTooMany}
+        onClick={() => openInCodeEditor({ with: names.join(","), fn: names[0] ?? "" })}
+      >
+        <Icon of={Code2} />
+        Open in the code editor
+      </button>
+      <button type="button" class={GHOST} onClick={onClear}>
+        Clear
+      </button>
+    </section>
+  );
+}
+
 interface RowProps {
   fn: ListedFunction;
   isMulti: boolean;
@@ -525,15 +574,17 @@ interface RowProps {
   /** Where it rises from among the rows taking the skeleton's place, or null when it's simply there. */
   arrivingAt: number | null;
   onOpen: () => void;
+  isTicked: boolean;
+  onTick: () => void;
 }
 
-function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
+function Row({ fn, isMulti, isOpen, arrivingAt, onOpen, isTicked, onTick }: RowProps) {
   const inWindow = useInWindow();
   const share = errorShare(fn);
   const tone = errorTone(fn);
   return (
     <li
-      class={`${FL_ROW}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
+      class={`${FL_ROW} ${TICKING} ${ROOM_TO_TICK}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
       <button
@@ -543,6 +594,9 @@ function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
         aria-label={`${fn.name}: ${functionStatus(fn).label}`}
         onClick={onOpen}
       />
+      <label class={TICK}>
+        <input type="checkbox" checked={isTicked} aria-label={`Pick ${fn.name} to read its code`} onChange={onTick} />
+      </label>
       <span class={FL_WHO}>
         <span class={FL_NAME}>
           <a href={inWindow(functionPage(pageName(fn, isMulti)))}>{fn.name}</a>
@@ -783,6 +837,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<Sorting>(FIRST_SORT);
   const [picked, setPicked] = useState("");
+  const [ticked, setTicked] = useState<string[]>([]);
   const [isLiveAsked, setLiveAsked] = useState(false);
   const listing = reading.listing;
   const isArriving = useArrival(Boolean(listing));
@@ -796,7 +851,13 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const isStale = reading.isRemembered && isReading;
   const bodyClass = `${FL_BODY}${open ? " aa-with-panel" : ""}${isStale ? " aa-fl-stale tw:opacity-72 tw:[transition:opacity_.2s]" : ""}`;
 
-  useEffect(() => setPicked(""), [region]);
+  const tick = (name: string) =>
+    setTicked((now) => (now.includes(name) ? now.filter((each) => each !== name) : [...now, name]));
+
+  useEffect(() => {
+    setPicked("");
+    setTicked([]);
+  }, [region]);
 
   return (
     <ListFrame days={days} limits={LIST_DAY_LIMITS}>
@@ -857,7 +918,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
             {shown.length ? (
               <div class={FL_TABLE}>
                 <Header sorting={sorting} onSort={(column) => setSorting(nextSorting(sorting, column))} />
-                <ul class={FL_ROWS} aria-label="Functions">
+                <ul class={`${FL_ROWS}${ticked.length ? " aa-ticking" : ""}`} aria-label="Functions">
                   {shown.map((fn, position) => (
                     <Row
                       key={fn.arn}
@@ -866,6 +927,8 @@ export function FunctionList({ service, args }: { service: Service; args: Record
                       isOpen={fn.arn === picked}
                       arrivingAt={isArriving ? position : null}
                       onOpen={() => setPicked(fn.arn === picked ? "" : fn.arn)}
+                      isTicked={ticked.includes(pageName(fn, isMulti))}
+                      onTick={() => tick(pageName(fn, isMulti))}
                     />
                   ))}
                 </ul>
@@ -900,6 +963,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
               />
             ) : null}
           </div>
+          {ticked.length ? <TickedBar names={ticked} onClear={() => setTicked([])} /> : null}
         </>
       ) : null}
     </ListFrame>

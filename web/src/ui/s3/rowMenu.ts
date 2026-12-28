@@ -6,8 +6,10 @@
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry } from "../../api/types";
 import { copyText } from "../../blocks/actions";
+import { isTextFile } from "../../lib/editorThings";
 import { filePage } from "../../lib/filePage";
 import { openInNewTab } from "../../state";
+import { openS3InEditor } from "../editor/useS3Texts";
 import type { MenuItem } from "../TabMenu";
 
 function download(entry: BrowsedEntry) {
@@ -27,6 +29,9 @@ export function rowMenuItems(entry: BrowsedEntry, href: string): MenuItem[] {
     { divider: true },
     { label: "Copy S3 path", act: () => copyText(entry.uri) },
   ];
+  if (isFile && isTextFile(entry.name) && !entry.archived) {
+    items.splice(2, 0, { label: "Open in the code editor", act: () => openS3InEditor(entry.uri) });
+  }
   if (isFile) items.push({ label: "Download", disabled: entry.archived, act: () => download(entry) });
   return items;
 }

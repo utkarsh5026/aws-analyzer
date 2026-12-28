@@ -20,6 +20,8 @@ export interface FirstPart {
 export interface FirstText {
   text: string;
   isCut: boolean;
+  /** The whole file's size, compressed for a gzip one. */
+  size: number;
 }
 
 /** The address the browser shows a file from, or downloads it from (`download`: saved under its name). */
@@ -72,7 +74,7 @@ function joined(parts: Uint8Array[]): Uint8Array {
   return all;
 }
 
-async function gunzipped(bytes: Uint8Array<ArrayBuffer>, most: number): Promise<FirstText> {
+async function gunzipped(bytes: Uint8Array<ArrayBuffer>, most: number): Promise<Omit<FirstText, "size">> {
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   const parts: Uint8Array[] = [];
   let read = 0;
@@ -101,9 +103,9 @@ export async function firstText(uri: string, most: number, gzipped: boolean): Pr
   const part = await firstPart(uri, most);
   if (gzipped) {
     const text = await gunzipped(part.bytes, most);
-    return { text: text.text, isCut: text.isCut || part.isCut };
+    return { text: text.text, isCut: text.isCut || part.isCut, size: part.size };
   }
-  return { text: new TextDecoder().decode(part.bytes), isCut: part.isCut };
+  return { text: new TextDecoder().decode(part.bytes), isCut: part.isCut, size: part.size };
 }
 
 /** A file's size, from one byte of it, when the listing didn't say. */

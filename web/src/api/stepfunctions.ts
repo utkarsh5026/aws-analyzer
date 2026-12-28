@@ -641,3 +641,14 @@ export interface ExecutionComparison {
   inputs: InputDifference[];
   findings: PageFinding[];
 }
+
+/** A state machine's definition for the code editor (GET /api/stepfunctions/definition/<machine>). */
+export interface DefinitionPage {
+  name: string;
+  arn: string;
+  type: string;
+  text: string;
+  states: { name: string; type: string; line: number; depth: number }[];
+  /** The lines that name a Lambda function; `ref` reads it (its ARN when it's elsewhere). */
+  calls: { line: number; state: string; function: string; ref: string }[];
+}

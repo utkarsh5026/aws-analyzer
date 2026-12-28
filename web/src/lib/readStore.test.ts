@@ -80,6 +80,15 @@ describe("the store", () => {
     expect(store.isCurrent(LIST)).toBe(false);
   });
 
+  it("shares a request on its way only until what it reads is out of date", () => {
+    const store = new ReadStore();
+    const sent = store.send(LIST);
+    expect(store.isStillGood(sent)).toBe(true);
+    store.outdate("api/stepfunctions/");
+    expect(store.isStillGood(sent)).toBe(false);
+    expect(store.isStillGood(store.send(LIST))).toBe(true);
+  });
+
   it("forgets by prefix", () => {
     const store = new ReadStore();
     read(store, LIST, "old");

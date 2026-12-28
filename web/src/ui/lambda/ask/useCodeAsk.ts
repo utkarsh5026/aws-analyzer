@@ -16,7 +16,8 @@ import { type PageFocus, pageFocus } from "../../../lib/askFocus";
 import { type CodeLines, focusOnCode, isSameLines, linesOfTurn, placeOf } from "../../../lib/codeAsk";
 import type { ChatPlace } from "../../../lib/codeChat";
 import { type MentionedFile, mentionsIn } from "../../../lib/mentions";
-import { LAMBDA } from "../../../lib/pages";
+import { CODE_TAB, FUNCTION_KIND, LAMBDA } from "../../../lib/pages";
+import type { Route } from "../../../lib/route";
 import { codeChat, currentRoute, setCodeChat } from "../../../state";
 import { askedOf, useSessionAbout } from "../../agent/AskDrawer";
 import { type Conversation, useConversation } from "../../agent/useConversation";
@@ -91,8 +92,17 @@ export interface CodeAsk {
   light: (lines: CodeLines | null) => void;
 }
 
-function useFocus(name: string): PageFocus {
+/** The page as if it were on `name`'s code, whichever page the editor is on. */
+function routeOn(name: string): Route {
   const route = currentRoute();
+  const { symbol, symbolfn, ...args } = route.args;
+  const isSymbolHere = symbol && (symbolfn || route.name) === name;
+  const shown = isSymbolHere ? { ...args, symbol } : args;
+  return { service: LAMBDA, command: `@${FUNCTION_KIND}`, name, args: { ...shown, tab: CODE_TAB } };
+}
+
+function useFocus(name: string): PageFocus {
+  const route = routeOn(name);
   return useMemo(() => {
     const shown = pageFocus(route);
     return shown ?? { service: LAMBDA, kind: "code", region: "", parts: [], target: name, title: name };
@@ -123,8 +133,22 @@ function useMarked() {
   return { change, showChange, cited, cite, lit, light, clear };
 }
 
-/** The asking about `file` of the function `name`; `here` is the cursor's line, for a chat with nothing else to be on. */
-export function useCodeAsk(name: string, file: string, files: PageFile[], here: CodeLines): CodeAsk {
+interface CodeAskSetup {
+  /** The function asked about, the file of it that's open, and its package's files. */
+  name: string;
+  file: string;
+  files: PageFile[];
+  /** The cursor's line, for a chat with nothing else to be on. */
+  here: CodeLines;
+  /** Whether anything can be asked here: false leaves the agent and its session alone. */
+  isUsed: boolean;
+  /** Whether the chat is open, which the editor holds so it stays open from one function to the next. */
+  isOpen: boolean;
+  setOpen: (isOpen: boolean) => void;
+}
+
+/** The asking about one function's code in the editor. */
+export function useCodeAsk({ name, file, files, here, isUsed, isOpen, setOpen }: CodeAskSetup): CodeAsk {
   const focus = useFocus(name);
   const about = aboutThing(LAMBDA, name);
   const [session, setSession] = useSessionAbout(about);
@@ -134,12 +158,11 @@ export function useCodeAsk(name: string, file: string, files: PageFile[], here: 
     session,
     about,
     (line) => setSession(line.id),
-    isKnown && (isWanted || session !== ""),
+    isKnown && isUsed && (isWanted || isOpen || session !== ""),
   );
   const { asking, turns, unanswered } = conversation;
   const { selected, select, isDropped, setDropped } = useSelected();
   const { clear, ...marked } = useMarked();
-  const [isOpen, setOpen] = useState(false);
   const [draft, setDraft] = useState<CodeLines | null>(null);
   const [current, setCurrent] = useState(NEWEST);
   const [focusTimes, setFocusTimes] = useState(0);
@@ -204,6 +227,7 @@ export function useCodeAsk(name: string, file: string, files: PageFile[], here: 
   };
 
   useEffect(() => {
+    if (!isUsed) return;
     const asked = takePending();
     if (!asked) return;
     if (asked.question) ask(asked.question, asked.lines);
@@ -216,6 +240,13 @@ export function useCodeAsk(name: string, file: string, files: PageFile[], here: 
     ask(asked.question, asked.lines);
   }, [canAsk]);
   useEffect(() => setCurrent(NEWEST), [session]);
+  useEffect(() => {
+    waiting.current = null;
+    setDraft(null);
+    setAskedAbout(null);
+    setAskedWith([]);
+    clear();
+  }, [name]);
   useEffect(() => marked.light(null), [current, turns.length, shownLines && placeOf(shownLines)]);
 
   return {

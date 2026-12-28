@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 
 import boto3
 import httpx
@@ -80,7 +81,7 @@ WAIT_MS = 15_000
 HOME_SHOW_MS = 10_000
 FAILED_REQUEST = "Failed to load resource"
 DEMO_BUCKETS = 10
-OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
+OPEN_TABS = ".aa-tab:not(.aa-tab-watch, .aa-tab-editor)"
 
 pytestmark = pytest.mark.xdist_group("web_page")
 
@@ -2007,7 +2008,7 @@ def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served)
     expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text("DB_PASSWORD")
     expect(page.locator(".aa-cm .aa-cm-target .aa-code-found").first).to_have_text("environ")
     assert "q=environ" in _hash(page) and "line=19" in _hash(page)
-    page.get_by_role("link", name="Back to the files").click()
+    page.get_by_role("link", name="Clear the search").click()
     expect(page.locator(".aa-code-tree")).to_be_visible()
 
 
@@ -2058,6 +2059,234 @@ def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(pag
     page.keyboard.press("Escape")
     expect(editor).to_have_count(0)
     assert "editor=" not in _hash(page) and "beside=" not in _hash(page)
+
+
+def _editor(page: Page, served: str, options: str = ""):
+    """
+    orders-etl's code in the full-window editor, once its file is drawn.
+    """
+    _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=code&file=etl.py&editor=1{options}")
+    editor = page.locator(".aa-code-editor")
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    return editor
+
+
+def _editor_tab(page: Page, served: str, options: str = ""):
+    """
+    The code editor's own page, once it's drawn.
+    """
+    page.goto(f"{served}/?token={TOKEN}#/editor{options}")
+    editor = page.locator(".aa-code-editor")
+    expect(editor).to_be_visible(timeout=20_000)
+    return editor
+
+
+def test_the_editor_holds_two_functions_side_by_side(page, served):
+    editor = _editor(page, served)
+    editor.get_by_role("button", name="Open something").first.click()
+    page.keyboard.type("support-agent")
+    expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions")
+    page.keyboard.press("Control+Enter")
+    beside = editor.locator(".aa-ce-beside")
+    expect(beside.locator(".aa-cm")).to_contain_text("find_order", timeout=20_000)
+    expect(beside.locator(".aa-ce-tab")).to_contain_text("actions.py")
+    expect(editor.get_by_label("Files in support-agent-actions's package")).to_contain_text("tickets.py")
+    editor.get_by_label("Files in support-agent-actions's package").get_by_text("tickets.py").click()
+    expect(editor.locator(".aa-ce-tab.aa-on").first).to_contain_text("tickets.py")
+    expect(editor.locator(".aa-ce-tab.aa-on").first).to_contain_text("support-agent-actions")
+    page.reload()
+    expect(editor.locator(".aa-ce-beside .aa-cm")).to_contain_text("find_order", timeout=20_000)
+    editor.get_by_role("button", name="Close support-agent-actions", exact=True).click()
+    expect(editor.locator(".aa-ce-beside")).to_have_count(0)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+    assert "support-agent-actions" not in _hash(page)
+
+
+def test_a_second_function_moves_them_both_to_the_code_editors_tab(page, served):
+    editor = _editor(page, served)
+    page.keyboard.press("Control+o")
+    page.keyboard.type("report-api")
+    expect(page.locator(".aa-goto")).to_contain_text("opens in the Code editor tab", timeout=20_000)
+    expect(page.locator(".aa-goto-name").first).to_have_text("report-api", timeout=20_000)
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("index.mjs", timeout=20_000)
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
+    strip = page.locator(".aa-tabs")
+    expect(strip.get_by_role("tab", name="Code editor · 2")).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Escape")
+    expect(editor).to_be_visible()
+
+    strip.get_by_role("tab", name="orders-etl · code").click()
+    expect(page.locator(".aa-code-tab .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor).to_have_count(0)
+    page.get_by_role("button", name="Add to the code editor").click()
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
+
+    editor.get_by_role("link", name="orders-etl", exact=True).click()
+    expect(strip.get_by_role("tab", name="Code editor · 2")).to_have_attribute("aria-selected", "false")
+    expect(strip.get_by_role("button", name="Close Code editor · 2")).to_have_count(0)
+    strip.get_by_role("tab", name="Code editor · 2").click()
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
+
+
+def test_functions_ticked_in_the_list_open_together_in_the_code_editor(page, served):
+    _open(page, served, "#/lambda_functions/list")
+    page.get_by_label("Pick orders-etl to read its code").check(timeout=20_000)
+    page.get_by_label("Pick report-api to read its code").check()
+    picked = page.get_by_label("Functions picked")
+    expect(picked).to_contain_text("2 functions picked")
+    picked.get_by_role("button", name="Open in the code editor").click()
+    editor = page.locator(".aa-code-editor")
+    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
+
+
+def test_the_empty_code_editor_offers_to_open_something(page, served):
+    editor = _editor_tab(page, served)
+    expect(page.get_by_label("Open something", exact=True)).to_be_focused(timeout=20_000)
+    page.keyboard.press("Escape")
+    expect(editor.get_by_role("heading", name="Read your code together")).to_be_visible()
+    editor.locator(".aa-ce-start").get_by_role("button", name="Open something").first.click()
+    page.keyboard.type("orders-etl")
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
+
+
+def test_several_functions_are_added_without_closing_the_box(page, served):
+    editor = _editor(page, served)
+    page.keyboard.press("Control+o")
+    box = page.locator(".aa-goto")
+    page.keyboard.type("arn:aws:lambda:us-east-1:123456789012:function:support-agent-actions")
+    expect(box.locator(".aa-goto-name").first).to_have_text("support-agent-actions", timeout=20_000)
+    page.keyboard.press("Shift+Enter")
+    expect(box.locator("li", has_text="support-agent-actions")).to_contain_text("Open")
+    page.keyboard.type("report-api")
+    box.get_by_role("button", name="Add report-api", exact=True).click()
+    page.keyboard.press("Escape")
+    expect(editor.get_by_label("Files in support-agent-actions's package")).to_be_visible(timeout=20_000)
+    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+
+
+def test_a_definition_opens_in_the_code_editor_and_the_functions_it_runs_beside_it(page, served):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=definition")
+    page.get_by_role("button", name="Open in the code editor").click(timeout=20_000)
+    editor = page.locator(".aa-code-editor")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("definition.asl.json", timeout=20_000)
+    expect(editor.locator(".aa-ce-side")).to_contain_text("State machine")
+    expect(editor.get_by_role("button", name="Ask", exact=False).filter(has_text="Ctrl I")).to_have_count(0)
+    editor.get_by_role("button", name="Outline").click()
+    expect(editor.locator(".aa-cm-outline")).to_contain_text("ChargeCard")
+    editor.get_by_role("button", name="Open validate-order", exact=True).click()
+    expect(editor.locator(".aa-ce-beside")).to_be_visible(timeout=20_000)
+    assert "besidefn=validate-order" in _hash(page)
+    expect(page.locator(".aa-tabs").get_by_role("tab", name="Code editor · 2")).to_be_visible()
+
+
+def test_an_s3_file_is_found_by_its_path_and_searched_with_the_rest(page, served):
+    editor = _editor_tab(page, served, "?with=orders-etl")
+    page.keyboard.press("Control+o")
+    box = page.locator(".aa-goto")
+    page.keyboard.type("s3://demo-lake/rep")
+    expect(box.locator("li", has_text="s3://demo-lake/reports/")).to_be_visible(timeout=20_000)
+    page.keyboard.press("Enter")
+    expect(page.get_by_label("Open something", exact=True)).to_have_value("s3://demo-lake/reports/")
+    box.locator("li", has_text="daily.csv").locator("button").first.click(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor.get_by_label("Files of demo-lake")).to_contain_text("daily.csv")
+    header = editor.locator(".aa-cm .cm-line").first.inner_text().split(",")[0]
+    page.keyboard.press("Control+Shift+f")
+    expect(editor.locator(".aa-code-search input[type='search']")).to_be_focused()
+    page.keyboard.type(header)
+    page.keyboard.press("Enter")
+    expect(editor.get_by_label(f"Lines that hold {header}").last).to_contain_text("daily.csv", timeout=20_000)
+    page.reload()
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+    editor.get_by_role("button", name="Close demo-lake", exact=True).click()
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
+    assert "s3" not in _hash(page)
+
+
+def test_an_s3_file_opens_in_the_code_editor_from_its_browser(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/reports/&file=s3://demo-lake/reports/daily.csv")
+    page.get_by_role("button", name="Open in the code editor").click(timeout=20_000)
+    expect(page.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+    page.get_by_role("tab", name="Home").click()
+    expect(page.locator(".aa-code-editor")).to_have_count(0)
+    page.get_by_role("tab", name="Code editor · 1").click()
+    expect(page.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+
+
+def test_go_to_and_search_work_across_the_functions_open(page, served):
+    editor = _editor_tab(page, served, "?with=orders-etl,support-agent-actions")
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    page.keyboard.press("Control+p")
+    page.keyboard.type("tickets")
+    expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions", timeout=20_000)
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("tickets.py")
+    page.keyboard.press("Control+Shift+f")
+    expect(editor.locator(".aa-code-search input[type='search']")).to_be_focused()
+    page.keyboard.type("environ")
+    page.keyboard.press("Enter")
+    side = editor.locator(".aa-ce-side")
+    expect(side.get_by_role("heading", name="orders-etl")).to_be_visible(timeout=20_000)
+    expect(side.get_by_role("heading", name="support-agent-actions")).to_be_visible()
+    expect(side).to_contain_text("support/orders.py")
+
+
+def test_a_theme_is_tried_in_the_command_list_and_kept_once_picked(page, served):
+    editor = _editor(page, served)
+    ground = "e => getComputedStyle(e).backgroundColor"
+    first = editor.locator(".cm-editor").evaluate(ground)
+    page.keyboard.press("Control+Shift+p")
+    page.keyboard.type("dracula")
+    expect(editor).to_have_attribute("data-code-theme", "dark")
+    page.keyboard.press("Escape")
+    assert editor.locator(".cm-editor").evaluate(ground) == first
+    editor.get_by_role("button", name="Theme", exact=True).click()
+    page.get_by_role("button", name="Monokai").click()
+    page.keyboard.press("Escape")
+    expect(editor).to_be_visible()
+    page.reload()
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    assert editor.locator(".cm-editor").evaluate(ground) == "rgb(39, 40, 34)"
+
+
+def test_the_side_panel_folds_and_comes_back(page, served):
+    editor = _editor(page, served)
+    expect(editor.locator(".aa-ce-side")).to_be_visible()
+    page.keyboard.press("Control+b")
+    expect(editor.locator(".aa-ce-side")).to_have_count(0)
+    editor.get_by_role("button", name="Files", exact=True).click()
+    expect(editor.locator(".aa-ce-side")).to_be_visible()
+
+
+def test_find_says_which_match_it_shows_and_steps_through_them(page, served):
+    editor = _editor(page, served)
+    page.keyboard.press("Control+f")
+    box = editor.locator(".aa-find")
+    count = box.locator(".aa-find-count")
+    expect(box.get_by_label("Words to find")).to_be_focused()
+    page.keyboard.type("LOADED")
+    expect(count).to_have_text("1 of 6")
+    page.keyboard.press("Enter")
+    expect(count).to_have_text("2 of 6")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.press("Shift+Enter")
+    expect(count).to_have_text("6 of 6")
+    box.get_by_role("button", name="Match case").click()
+    expect(count).to_have_text("No matches")
+    expect(box.get_by_role("button", name="Next match")).to_be_disabled()
+    box.get_by_role("button", name="Match case").click()
+    page.keyboard.press("Alt+r")
+    box.get_by_label("Words to find").fill("row(")
+    expect(count).to_have_text("Not a valid pattern")
+    page.keyboard.press("Escape")
+    expect(box).to_have_count(0)
+    expect(editor).to_be_visible()
 
 
 def _select_lines(viewer, first: str, last: str) -> None:
@@ -5859,7 +6088,17 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     expect(page.locator(".aa-watch-home")).to_contain_text("Watching 1: 1 needs attention")
 
 
-def test_what_happened_stays_behind_the_bell_until_its_looked_at(page, served, watched_queue):
+@pytest.fixture
+def empty_bell(served) -> None:
+    """
+    No notification left from an earlier test: they all share one server.
+    """
+    headers = {"X-AWS-Analyzer-Token": TOKEN}
+    with urlopen(Request(f"{served}/api/notifications", method="DELETE", headers=headers)) as answer:
+        assert answer.status < 300
+
+
+def test_what_happened_stays_behind_the_bell_until_its_looked_at(page, served, watched_queue, empty_bell):
     sqs = boto3.client("sqs", region_name="us-east-1")
     page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
     page.locator(".aa-pagetitle .aa-watch").click()
@@ -5941,7 +6180,7 @@ def test_a_call_left_to_run_is_told_by_nim_when_it_ends(page, served, held_invok
     expect(page.locator(".aa-bell-count")).to_have_count(0)
 
 
-def test_a_call_watched_to_its_end_isnt_told_again(page, served, held_invoke):
+def test_a_call_watched_to_its_end_isnt_told_again(page, served, held_invoke, empty_bell):
     _call_orders_etl(page, served)
     held_invoke.set()
     expect(page.locator(".aa-iv-command")).to_be_visible()

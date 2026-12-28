@@ -22,9 +22,7 @@
   --focus: #0a66c2;
   /* A log line's levels that --bad and --warn don't say, and the IDs in it (ui/LogLook.tsx). */
   --level-info: #1f5fa8;
-  --level-ok: color-mix(in srgb, var(--ok) 78%, var(--ink));
   --log-id: #74569a;
-  --warn-wash: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
   --shadow: 0 0 transparent;
   --glint: color-mix(in srgb, var(--surface) 92%, transparent);
   --sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -39,7 +37,14 @@
   --rail: 56px;
   /* What the services' side takes at the right edge, when it's been moved there: the corner's buttons stay clear of it. */
   --right-side: 0px;
+}
+
+/* Colours made of others: said for the page, and again for a code editor in a theme of its own (lib/editorTheme.ts),
+   where the ones they're made of are the theme's. */
+:root, [data-code-theme] {
+  --level-ok: color-mix(in srgb, var(--ok) 78%, var(--ink));
   --warn-soft: color-mix(in srgb, #ffb31a 15%, var(--surface));
+  --warn-wash: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
   --warn-ring: color-mix(in srgb, #ffb31a 50%, var(--surface));
   /* A line of code an answer points at. */
   --line-lit: color-mix(in srgb, #ffb31a 24%, var(--surface));
@@ -135,7 +140,7 @@ body {
 
 @keyframes aa-s3-full-in { from { opacity: 0; } to { opacity: 1; } }
 
-:root {
+:root, [data-code-theme="light"] {
   --ft-bucket: var(--accent);
   --ft-folder: var(--accent);
   --ft-table: #2b7a70;
@@ -153,7 +158,7 @@ body {
   --ft-text: #6e655c;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"], [data-code-theme="dark"] {
   --ft-bucket: var(--accent);
   --ft-folder: var(--accent);
   --ft-table: #6cc0ad;
@@ -231,6 +236,15 @@ body {
 
 .aa-cm :is(.tok-keyword, .tok-bool, .tok-atom), .aa-code-lines :is(.tok-keyword, .tok-bool, .tok-atom) {
   color: var(--code-keyword);
+}
+
+/* A theme's own colours for constants and variables; without one they're a keyword's and the text's. */
+.aa-cm :is(.tok-bool, .tok-atom) {
+  color: var(--code-constant, var(--code-keyword));
+}
+
+.aa-cm .tok-variableName {
+  color: var(--code-variable, inherit);
 }
 
 .aa-cm :is(.tok-string, .tok-string2, .tok-url), .aa-code-lines :is(.tok-string, .tok-string2, .tok-url) {
