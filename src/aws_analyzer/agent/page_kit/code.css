@@ -12,16 +12,16 @@
 .aa-art .aa-file { margin: 0; align-self: start; overflow: hidden; border: 1px solid var(--aa-code-line); border-radius: var(--aa-corner); background: var(--aa-code); color: var(--aa-code-ink); }
 .aa-sec > .aa-file { margin-top: 20px; }
 .aa-file figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 9px 14px; border-bottom: 1px solid var(--aa-code-line); font-size: 13.5px; }
-.aa-file figcaption b { font: 600 13.5px var(--aa-mono); }
+.aa-file figcaption b { font: 600 13.5px var(--aa-code-font); }
 .aa-file figcaption > span { margin-right: auto; color: var(--aa-code-muted); }
 .aa-file .aa-suggested { padding: 0 7px; border: 1px solid var(--aa-code-line); border-radius: 4px; color: var(--aa-code-ink); }
 .aa-file figcaption button { padding: 3px 10px; border: 1px solid var(--aa-code-line); border-radius: 5px; }
 .aa-file figcaption button:hover { border-color: var(--aa-code-ink); }
 .aa-lines { overflow-x: auto; overflow-wrap: normal; padding: 10px 0 14px; }
 .aa-ln { display: flex; width: max-content; min-width: 100%; border-left: 3px solid transparent; transition: background .2s; }
-.aa-ln i { flex: none; width: 44px; padding-right: 13px; text-align: right; font: 12.5px/1.75 var(--aa-mono); color: var(--aa-code-muted); user-select: none; }
-.aa-ln u { flex: none; width: 16px; font: 12.5px/1.75 var(--aa-mono); text-decoration: none; user-select: none; }
-.aa-sec .aa-ln code { padding-right: 16px; font: 12.5px/1.75 var(--aa-mono); color: inherit; white-space: pre; overflow-wrap: normal; }
+.aa-ln i { flex: none; width: 44px; padding-right: 13px; text-align: right; font: 12.5px/1.75 var(--aa-code-font); color: var(--aa-code-muted); user-select: none; }
+.aa-ln u { flex: none; width: 16px; font: 12.5px/1.75 var(--aa-code-font); text-decoration: none; user-select: none; }
+.aa-sec .aa-ln code { padding-right: 16px; font: 12.5px/1.75 var(--aa-code-font); color: inherit; white-space: pre; overflow-wrap: normal; }
 .aa-ln .pk { color: var(--aa-code-word); }
 .aa-ln :is(.js, .jk) { color: var(--aa-code-text); }
 .aa-ln .pf { color: var(--aa-code-call); }

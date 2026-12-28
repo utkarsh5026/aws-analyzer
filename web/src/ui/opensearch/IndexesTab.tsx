@@ -5,7 +5,6 @@
  */
 
 import type { FilterField, IndexPage, PageIndex, PageVector, StorePage } from "../../api/opensearch";
-import { CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
 import { countWords } from "../../lib/apiPage";
 import { asksOf } from "../../lib/nimAnswers";
@@ -20,7 +19,8 @@ import {
   storePage,
   storePageForAction,
 } from "../../lib/storePage";
-import { B_PRE, B_WRAP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { CodeCard } from "../CodeCard";
+import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Fixes, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
@@ -146,11 +146,8 @@ function Query({ query }: { query: string }) {
     <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="A search to copy">
       <div class={OV_PANEL_HEAD}>
         <h2>Search it from Python</h2>
-        <CopyButton text={query} label="Copy" />
       </div>
-      <div class={B_PRE}>
-        <pre class={B_WRAP}>{query}</pre>
-      </div>
+      <CodeCard code={query} language="python" name="tw:[&_pre]:max-h-none" />
     </section>
   );
 }

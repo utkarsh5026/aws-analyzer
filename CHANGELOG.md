@@ -61,6 +61,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
   - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.
 
+### Changed
+
+- 🔎 **OpenSearch: a search to copy that runs as it is**
+  - The Python now has its imports, a client signed for that domain or collection, the query laid out and a line per result; only the query vector is left to fill in.
+  - In the browser it's in colour, with Copy.
+- 🎨 **All code in Cascadia Code**
+  - The browser, the agent's pages and the guide use one font for code, commands and names. In a notebook it's used when your computer has it.
+
 ### Fixed
 
 - 🤖 **Agent: one you're done with no longer stays in memory** ([#582](https://github.com/utkarsh5026/aws-analyzer/pull/582))

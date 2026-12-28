@@ -88,7 +88,7 @@ from aws_analyzer.bedrock_chat import (
 from aws_analyzer.bedrock_chat import blocks as blocksmod
 from aws_analyzer.bedrock_chat import style as stylemod
 from aws_analyzer.bedrock_chat.analysis.batches import _question_text
-from aws_analyzer.bedrock_chat.analysis.code import _py_literal
+from aws_analyzer._kit.pycode import python_literal
 from aws_analyzer.bedrock_chat.helpers import _diff
 from aws_analyzer.bedrock_chat.view import chat as chat_commands
 from aws_analyzer.bedrock_chat.view import chat_view
@@ -656,7 +656,7 @@ def test_python_call_is_python_that_makes_the_same_call():
     assert "boto3.client('bedrock-agent-runtime', region_name='us-east-1')" in code
     literal = code.split("retrieve_and_generate(**", 1)[1].rsplit(")\nprint", 1)[0]
     assert ast.literal_eval(literal) == params
-    assert ast.literal_eval(_py_literal({"a": [1, {"b": None}] * 30})) == {"a": [1, {"b": None}] * 30}
+    assert ast.literal_eval(python_literal({"a": [1, {"b": None}] * 30})) == {"a": [1, {"b": None}] * 30}
     narrow = python_call(params, "us-east-1", width=60)
     literal = narrow.split("retrieve_and_generate(**", 1)[1].rsplit(")\nprint", 1)[0]
     assert ast.literal_eval(literal) == params

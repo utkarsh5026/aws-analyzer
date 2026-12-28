@@ -96,7 +96,7 @@ def delete_now_code(bucket: str, *, is_versioned: bool) -> str:
     """
     lines = ["import boto3", "", f"bucket = boto3.resource('s3').Bucket({bucket!r})"]
     lines.append("bucket.object_versions.delete()" if is_versioned else "bucket.objects.all().delete()")
-    lines += ["for upload in bucket.multipart_uploads.all():", "    upload.abort()"]
+    lines += ["", "for upload in bucket.multipart_uploads.all():", "    upload.abort()"]
     return "\n".join(lines)
 
 

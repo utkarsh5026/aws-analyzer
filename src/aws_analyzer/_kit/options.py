@@ -406,19 +406,19 @@ _OPTIONS_RULES = """
 .{root} details.op>summary::before{{content:"\\25B8";font-size:11px;opacity:.55}}
 .{root} details.op[open]>summary::before{{content:"\\25BE"}}
 .{root} details.op>summary b{{font-size:12.5px}}
-.{root} details.op .op-used{{font-family:var(--mono,ui-monospace,Menlo,Consolas,monospace);font-size:12px;opacity:.75}}
+.{root} details.op .op-used{{font-family:var(--mono,"Cascadia Code",ui-monospace,Menlo,Consolas,monospace);font-size:12px;opacity:.75}}
 .{root} details.op .op-more{{font-size:12px;opacity:.6}}
 .{root} details.op>.op-body{{margin:10px 0 4px 18px}}
 .{root} .op-tries{{display:grid;grid-template-columns:auto minmax(0,max-content) minmax(0,1fr);gap:5px 12px;align-items:center}}
 .{root} .op-peek{{margin:8px 0 2px 18px}}
 .{root} details.op[open]+.op-peek{{display:none}}
-.{root} .op-tries .op-ch{{justify-self:start;padding:1px 8px;border-radius:9px;background:rgba(127,127,127,.14);font-family:var(--mono,ui-monospace,Menlo,Consolas,monospace);font-size:11.5px;white-space:nowrap}}
+.{root} .op-tries .op-ch{{justify-self:start;padding:1px 8px;border-radius:9px;background:rgba(127,127,127,.14);font-family:var(--mono,"Cascadia Code",ui-monospace,Menlo,Consolas,monospace);font-size:11.5px;white-space:nowrap}}
 .{root} .op-tries code{{justify-self:start;overflow-wrap:anywhere}}
 .{root} .op-tries .op-why{{font-size:12px;opacity:.7}}
 .{root} table.op-all{{margin-top:12px;border-collapse:collapse;width:100%;font-size:12.5px}}
 .{root} table.op-all th{{padding:4px 10px 4px 0;border-bottom:1px solid rgba(127,127,127,.25);text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.6}}
 .{root} table.op-all td{{padding:5px 10px 5px 0;border-bottom:1px solid rgba(127,127,127,.12);vertical-align:top}}
-.{root} table.op-all td.op-name{{font-family:var(--mono,ui-monospace,Menlo,Consolas,monospace);font-weight:600}}
+.{root} table.op-all td.op-name{{font-family:var(--mono,"Cascadia Code",ui-monospace,Menlo,Consolas,monospace);font-weight:600}}
 .{root} table.op-all .op-takes{{display:inline-flex;flex-wrap:wrap;gap:4px}}
 .{root} .op-tag{{margin-left:6px;padding:0 6px;border-radius:8px;background:rgba(127,127,127,.15);font-size:10px;opacity:.85}}
 .{root} .op-tag.set{{background:var(--accent,#a85a26);color:#fff;opacity:1}}

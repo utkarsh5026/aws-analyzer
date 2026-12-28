@@ -99,7 +99,7 @@ theme:
     repo: fontawesome/brands/github
   font:
     text: Geist
-    code: Geist Mono
+    code: Cascadia Code
   palette:
     # Follow the system's light or dark mode until the reader picks one.
     - media: "(prefers-color-scheme)"

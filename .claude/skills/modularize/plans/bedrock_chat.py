@@ -100,7 +100,7 @@ MODULES = {
     "analysis/ranking": ["Sweep", "_came_back", "shared_questions", "run_score", "_quality", "rank_runs", "_index_of",
                          "_score_text", "_versus", "_cost_gap", "ranking_findings", "sweep_estimate"],
     "analysis/records": ["run_record", "_known", "run_from_record", "read_runs"],
-    "analysis/code": ["_py_literal", "python_call", "_QUESTION_KEYS", "config_of", "config_json",
+    "analysis/code": ["python_call", "_QUESTION_KEYS", "config_of", "config_json",
                       "_request_question", "python_script", "cli_command"],
     "analyzer": ["BedrockChatAnalyzer"],
     "style": ["_TABS", "_TAB_TITLES", "_tab_rules", "_ROOT", "_THEME_CSS", "_RESTYLE", "_EXTRA_CSS", "_PRE_HL", "_CSS",

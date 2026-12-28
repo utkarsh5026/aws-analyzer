@@ -8,7 +8,6 @@
 import { Search, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { IndexPage, PageVector, SearchHit, StorePage, StoreSearchPage } from "../../api/opensearch";
-import { CopyButton } from "../../blocks/actions";
 import { ScoreBar } from "../../blocks/Bedrock";
 import { costWords, tookSeconds } from "../../lib/kbSearch";
 import {
@@ -27,8 +26,9 @@ import {
   vectorOf,
   whyNoQuestion,
 } from "../../lib/storePage";
+import { CodeCard } from "../CodeCard";
 import { Icon } from "../Icon";
-import { B_NOTE, B_PRE, B_WRAP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, RUN } from "../look";
+import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, RUN } from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
@@ -276,11 +276,8 @@ function Found({ name, page, offered }: { name: string; page: StoreSearchPage; o
       <section class={OV_PANEL} aria-label="The same search from Python">
         <div class={OV_PANEL_HEAD}>
           <h2>The same search from Python</h2>
-          <CopyButton text={page.python} label="Copy" />
         </div>
-        <div class={B_PRE}>
-          <pre class={B_WRAP}>{page.python}</pre>
-        </div>
+        <CodeCard code={page.python} language="python" name="tw:[&_pre]:max-h-none" />
       </section>
     </>
   );

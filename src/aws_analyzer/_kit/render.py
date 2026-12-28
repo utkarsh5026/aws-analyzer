@@ -125,7 +125,7 @@ _BASE_RULES = """\
 .{root} th.srt:has(.ra:checked) label::after{content:"\\2191";opacity:1}
 .{root} th.srt:has(.rd:checked) label::after{content:"\\2193";opacity:1}
 {sort_rules}}
-.{root} table.t td.tree{white-space:pre;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.{root} table.t td.tree{white-space:pre;font-family:"Cascadia Code",ui-monospace,Menlo,Consolas,monospace;font-size:12px}
 .{root} table.t td.bar{white-space:nowrap;font-variant-numeric:tabular-nums}
 .{root} .track{display:inline-block;width:110px;height:8px;border-radius:2px;background:rgba(127,127,127,.18)}
 .{root} .track{vertical-align:middle;margin-right:6px}
@@ -163,7 +163,7 @@ _BASE_RULES = """\
 .{root} .vd.bad b{color:#b91c1c}
 .{root} .vd .vd-d{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
 .{root} .m{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.{root} code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:0 4px;border-radius:4px}
+.{root} code{font-family:"Cascadia Code",ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:0 4px;border-radius:4px}
 .{root} code{background:rgba(127,127,127,.15);user-select:all;-webkit-user-select:all;cursor:text}
 .{root} .more{opacity:.6;font-size:12px;margin:-4px 0 8px}
 .{root} pre{max-height:420px;overflow:auto;padding:8px 10px;border:1px solid rgba(127,127,127,.3);border-radius:6px;font-size:12px}

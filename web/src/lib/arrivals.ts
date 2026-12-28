@@ -315,7 +315,7 @@ export function pythonFor(plan: ArrivalPlan, rows: Row[], kind: Kind): string {
   }
   const [, bucket = "", key = ""] = /^s3:\/\/([^/]+)\/(.*)$/s.exec(first.file.source) ?? [];
   const from = `{"Bucket": ${quoted(bucket)}, "Key": ${quoted(key)}}`;
-  return `${start}s3.copy(${from},\n        ${quoted(plan.bucket)}, ${quoted(first.target)})`;
+  return `${start}s3.copy(\n    ${from},\n    ${quoted(plan.bucket)},\n    ${quoted(first.target)},\n)`;
 }
 
 const RECENT_MOST = 4;

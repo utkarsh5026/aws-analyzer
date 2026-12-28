@@ -69,7 +69,7 @@ def _cell_number() -> Any:
 
 
 _HUMAN, _MACHINE = "\U0001F9D1", "\U0001F916"
-_MONO_FONT = ('"JetBrains Mono","Cascadia Code","Fira Code",ui-monospace,SFMono-Regular,Menlo,Consolas,'
+_MONO_FONT = ('"Cascadia Code","JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Menlo,Consolas,'
               '"Liberation Mono",monospace')
 _TERMINAL_LIGHT = {
     "mono": _MONO_FONT, "bg": "var(--jp-cell-editor-background,var(--vscode-editor-background,#f6f8fa))",

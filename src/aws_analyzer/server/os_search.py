@@ -14,7 +14,8 @@ from ..opensearch.analysis.filter_text import parse_where
 from ..opensearch.analysis.findings import search_findings
 from ..opensearch.analysis.overview import StoreVerdict
 from ..opensearch.analysis.parsing import similarity_name, source_of
-from ..opensearch.analysis.queries import describe_filter, query_python
+from ..opensearch.analysis.code import ClientSetup, client_setup, query_python
+from ..opensearch.analysis.queries import describe_filter
 from ..opensearch.analysis.words import _hit_text
 from ..opensearch.embeddings import _base_model
 from ..opensearch.models import Hit, SearchResult
@@ -118,9 +119,9 @@ def _page_hits(result: SearchResult) -> list[PageHit]:
     ]
 
 
-def search_answer(result: SearchResult) -> SearchPage:
+def search_answer(result: SearchResult, setup: ClientSetup) -> SearchPage:
     """
-    The tab's answer, from the search made (pure).
+    The tab's answer, from the search made (pure); `setup` is how its code reaches the store.
     """
     info = result.info
     vf = info.vector(result.field)
@@ -131,7 +132,8 @@ def search_answer(result: SearchResult) -> SearchPage:
         verdict=search_verdict(result, vf, info), hits=_page_hits(result),
         findings=page_findings(search_findings(result, vf, result.hit_norms)),
         embedding=PageEmbedding(_model_label(embedded.model), embedded.tokens, embedded.cost) if embedded else None,
-        took_ms=result.took_ms, seconds=result.seconds, python=query_python(result.query, result.index),
+        took_ms=result.took_ms, seconds=result.seconds,
+        python=query_python(result.query, result.index, setup, dimension=vf.dimension),
     )
 
 
@@ -142,9 +144,10 @@ def search_page(core: Any, asked: SearchAsked) -> SearchPage:
     question, like = asked.question.strip(), asked.like.strip()
     if bool(question) == bool(like):
         raise ValueError("Type a question, or give the ID of a document to find the ones nearest to it.")
+    store = found_store(core, asked.store)
     result = core.search(
-        found_store(core, asked.store), asked.index, question or None, like=like or None,
+        store, asked.index, question or None, like=like or None,
         k=min(max(asked.k, 1), MOST_HITS), where=parse_where(asked.where), field=asked.field or None,
         model=asked.model or None,
     )
-    return search_answer(result)
+    return search_answer(result, client_setup(store, core.region or ""))

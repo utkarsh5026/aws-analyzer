@@ -12,26 +12,9 @@ import textwrap
 from typing import Any, Iterable
 
 from ..._bedrock.blocks import _plain_json
+from ..._kit.pycode import python_literal
 
 from .request import _is_retrieve
-
-
-def _py_literal(value: Any, indent: int = 0, width: int = 100, column: int | None = None) -> str:
-    """
-    A JSON value as Python source, one key per line once it's too long for one line. column is where the value
-    starts on its line (after its key), when that's further than indent.
-    """
-    flat = repr(value)
-    start = indent if column is None else column
-    if not isinstance(value, (dict, list)) or not value or start + len(flat) + 1 <= width:
-        return flat
-    pad = " " * (indent + 4)
-    if isinstance(value, dict):
-        lines = [f"{pad}{k!r}: {_py_literal(v, indent + 4, width, indent + 6 + len(repr(k)))},"
-                 for k, v in value.items()]
-        return "{\n" + "\n".join(lines) + "\n" + " " * indent + "}"
-    lines = [f"{pad}{_py_literal(v, indent + 4, width)}," for v in value]
-    return "[\n" + "\n".join(lines) + "\n" + " " * indent + "]"
 
 
 def python_call(params: dict[str, Any], region: str = "", width: int = 100) -> str:
@@ -44,14 +27,14 @@ def python_call(params: dict[str, Any], region: str = "", width: int = 100) -> s
         return (
             "import boto3\n\n"
             f"client = boto3.client('bedrock-agent-runtime'{where})\n"
-            f"response = client.retrieve(**{_py_literal(params, width=width)})\n"
+            f"response = client.retrieve(**{python_literal(params, width=width)})\n"
             "for result in response['retrievalResults']:\n"
             "    print(result.get('score'), result['content'].get('text', '')[:200])"
         )
     return (
         "import boto3\n\n"
         f"client = boto3.client('bedrock-agent-runtime'{where})\n"
-        f"response = client.retrieve_and_generate(**{_py_literal(params, width=width)})\n"
+        f"response = client.retrieve_and_generate(**{python_literal(params, width=width)})\n"
         "print(response['output']['text'])"
     )
 
@@ -93,8 +76,8 @@ def python_script(params: dict[str, Any], region: str = "", questions: Iterable[
     where = f", region_name={region!r}" if region else ""
     lines = ["import boto3", "", f"client = boto3.client('bedrock-agent-runtime'{where})", ""]
     lines += [f"# {line}" for line in textwrap.wrap(about, width - 2)]
-    lines.append(f"CONFIG = {_py_literal(config_of(params), width=width, column=9)}")
-    listing = f"questions = {_py_literal(asked, width=width, column=12)}"
+    lines.append(f"CONFIG = {python_literal(config_of(params), width=width, column=9)}")
+    listing = f"questions = {python_literal(asked, width=width, column=12)}"
     if _is_retrieve(params):
         lines += [
             "", "",

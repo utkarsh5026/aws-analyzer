@@ -89,7 +89,7 @@ INSTALL_HOLD = 1.0
 END_SECONDS = 6.5
 VIDEO_WIDTH, VIDEO_HEIGHT = 1280, 720
 FPS = 24
-FONTS_LOADED = """() => ["Geist", "Geist Mono"].every(name =>
+FONTS_LOADED = """() => ["Geist", "Cascadia Code"].every(name =>
   [...document.fonts].some(font => font.family.replaceAll('"', "") === name && font.status === "loaded"))"""
 QUALITY = 28
 

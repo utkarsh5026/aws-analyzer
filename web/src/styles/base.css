@@ -28,9 +28,9 @@
   --shadow: 0 0 transparent;
   --glint: color-mix(in srgb, var(--surface) 92%, transparent);
   --sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: "Geist Mono Variable", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
-  /* Code to read or copy, apart from the identifiers --mono writes. */
-  --code: "Cascadia Code Variable", "Cascadia Code", var(--mono);
+  /* Code, commands, names and IDs: one font for all of them. */
+  --mono: "Cascadia Code Variable", "Cascadia Code", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --code: var(--mono);
   /* The smile under AWS's name, its own orange in every scheme. */
   --aws-smile: #ff9900;
   --side: 300px;
@@ -79,6 +79,13 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Cascadia Code joins `--`, `!=` and `->` into one mark; code reads as it's typed. A `font` shorthand resets this on
+   its own element, so it's said for every one, and !important. */
+* {
+  /* biome-ignore lint/complexity/noImportantStyles: a utility's font shorthand would turn them on again */
+  font-variant-ligatures: none !important;
 }
 
 body {

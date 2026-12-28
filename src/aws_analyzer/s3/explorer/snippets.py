@@ -5,14 +5,16 @@ cell, with the same AWS credentials, written for its format. Pure: a path in, co
 
 from __future__ import annotations
 
+import json
+import sys
 from dataclasses import dataclass
 
 from ..readers.formats import detect_format
 
 _TABLE_READERS = {
     "csv": "pd.read_csv(f)",
-    "tsv": "pd.read_csv(f, sep='\\t')",
-    "psv": "pd.read_csv(f, sep='|')",
+    "tsv": "pd.read_csv(f, sep=\"\\t\")",
+    "psv": "pd.read_csv(f, sep=\"|\")",
     "jsonl": "pd.read_json(f, lines=True)",
 }
 
@@ -27,7 +29,7 @@ _OTHER_READERS = {
     "avro": (("import fastavro", "import pandas as pd"), "df = pd.DataFrame(fastavro.reader(f))"),
     "json": (("import json",), "data = json.load(f)"),
     "notebook": (("import json",), "notebook = json.load(f)"),
-    "text": ((), "text = f.read().decode('utf-8')"),
+    "text": ((), "text = f.read().decode(\"utf-8\")"),
     "image": (("import io", "from PIL import Image"), "picture = Image.open(io.BytesIO(f.read()))"),
     "pdf": (("import io", "from pypdf import PdfReader"),
             "pages = [page.extract_text() for page in PdfReader(io.BytesIO(f.read())).pages]"),
@@ -66,7 +68,7 @@ def _analyzer_line(profile: str) -> str:
     How the snippet makes its S3Analyzer: with the explorer's profile, when it isn't the default one.
     """
     if profile and profile != "default":
-        return f"s3 = S3Analyzer(profile={profile!r})"
+        return f"s3 = S3Analyzer(profile={json.dumps(profile)})"
     return "s3 = S3Analyzer()"
 
 
@@ -97,12 +99,21 @@ def _note(fmt: str | None, compression: str | None) -> str:
     return " ".join(parts)
 
 
+def _is_standard(line: str) -> bool:
+    """
+    Whether an import line's module comes with Python.
+    """
+    return line.split()[1].partition(".")[0] in sys.stdlib_module_names
+
+
 def _imports(extra: tuple[str, ...]) -> list[str]:
     """
-    The import lines, standard library first, each once, then aws-analyzer's.
+    The import lines, each once: the standard library's, a blank line, then the installed packages' and aws-analyzer's.
     """
-    lines = sorted(set(extra), key=lambda line: (line.startswith("from"), line))
-    return lines + ["from aws_analyzer import S3Analyzer"]
+    by_kind = sorted(set(extra), key=lambda line: (line.startswith("from"), line))
+    standard = [line for line in by_kind if _is_standard(line)]
+    installed = [line for line in by_kind if not _is_standard(line)] + ["from aws_analyzer import S3Analyzer"]
+    return [*standard, "", *installed] if standard else installed
 
 
 def file_snippet(uri: str, *, profile: str = "") -> Snippet:
@@ -156,7 +167,7 @@ def files_snippet(uris: list[str], *, profile: str = "") -> Snippet:
     has_folders = any(uri.endswith("/") for uri in uris)
     body = ["contents = {}", "for path in paths:"]
     if has_folders:
-        body += ["    if path.endswith('/'):  # a folder: every file below it",
+        body += ["    if path.endswith(\"/\"):  # a folder: every file below it",
                  "        for obj in s3.iter_objects(path):",
                  "            with s3.open(obj.uri) as f:",
                  "                contents[obj.uri] = f.read()",

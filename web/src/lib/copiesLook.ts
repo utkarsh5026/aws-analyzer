@@ -70,6 +70,7 @@ export function deleteScript(bucket: string, groups: CopyGroup[], ticked: Readon
   );
   return `${[
     `"""Deletes copies from ${bucket}, once the file each is a copy of is found to be there."""`,
+    "",
     "import boto3",
     "",
     `BUCKET = ${pythonText(bucket)}`,

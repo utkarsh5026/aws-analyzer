@@ -38,7 +38,7 @@ PAGE_POLICY = ("sandbox allow-scripts allow-modals allow-downloads; default-src 
                "img-src data: blob:; media-src data: blob:; worker-src blob:; connect-src 'none'; "
                "form-action 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'self'")
 PAGE_FONTS = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600'
-              '&family=Geist+Mono:wght@400;500&display=swap">'
+              '&family=Cascadia+Code:wght@400;500;600&display=swap">'
               '<link rel="stylesheet" media="print" onload="this.media=\'all\'" href="https://fonts.googleapis.com/css2'
               '?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;600'
               '&family=IBM+Plex+Sans:wght@400;500;600&family=Libre+Franklin:wght@400;500;600'
@@ -49,14 +49,15 @@ PAGE_STYLE = """<style id="aa-page-base">
 --aa-warn-soft:#fbf3e3;--aa-ok:#2f8f7f;--aa-ok-soft:#e8f4f1;--aa-chart-1:#a85a26;--aa-chart-2:#2f8f7f;
 --aa-chart-3:#6b7f9e;--aa-chart-4:#b08a3e;--aa-chart-5:#8c6a8f;--aa-radius:10px;
 --aa-sans:Geist,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
---aa-mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace}
+--aa-code-font:"Cascadia Code",ui-monospace,Menlo,Consolas,monospace;
+--aa-mono:var(--aa-code-font)}
 @media (prefers-color-scheme:dark){:root{--aa-ink:#ece4d9;--aa-muted:#b3a89b;--aa-accent:#e3a56c;
 --aa-accent-soft:#3a2e23;--aa-page:#2a2520;--aa-surface:#2d2823;--aa-line:#433b33;--aa-bad:#f4b0a6;
 --aa-bad-soft:#3d2724;--aa-warn:#e6bf72;--aa-warn-soft:#3a3122;--aa-ok:#6cc0ad;--aa-ok-soft:#21332f;
 --aa-chart-1:#e3a56c;--aa-chart-2:#6cc0ad;--aa-chart-3:#9fb3d1;--aa-chart-4:#d9b56a;--aa-chart-5:#c49fc7}}
 body{margin:0;padding:24px 28px 32px;background:var(--aa-page);color:var(--aa-ink);font:15px/1.6 var(--aa-sans)}
 h1,h2,h3{font-weight:600;line-height:1.25;margin:1.4em 0 .5em}h1{font-size:1.45rem;margin-top:0}h2{font-size:1.1rem}
-code,pre{font-family:var(--aa-mono);font-size:.88em}
+code,pre{font-family:var(--aa-code-font);font-variant-ligatures:none;font-size:.88em}
 .aa-verdict{font-size:1.25rem;font-weight:500;line-height:1.35;margin:0 0 22px;max-width:40em}
 .aa-verdict.bad{color:var(--aa-bad)}.aa-verdict.ok{color:var(--aa-ok)}
 .aa-numbers{display:flex;flex-wrap:wrap;gap:16px 32px;margin:0 0 26px}
@@ -76,7 +77,7 @@ background:var(--aa-accent-soft);color:var(--aa-accent)}
 .aa-tag.bad{background:var(--aa-bad-soft);color:var(--aa-bad)}.aa-tag.warn{background:var(--aa-warn-soft);
 color:var(--aa-warn)}.aa-tag.ok{background:var(--aa-ok-soft);color:var(--aa-ok)}
 .aa-muted{color:var(--aa-muted)}
-.aa-command{display:block;font-family:var(--aa-mono);font-size:.85rem;padding:10px 12px;border-radius:8px;
+.aa-command{display:block;font-family:var(--aa-code-font);font-size:.85rem;padding:10px 12px;border-radius:8px;
 background:var(--aa-accent-soft);white-space:pre-wrap;user-select:all}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--aa-line)}

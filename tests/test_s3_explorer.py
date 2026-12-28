@@ -1355,12 +1355,12 @@ def test_file_snippet_reads_each_format_its_own_way():
                                      "    df = pd.read_csv(f)", "df.head()"]
     assert "undoes the .gz compression" in csv.note
     parquet = file_snippet("s3://lake/t.parquet", profile="analytics")
-    assert "s3 = S3Analyzer(profile='analytics')" in parquet.code
+    assert "s3 = S3Analyzer(profile=\"analytics\")" in parquet.code
     assert "df = pd.read_parquet(io.BytesIO(f.read()))" in parquet.code and "import io" in parquet.code
     assert "read whole into memory" in parquet.note
     assert "S3Analyzer()" in file_snippet("s3://b/x.csv", profile="default").code
     assert "data = json.load(f)" in file_snippet("s3://b/x.json").code
-    assert "sep='\\t'" in file_snippet("s3://b/x.tsv").code
+    assert 'sep="\\t"' in file_snippet("s3://b/x.tsv").code
     assert "Only load a pickle you trust" in file_snippet("s3://b/model.pkl").note
     unknown = file_snippet("s3://b/blob.bin")
     assert "data = f.read()" in unknown.code and "df.head()" not in unknown.code and not unknown.note
