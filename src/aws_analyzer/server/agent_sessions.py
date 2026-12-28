@@ -96,6 +96,15 @@ def answer_outcome(answer: Any, page: str = "") -> Outcome:
     return Outcome(False, f"The agent answered {asked}", first_words(answer.text), action="Read it")
 
 
+def _asked_about(agent: Any, focus: Any) -> Any:
+    """
+    The agent ready for what a question is about: one about lines picked in the code editor can suggest a change to them.
+    """
+    from ..agent.toolkits.code_tools import for_code, is_about_code
+
+    return for_code(agent) if is_about_code(focus) else agent
+
+
 THINKING = "Thinking over what it found"
 
 
@@ -272,7 +281,7 @@ class AgentSessions:
 
     def _ask(self, session: Any, text: str, *, service: str = "", target: str = "", focus: Any = None) -> dict[str, Any]:
         scope = self.chats.checked_command(text, service, target)
-        return self._submit(session, text, lambda view, stop, on_step: view.core.ask(
+        return self._submit(session, text, lambda view, stop, on_step: _asked_about(view.core, focus).ask(
             text, stop=stop, on_step=on_step, focus=focus, **scope))
 
     def change(self, session_id: str, page_id: str, piece: int, words: str) -> dict[str, Any]:

@@ -36,6 +36,7 @@ from .memory import MEMORY_FOLDER, parse_notes
 
 if TYPE_CHECKING:
     from .cases import AgentCase
+    from .code_changes import CodeChange
 
 _OPERATION = re.compile(r"[a-z0-9-]+:[A-Za-z0-9]+")
 
@@ -52,6 +53,7 @@ _CHOICE_WORDS = {"go": "go", "yes": "go", "y": "go", "ok": "go", "all": "go", "s
 _CALL_KEY_LENGTH = 10
 INVESTIGATE_TOOL = "investigate"
 CASE_TOOL = "show_case"
+CHANGE_TOOL = "suggest_change"
 PAGE_TOOLS = ("show_page", "change_page")
 
 
@@ -205,10 +207,10 @@ class ToolCall:
     @property
     def is_own_words(self) -> bool:
         """
-        Whether what it holds is a model's words rather than something read: an investigator's conclusion, or the case
-        or page the agent shows the user (CASE_TOOL, PAGE_TOOLS). None backs anything the answer says.
+        Whether what it holds is a model's words rather than something read: an investigator's conclusion, or the case,
+        page or change to the code the agent shows the user (CASE_TOOL, PAGE_TOOLS, CHANGE_TOOL). None backs anything the answer says.
         """
-        return self.is_investigation or self.name in (CASE_TOOL, *PAGE_TOOLS)
+        return self.is_investigation or self.name in (CASE_TOOL, CHANGE_TOOL, *PAGE_TOOLS)
 
     @property
     def waiting(self) -> BigRead | None:
@@ -518,6 +520,8 @@ class AgentAnswer:
                       and .checked, how many values were compared with what was read
         case          what an investigation found (show_case, cases/case.py): the chain from the cause, how to fix it and
                       what was ruled out; None for any other question
+        suggested     the changes to the code it suggested when asked from the page's code editor (suggest_change), none
+                      applied: .file, .start, .old, .new, .why
         prompt        what the model was sent in the question's place when that isn't its words (an investigation of
                       the problems a page shows), else ''
         aws_calls     the AWS reads it made: 'logs:FilterLogEvents' -> 12
@@ -560,6 +564,7 @@ class AgentAnswer:
     pages: list[AgentPage] = field(default_factory=list)
     files: list[AgentFile] = field(default_factory=list)
     case: AgentCase | None = None
+    suggested: list[CodeChange] = field(default_factory=list)
     prompt: str = field(default="", repr=False)
     aws_calls: dict[str, int] = field(default_factory=dict)
     blocked: list[str] = field(default_factory=list)

@@ -4,26 +4,35 @@
  * Go to box (Ctrl P: a file by part of its name, 'parse.py:12' for a line, ':40' for a line of the file shown; Ctrl
  * Enter opens it beside). Each file is CodeMirror, read-only (CodeView): Ctrl F finds in it, Ctrl G goes to a line, and
  * Ctrl or Cmd and a click on a Python name, or F12, shows where it's defined. Esc closes the Go to box, then the name's
- * panel, then the editor. Nothing here asks AWS for anything: the server downloaded the package once.
+ * panel, then the editor. The server downloaded the package once; the only read besides is the last 24 hours of errors,
+ * to mark the lines that failed.
+ *
+ * The agent is in the code (ask/): select lines for the toolbar under them, Ctrl K for a card under them, Ctrl I for
+ * the panel beside the code. Esc closes what's open there first.
  */
 
 import { Code2, Columns2, Files, FileText, ListTree, Search, TriangleAlert, WrapText, X } from "lucide-preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodePage, LineMark, PageFile } from "../../api/code";
+import type { ErrorsPage } from "../../api/errors";
 import { CopyButton } from "../../blocks/actions";
 import type { Viewer } from "../../code/editor";
 import type { OutlineItem } from "../../code/outline";
+import { type CodeLines, type FailingLine, failingLines } from "../../lib/codeAsk";
 import { filesWarned, findFiles, marksIn, readGoTo, withoutTab, withTab } from "../../lib/codeEditor";
 import { languageOf } from "../../lib/codeTree";
+import { AgentMark } from "../agent/parts";
 import { Icon } from "../Icon";
 import { B_NOTE, PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
+import { AskPanel } from "./ask/AskPanel";
+import { AssistedFile } from "./ask/AssistedFile";
+import { type CodeAsk, useCodeAsk } from "./ask/useCodeAsk";
 import { FileTree } from "./CodeFiles";
 import { type Cursor, MarkList, StatusLine, useWrap } from "./CodeParts";
 import { SymbolPanel } from "./CodeSymbol";
-import { CodeView } from "./CodeView";
-import { codeAddress, codeRoute, go } from "./codeLinks";
+import { codeAddress, codeRoute, errorsAddress, go } from "./codeLinks";
 
 const GOTO = [
   "aa-goto tw:absolute tw:top-14 tw:left-[50%] tw:z-2 tw:w-[min(600px,calc(100%_-_32px))]",
@@ -103,7 +112,10 @@ const CE_SIDE = [
   "tw:border-r-line tw:bg-paper tw:[@media(max-width:860px)]:border-r-0",
   "tw:[@media(max-width:860px)]:border-b tw:[@media(max-width:860px)]:border-b-line",
 ].join(" ");
-const CE_PANE = "aa-ce-pane tw:grid tw:grid-rows-[auto_minmax(0,1fr)] tw:[flex:1_1_0] tw:min-w-0 tw:bg-surface";
+const CE_PANE = [
+  "aa-ce-pane tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[auto_minmax(0,1fr)] tw:[flex:1_1_0]",
+  "tw:min-w-0 tw:bg-surface",
+].join(" ");
 const CE_TABS = "aa-ce-tabs tw:flex tw:overflow-x-auto tw:border-b tw:border-b-line tw:bg-paper";
 const CE_TAB = [
   "aa-ce-tab tw:inline-flex tw:flex-none tw:items-center tw:gap-0.5 tw:pr-1 tw:border-r",
@@ -124,13 +136,15 @@ const CE_BESIDE = [
 
 const ESCAPE = "Escape";
 const GO_TO_KEY = "p";
+const ASK_KEY = "k";
+const PANEL_KEY = "i";
 const FIRST_CURSOR: Cursor = { line: 1, column: 1 };
 const PYTHON = "python";
 
 let isAskingNext = false;
 
 /** Opens the Go to box with the editor the page opens next (Ctrl P on the Code tab). */
-export function askWhenOpened(): void {
+export function goToWhenOpened(): void {
   isAskingNext = true;
 }
 
@@ -152,8 +166,8 @@ function baseName(path: string): string {
   return path.split("/").pop() ?? path;
 }
 
-function isGoToKey(event: KeyboardEvent): boolean {
-  return (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === GO_TO_KEY;
+function isWithCtrl(event: KeyboardEvent, key: string): boolean {
+  return (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === key;
 }
 
 interface GoToProps {
@@ -261,6 +275,9 @@ interface PaneProps {
   error: string;
   line: number;
   marks: LineMark[];
+  causes: ErrorsPage["causes"];
+  ask: CodeAsk;
+  onGo: (lines: CodeLines) => void;
   wrap: boolean;
   onLine: (line: number) => void;
   onName: (name: string) => void;
@@ -268,21 +285,20 @@ interface PaneProps {
   onViewer: (viewer: Viewer | null) => void;
 }
 
-/** One file of the editor: its text in CodeMirror, or why there's none. */
-function FilePane({ page, file, error, line, marks, wrap, onLine, onName, onCursor, onViewer }: PaneProps) {
+const NONE_FAILING: FailingLine[] = [];
+
+/** One file of the editor: its text in CodeMirror with the agent in it, or why there's none. */
+function FilePane({ page, file, error, line, marks, causes, wrap, ...rest }: PaneProps) {
+  const text = page?.file === file ? page.source : null;
+  const failing = useMemo(
+    () => (text === null ? NONE_FAILING : failingLines(causes, file, text)),
+    [causes, file, text],
+  );
   if (error) return <SmallTrouble class={STATUS}>{error}</SmallTrouble>;
   if (!page || page.file !== file) return <p class={`${QUIET} aa-cm-wait tw:p-4`}>{`Reading ${file}…`}</p>;
-  if (page.source === null) return <p class={B_NOTE}>{page.note ?? `${file} has no text to show.`}</p>;
-  const look = { text: page.source, language: languageOf(file), label: file, line, needle: "", marks, wrap };
-  return (
-    <CodeView
-      look={look}
-      onLine={onLine}
-      onName={onName}
-      onCursor={(at, column) => onCursor({ line: at, column })}
-      onViewer={onViewer}
-    />
-  );
+  if (text === null) return <p class={B_NOTE}>{page.note ?? `${file} has no text to show.`}</p>;
+  const look = { text, language: languageOf(file), label: file, line, needle: "", marks, wrap };
+  return <AssistedFile file={file} look={look} failing={failing} {...rest} />;
 }
 
 interface CodeEditorProps {
@@ -309,6 +325,8 @@ function useLockedPage(): void {
 }
 
 /** The full-window editor over the page, for `page`'s file and the address's beside= file. */
+const NO_CAUSES: ErrorsPage["causes"] = [];
+
 export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const file = page.file ?? "";
   const beside = args.beside ?? "";
@@ -327,6 +345,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const warned = useMemo(() => filesWarned(marks), [marks]);
   const line = Number(args.line) || 0;
   const isPython = (page.function.runtime ?? "").startsWith(PYTHON);
+  const errors = useRead<ErrorsPage>(errorsAddress(name));
+  const causes = errors.data?.causes ?? NO_CAUSES;
+  const ask = useCodeAsk(name, file, page.files);
   useLockedPage();
 
   const close = () => go(codeRoute(name, args, { editor: "", beside: "", symbol: "" }));
@@ -353,22 +374,56 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     setOutline(made ? made.outline() : []);
   };
 
+  const goTo = (lines: CodeLines) => {
+    if (lines.file === file) viewer.current?.reveal(lines.first);
+    else if (lines.file === beside) setBesideLine(lines.first);
+    else go(codeRoute(name, args, { file: lines.file, line: String(lines.first), symbol: "" }));
+  };
+  const unselect = () => {
+    viewer.current?.unselect();
+    ask.select(null);
+  };
+  useEffect(() => {
+    const changed = ask.change?.file;
+    if (changed && changed !== file && changed !== beside) {
+      go(codeRoute(name, args, { file: changed, line: "", symbol: "" }));
+    }
+  }, [ask.change]);
+  useEffect(() => ask.select(null), [file]);
+
   useLayoutEffect(() => {
     if (!isAsking) frame.current?.focus();
   }, []);
   const onEscape = useRef(close);
   onEscape.current = () => {
     if (isAsking) setAsking(false);
+    else if (ask.change) ask.showChange(null);
+    else if (ask.card) ask.close();
+    else if (ask.isPanelOpen) ask.showPanel(false);
     else if (args.symbol) go(codeRoute(name, args, { symbol: "" }));
     else close();
   };
+  const onShortcut = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  onShortcut.current = (event) => {
+    if (isWithCtrl(event, GO_TO_KEY)) setAsking(true);
+    else if (isWithCtrl(event, PANEL_KEY)) ask.showPanel(!ask.isPanelOpen);
+    else if (isWithCtrl(event, ASK_KEY) && page.source !== null) {
+      if (ask.isPanelOpen) frame.current?.querySelector<HTMLElement>(".aa-ask-panel textarea")?.focus();
+      else ask.open(ask.selected ?? { file, first: cursor.line, last: cursor.line }, true);
+    } else return false;
+    return true;
+  };
+  useLayoutEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (!onShortcut.current(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    document.addEventListener("keydown", shortcut, true);
+    return () => document.removeEventListener("keydown", shortcut, true);
+  }, []);
   useLayoutEffect(() => {
     const pressed = (event: KeyboardEvent) => {
-      if (isGoToKey(event)) {
-        event.preventDefault();
-        setAsking(true);
-        return;
-      }
       if (event.key === ESCAPE && !event.defaultPrevented) onEscape.current();
     };
     document.addEventListener("keydown", pressed);
@@ -388,6 +443,12 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
           <kbd>Ctrl P</kbd>
         </button>
         <span class={CE_TOOLS}>
+          {page.source !== null ? (
+            <button type="button" aria-pressed={ask.isPanelOpen} onClick={() => ask.showPanel(!ask.isPanelOpen)}>
+              <AgentMark size={18} />
+              Ask <kbd>Ctrl I</kbd>
+            </button>
+          ) : null}
           <button type="button" onClick={() => viewer.current?.find()}>
             <Icon of={Search} />
             Find
@@ -476,6 +537,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
               error=""
               line={line}
               marks={shownMarks}
+              causes={causes}
+              ask={ask}
+              onGo={goTo}
               wrap={wrap}
               onLine={toLine}
               onName={isPython ? askName : () => undefined}
@@ -509,6 +573,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                 error={besideRead.error}
                 line={besideLine}
                 marks={besideMarks}
+                causes={causes}
+                ask={ask}
+                onGo={goTo}
                 wrap={wrap}
                 onLine={setBesideLine}
                 onName={isPython ? askName : () => undefined}
@@ -517,6 +584,16 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
               />
             </section>
           ) : null}
+          {ask.isPanelOpen ? (
+            <AskPanel
+              ask={ask}
+              name={name}
+              file={file}
+              fileLines={page.source ? page.source.split("\n").length : 0}
+              onGo={goTo}
+              onUnselect={unselect}
+            />
+          ) : null}
         </main>
       </div>
       <StatusLine
@@ -524,7 +601,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
         cursor={cursor}
         lines={page.source ? page.source.split("\n").length : 0}
         marks={shownMarks}
-        more={`${page.files.length.toLocaleString("en-US")} files · Ctrl click a name to see where it's defined`}
+        more={`${page.files.length.toLocaleString("en-US")} files · ${
+          errors.error ? "couldn't read its errors, so no line that failed is marked" : "select code to ask about it"
+        }`}
       />
       {isAsking ? <GoToBox files={page.files} onOpen={open} onClose={() => setAsking(false)} /> : null}
     </div>

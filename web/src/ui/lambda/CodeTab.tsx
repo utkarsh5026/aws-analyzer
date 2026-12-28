@@ -6,7 +6,8 @@
  * fixing said under its line. A search across its own files (.../code/search, like grep -rn) lists the lines in place
  * of the tree and marks them in the file, and in a Python file Ctrl or Cmd and a click on a name, or F12, shows where
  * it's defined and used (.../code/symbol). Open in editor, or Ctrl P, shows the same files full window, with tabs, a
- * second file beside the first, an outline and a Go to box (CodeEditor). What it shows is in the address (file=,
+ * second file beside the first, an outline, a Go to box and the agent in the code (CodeEditor), which is also where a
+ * question about lines selected here is asked (ask/useSelectionAsk). What it shows is in the address (file=,
  * line=, q=, symbol=, editor=, beside=), and the package is downloaded once by the server, so moving between files
  * reads nothing new from AWS.
  */
@@ -28,7 +29,8 @@ import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "
 import { SmallTrouble, Trouble } from "../nim/Said";
 import { GROW_RIGHT, Fixes as SharedFixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
-import { askWhenOpened, CodeEditor } from "./CodeEditor";
+import { useSelectionAsk } from "./ask/useSelectionAsk";
+import { CodeEditor, goToWhenOpened } from "./CodeEditor";
 import { FileTree, SearchBox, SearchResults } from "./CodeFiles";
 import { type Cursor, StatusLine, useWrap } from "./CodeParts";
 import { SymbolBox, SymbolPanel } from "./CodeSymbol";
@@ -171,7 +173,9 @@ function FileView({ name, args, page, marks }: FileViewProps) {
   const shownMarks = useMemo(() => marksIn(marks.marks, file), [marks, file]);
   const [wrap, flipWrap] = useWrap();
   const [cursor, setCursor] = useState(FIRST_CURSOR);
-  const viewer = useRef<Viewer | null>(null);
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const editorRoute = codeRoute(name, args, { editor: EDITOR_ON });
+  const { assist, toolbar } = useSelectionAsk(viewer, file, () => go(editorRoute));
   const needle = args.q && args.regex !== REGEX_ON ? args.q : "";
   const look = {
     text: page.source ?? "",
@@ -191,7 +195,7 @@ function FileView({ name, args, page, marks }: FileViewProps) {
         <span class="aa-code-tools tw:inline-flex tw:gap-1.5 tw:ml-auto">
           {page.source !== null ? (
             <>
-              <button type="button" class={CODE_TOOL} onClick={() => viewer.current?.find()}>
+              <button type="button" class={CODE_TOOL} onClick={() => viewer?.find()}>
                 <Icon of={Search} />
                 Find
               </button>
@@ -203,7 +207,7 @@ function FileView({ name, args, page, marks }: FileViewProps) {
             </>
           ) : null}
           <CopyButton text={cell} label="Copy as cell" />
-          <a class={CODE_OPEN} href={codeRoute(name, args, { editor: EDITOR_ON })}>
+          <a class={CODE_OPEN} href={editorRoute}>
             <Icon of={Maximize2} />
             Open in editor
           </a>
@@ -221,10 +225,10 @@ function FileView({ name, args, page, marks }: FileViewProps) {
               onLine={(line) => go(codeRoute(name, args, { line: String(line) }))}
               onName={(symbol) => (isPython ? go(codeRoute(name, args, { symbol })) : undefined)}
               onCursor={(line, column) => setCursor({ line, column })}
-              onViewer={(made) => {
-                viewer.current = made;
-              }}
+              onViewer={setViewer}
+              assist={assist}
             />
+            {toolbar}
           </div>
           <StatusLine
             language={language}
@@ -245,7 +249,7 @@ function useGoToKey(name: string, args: Record<string, string>): void {
     const pressed = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== GO_TO_KEY) return;
       event.preventDefault();
-      askWhenOpened();
+      goToWhenOpened();
       go(codeRoute(name, args, { editor: EDITOR_ON }));
     };
     document.addEventListener("keydown", pressed);

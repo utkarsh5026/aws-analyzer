@@ -1,7 +1,8 @@
 /**
  * A file's outline for the editor's side panel: the functions, classes and methods it defines, each with its line and
  * how deep it sits, read from the Lezer syntax tree the highlighter already builds (nothing is run). Python's
- * FunctionDefinition and ClassDefinition, JavaScript and TypeScript's function, class and method declarations.
+ * FunctionDefinition and ClassDefinition, JavaScript and TypeScript's function, class and method declarations. Also
+ * where a line sits in the file (pathAt): the definitions, loops and conditions it's inside, outermost first.
  */
 
 import type { SyntaxNode, Tree } from "@lezer/common";
@@ -64,4 +65,34 @@ export function outlineOf(tree: Tree, text: string): OutlineItem[] {
     },
   });
   return items;
+}
+
+/** Something a line is inside: a definition's name, or a loop's or condition's own words, and its line. */
+export interface PathStep {
+  label: string;
+  line: number;
+  isDefinition: boolean;
+}
+
+const BLOCK_NODES = new Set(["ForStatement", "WhileStatement", "WithStatement", "IfStatement", "TryStatement"]);
+const LONGEST_STEP = 34;
+const HEADER_END = /\s*[:{(]?\s*$/;
+
+/** A block's first line as a step of the path: 'for row in rows:' -> 'for row in rows'. */
+function headerOf(text: string, from: number): string {
+  const end = text.indexOf("\n", from);
+  const header = text.slice(from, end < 0 ? undefined : end).replace(HEADER_END, "");
+  return header.length > LONGEST_STEP ? `${header.slice(0, LONGEST_STEP - 1)}…` : header;
+}
+
+/** What the code at `position` is inside, outermost first. */
+export function pathAt(tree: Tree, text: string, position: number): PathStep[] {
+  const steps: PathStep[] = [];
+  for (let node: SyntaxNode | null = tree.resolveInner(position, 1); node; node = node.parent) {
+    const isDefinition = node.name in KIND_OF_NODE;
+    if (!isDefinition && !BLOCK_NODES.has(node.name)) continue;
+    const label = isDefinition ? nameOf(node, text) : headerOf(text, node.from);
+    if (label) steps.unshift({ label, line: lineAt(text, node.from), isDefinition });
+  }
+  return steps;
 }

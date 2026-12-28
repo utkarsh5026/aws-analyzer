@@ -66,6 +66,7 @@ import { LazyJobPage, LazyJobRunPage } from "./glue/LazyGlue";
 import { Home } from "./Home";
 import { LazyRolePage } from "./iam/LazyIam";
 import { KbPage } from "./kb/KbPage";
+import { EDITOR_ON } from "./lambda/codeLinks";
 import { LazyRunPage } from "./lambda/run/LazyRunPage";
 import { LOADING } from "./look";
 import { LazyThingPage } from "./messaging/LazyMessaging";
@@ -265,7 +266,8 @@ export function App() {
   }, []);
 
   const focus = shownFocus();
-  const isAsking = Boolean(focus) && askOpen.value;
+  const isInEditor = isServicePage() && currentRoute().args.editor === EDITOR_ON;
+  const isAsking = Boolean(focus) && askOpen.value && !isInEditor;
   const shell = [
     SHELL,
     isServicePage() ? "" : " aa-wide",

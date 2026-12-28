@@ -199,6 +199,16 @@ export interface AgentFileInfo {
   preview: string[][];
 }
 
+/** A change to a file the agent suggests from the code editor: `new` goes in place of `old`, which starts at `start`. */
+export interface CodeChange {
+  function: string;
+  file: string;
+  start: number;
+  old: string[];
+  new: string[];
+  why: string;
+}
+
 /** One question and its answer, as the page draws it. */
 export interface AgentTurn {
   number: number;
@@ -221,6 +231,8 @@ export interface AgentTurn {
   pages: AgentPageInfo[];
   /** Files the agent made for the user (save_file), each served by its id from api/agent/files/. */
   files?: AgentFileInfo[];
+  /** Changes to the code it suggests, asked from the code editor; nothing applies them. */
+  suggested?: CodeChange[];
   numbers: AgentNumbers;
   next: NextCall[];
   stopped: string | null;

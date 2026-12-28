@@ -111,6 +111,7 @@ _TOOL_WORDS = {
     "save_file": _ToolWords("making {t}", "made {t}", "a file"),
     "show_page": _ToolWords("designing a page: {t}", "designed a page: {t}", "the answer"),
     "change_page": _ToolWords("changing the page {t}", "changed the page {t}", "it showed"),
+    "suggest_change": _ToolWords("writing a change to {t}", "suggested a change to {t}", "the code"),
     "show_case": _ToolWords("putting together what it found", "put together what it found"),
     "ls": _ToolWords("listing {t}", "listed {t}", "the workspace"),
     "read_file": _ToolWords("reading {t}", "read {t}", "a file"),

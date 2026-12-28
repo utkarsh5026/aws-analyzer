@@ -18,7 +18,8 @@ agent's step-by-step guides (AgentAnalyzer(runbooks=...)), which the analyzer ad
 Investigators toolkit (investigator_tools.py, AgentAnalyzer(subagents=True)): its one tool hands a task to a second
 loop of the model that has only one service toolkit's tools, and returns its conclusion; nor the Shell toolkit
 (shell_tools.py), whose command lines read the Lambda toolkit's code and logs and earlier results; nor the Case toolkit
-(case_tools.py), which only an agent that investigates a page's problem has. The CloudWatch
+(case_tools.py), which only an agent that investigates a page's problem has; nor the Code toolkit (code_tools.py), which
+an agent asked about lines in the page's code editor has, to suggest a change to them. The CloudWatch
 toolkit (cloudwatch_tools.py) is about every service's numbers rather than one service, so it reads through its own
 MetricReader (cloudwatch_reads.py), not an analyzer of the package, with the maths in baselines.py.
 """
@@ -32,6 +33,7 @@ from .base import Toolkit
 from .apigateway_tools import APIGatewayToolkit
 from .bedrock_kb_tools import BedrockKBToolkit
 from .case_tools import CaseToolkit
+from .code_tools import CodeToolkit
 from .cloudwatch_tools import CloudWatchToolkit
 from .dynamodb_tools import DynamoDBToolkit
 from .investigator_tools import InvestigatorToolkit
@@ -105,6 +107,6 @@ def make_toolkits(specs: Iterable[str | Toolkit | type[Toolkit]] | None,
 
 
 __all__ = ["DEFAULT_TOOLKITS", "TOOLKITS", "APIGatewayToolkit", "BedrockKBToolkit", "CaseToolkit",
-           "CloudWatchToolkit", "DynamoDBToolkit", "FileToolkit", "InvestigatorToolkit", "LambdaToolkit", "MessagingToolkit",
+           "CloudWatchToolkit", "CodeToolkit", "DynamoDBToolkit", "FileToolkit", "InvestigatorToolkit", "LambdaToolkit", "MessagingToolkit",
            "OpenSearchToolkit", "PageToolkit", "PythonToolkit", "RunbookToolkit", "S3Toolkit", "SageMakerToolkit",
            "ShellToolkit", "StepFunctionsToolkit", "Toolkit", "VPCToolkit", "default_toolkits", "make_toolkit", "make_toolkits"]
