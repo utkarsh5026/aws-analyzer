@@ -103,7 +103,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🎨 **Browser: a new look, white and ink**
+- 🎨 **Browser: a new look, white and ink** ([#581](https://github.com/utkarsh5026/aws-analyzer/pull/581))
   - Every page is redrawn: the answer in large type, numbers and settings on ruled lines, and colour only for problems, health and the services' icons. The coloured edges, tinted boxes, pills and rows of cards are gone.
   - Corners are rounder, and buttons, fields and pickers that share a row are one height and line up.
   - Prefer the warm cream colours? Pick *Terracotta* in the palette button's Appearance menu. A scheme you picked before is kept.
