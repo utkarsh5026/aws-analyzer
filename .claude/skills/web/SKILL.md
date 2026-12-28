@@ -103,8 +103,8 @@ commands that read them. What was decided, in order of how much it shapes the co
   (`#111816`), never pure black, with light ink as its accent; a Light / Dark / Auto switch in the
   top bar's Appearance menu (`ui/Appearance.tsx`, a palette button), Auto (the system's) by default, kept in
   localStorage. **Colour schemes**: a tile per scheme in the same menu, a tiny app window in its colours (`lib/scheme.ts`, `styles/schemes.css`, `<html data-scheme>`, kept as `aa-scheme`) swaps the page's colour variables
-  for Graphite, Deep teal, Indigo night, Mono, Moss or Nordic steel, each with its dark half; White is the default, and Terracotta is
-  the guides' cream paper. So a sentence on the page never names the accent by a colour ("orange running"): it shows
+  for Graphite, Deep teal, Indigo night, Mono, Moss or Nordic steel, each with its dark half; White is the default, which the guide
+  site shares, and Terracotta is cream paper. So a sentence on the page never names the accent by a colour ("orange running"): it shows
   a mark of it.
   The reports' own colours stay the notebook's.
 - **The notebook stays one click away:** every page has "Copy as cell", and the command pages (the form and the
@@ -700,7 +700,7 @@ not started, needs the user.
 | One time picker everywhere | in review | | `ui/DaysPicker.tsx` over `lib/dayWindow.ts` on every list (`ui/ListFrame.tsx`: a line opens its page on the list's days; `server/list_windows.py` keeps what each window read) and every page that counts by the day (VPC, messaging, API Gateway, Step Functions, ECS, Redshift, RDS, SageMaker, Lambda's Overview and Cost, a table's Overview, a knowledge base's syncs), each server read taking `until=` (`_kit/days.py`). The knowledge base list and OpenSearch's have no days to pick. |
 | The agent makes files | in review | #570 | `save_file` (`agent/made_files/`, `agent/toolkits/file_tools.py`) copies values from a check, an S3 file or pasted data, never from the model, and compares the file with them. `ui/agent/FileCard.tsx` shows where they came from, with a preview and Download (`GET /api/agent/files/<id>`). Not yet: Excel files, or sums and joins without the Python sandbox. |
 | Logs asked for in words | in review | | *Ask in words* on a Lambda function's Logs tab (`agent/log_search.py`, `server/log_ask.py`, `ui/lambda/AskLogs.tsx`, `lib/logAsk.ts`): one model call writes `search`, `where`, the time and the sort, and no log line is sent. `server/run_limits.py` says when a read fell short, and the page asks before it reads more. Not yet: the same on CloudWatch Logs' pages. |
-| The white look | in review | | The page's default colours are White (`lib/scheme.ts`, `styles/base.css`), Terracotta one of the picks (`styles/schemes.css`), and what read as generated is gone from every page: stripes, washes, pills round words, capitals, card grids, shadows. The shared looks are `ui/look.ts`, `ui/listLook.ts`, `ui/overview/Parts.tsx`, `blocks/Shared.tsx` and `blocks/Findings.tsx`. Not yet: the guide site, still cream and terracotta. |
+| The white look | in review | | The page's default colours are White (`lib/scheme.ts`, `styles/base.css`), Terracotta one of the picks (`styles/schemes.css`), and what read as generated is gone from every page: stripes, washes, pills round words, capitals, card grids, shadows. The shared looks are `ui/look.ts`, `ui/listLook.ts`, `ui/overview/Parts.tsx`, `blocks/Shared.tsx` and `blocks/Findings.tsx`. The guide site has the same look, and `.claude/skills/demo/browser_shots.py` retakes its pictures of the page. |
 
 ### Motion (December 2026)
 

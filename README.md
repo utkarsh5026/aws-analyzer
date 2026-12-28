@@ -54,7 +54,7 @@ uvx aws-analyzer serve
 
 <a href="https://utkarsh5026.github.io/aws-analyzer/app/watch.html"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/site-watch-dark.webp">
-  <img src="docs/images/site-watch-light.webp" alt="The Watch tab: orders-etl needs attention since 9 minutes ago, the other four things watched are fine, a row each over the last hour">
+  <img src="docs/images/site-watch-light.webp" alt="The Watch tab: orders-etl needs attention since 10 minutes ago, the other four things watched are fine, a row each over the last hour">
 </picture></a>
 
 <sub><b>Watch</b>: several things on one clock. <a href="https://utkarsh5026.github.io/aws-analyzer/app/watch.html">See the 30-second video</a>.</sub>

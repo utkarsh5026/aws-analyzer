@@ -37,6 +37,7 @@ import uvicorn  # noqa: E402
 from chat_shots import free_port  # noqa: E402
 
 from aws_analyzer.server.app import create_app  # noqa: E402
+from aws_analyzer.server.catalog import load_services  # noqa: E402
 from aws_analyzer.server.demo import REGION, demo_account  # noqa: E402
 from aws_analyzer.server.runner import ReportRunner, Settings  # noqa: E402
 from aws_analyzer.server.watch import watcher  # noqa: E402
@@ -59,7 +60,7 @@ OVERLAY = """() => {
     return made;
   };
   add('v-caption', 'left:92px;bottom:34px;z-index:100000;padding:13px 24px;border-radius:14px;'
-    + 'background:#2b2622;color:#fffdf8;font:600 21px/1.35 "Geist Variable",sans-serif;white-space:nowrap;opacity:0;'
+    + 'background:#14201c;color:#ffffff;font:600 21px/1.35 "Geist Variable",sans-serif;white-space:nowrap;opacity:0;'
     + 'box-shadow:0 10px 34px rgba(0,0,0,.28);transition:opacity .3s');
   add('v-ring', 'left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;z-index:100001;opacity:0;'
     + 'background:rgba(168,90,38,.28);box-shadow:0 0 0 2px rgba(168,90,38,.7)');
@@ -235,6 +236,7 @@ def main() -> None:
         raise SystemExit("ffmpeg isn't here: install it first (apt-get install ffmpeg).")
     out.mkdir(parents=True, exist_ok=True)
     watcher.LOOK_SECONDS = LOOK_SECONDS
+    load_services()
     with demo_account() as scene:
         runner = ReportRunner(Settings(region=REGION, is_demo=True), views=scene.views)
         port = free_port()

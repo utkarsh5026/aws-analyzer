@@ -52,8 +52,8 @@ Put the functions, queues, workflows, tables and APIs you care about on one wall
 
 <div class="shot" markdown>
 
-![The Watch tab: orders-etl needs attention, it began 9 minutes ago and the other 4 are fine; a row per thing over the last hour on one clock, orders-etl's failed calls in red with KeyError: 'customer_id' and See the cause](images/site-watch-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![The Watch tab: orders-etl needs attention, it began 9 minutes ago and the other 4 are fine; a row per thing over the last hour on one clock, orders-etl's failed calls in red with KeyError: 'customer_id' and See the cause](images/site-watch-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The Watch tab: orders-etl needs attention, it began 10 minutes ago and the other 4 are fine; a row per thing over the last hour on one clock, orders-etl's failed calls in red with KeyError: 'customer_id' and See the cause](images/site-watch-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Watch tab: orders-etl needs attention, it began 10 minutes ago and the other 4 are fine; a row per thing over the last hour on one clock, orders-etl's failed calls in red with KeyError: 'customer_id' and See the cause](images/site-watch-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 </div>
 
@@ -94,8 +94,8 @@ An agent answers from the same reads, on the model you pick. Every number links 
 
 <div class="shot" markdown>
 
-![The agent's answer to Which Lambda failed last night?: under What to do, orders-etl failed 76 calls in the last 24 hours and report-api 12, each with its most common cause and a link that opens its errors](images/site-agent-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![The agent's answer to Which Lambda failed last night?: under What to do, orders-etl failed 76 calls in the last 24 hours and report-api 12, each with its most common cause and a link that opens its errors](images/site-agent-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The agent's answer to Which Lambda failed last night?: under What to do, orders-etl failed 92 calls in the last 24 hours and report-api 18, each with its most common cause and a link that opens its errors](images/site-agent-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The agent's answer to Which Lambda failed last night?: under What to do, orders-etl failed 92 calls in the last 24 hours and report-api 18, each with its most common cause and a link that opens its errors](images/site-agent-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 </div>
 

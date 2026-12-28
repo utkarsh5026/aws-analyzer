@@ -57,8 +57,8 @@ Click a line, or move with ↑ ↓, and the quick look shows what the listing sa
 Opening a service's page checks it, and only it: the page leads with what needs attention there. Most services (Lambda, Bedrock knowledge bases, OpenSearch, Athena, ...) open straight on a page of their own that says it, and S3 says it in *Analytics* while no bucket is open.
 { .gist }
 
-![S3's Analytics with no bucket open: the path All buckets with Files and Analytics beside it, Analytics on; a strip of numbers and a map of every bucket by what it stores; then Needs attention in S3, 3 warnings, and each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](../images/browser-attention-light.webp#only-light){ width="984" height="769" loading=lazy }
-![S3's Analytics with no bucket open: the path All buckets with Files and Analytics beside it, Analytics on; a strip of numbers and a map of every bucket by what it stores; then Needs attention in S3, 3 warnings, and each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](../images/browser-attention-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+![S3's Analytics with no bucket open: the path All buckets with Files and Analytics beside it, Analytics on; a strip of numbers and a map of every bucket by what it stores; then Needs attention in S3, 3 warnings, and each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](../images/browser-attention-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![S3's Analytics with no bucket open: the path All buckets with Files and Analytics beside it, Analytics on; a strip of numbers and a map of every bucket by what it stores; then Needs attention in S3, 3 warnings, and each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](../images/browser-attention-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
 
 S3's Analytics of every bucket says what its check found; each bucket's name opens its page.
 { .muted }
@@ -78,8 +78,8 @@ Home's *Checked so far* lists the services checked and what each found, and says
 Ctrl K (⌘K on a Mac) finds a name already read, or any command of any service, without asking AWS.
 { .gist }
 
-![Ctrl K open over a function's page: orders typed, and the functions whose names hold it, orders-etl first, each with its service's icon](../images/browser-find-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Ctrl K open over a function's page: orders typed, and the functions whose names hold it, orders-etl first, each with its service's icon](../images/browser-find-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Ctrl K open over a function's page: orders typed, and the functions whose names hold it, orders-etl first, each with its service's icon](../images/browser-find-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![Ctrl K open over a function's page: orders typed, and the functions whose names hold it, orders-etl first, each with its service's icon](../images/browser-find-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 Ctrl K with *orders* typed: the functions whose names were read earlier.
 { .muted }
@@ -95,7 +95,7 @@ Tabs narrow as you open more. The ones that still don't fit wait in the list at 
 
 The top bar names the region the page reads. Point at it to see the region's place and whether uploads are on.
 
-The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: White (the one it starts with: ink on white, colour only for problems), Terracotta (warm cream, as this guide), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](nim.md#mascot). These choices are kept in your browser.
+The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: White (the one it starts with: ink on white, colour only for problems), Terracotta (warm cream), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](nim.md#mascot). These choices are kept in your browser.
 
 **The sidebar on the other side.** The button at the foot of the sidebar's icons moves it to the right edge of the page, and back to the left. « folds it down to its icons, which are grey but for the service you're in and the one you point at. Your browser remembers both.
 
@@ -128,8 +128,8 @@ Commands that write files or change something (`download`, `invoke`, `new_env`, 
 A long report opens in parts: its answer on top, then one part at a time, picked from the tabs above it.
 { .gist }
 
-![The setup of gdpr-export, a function in eu-west-1, in parts: the cards across the top, python3.11, 512 MB, 120 s, 1,452 calls and $0.18 a month; under them the parts as tabs, from Findings with one warning to Configuration, What triggers it picked; the part picked, a table with the SQS queue Lambda reads](../images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The setup of gdpr-export, a function in eu-west-1, in parts: the cards across the top, python3.11, 512 MB, 120 s, 1,452 calls and $0.18 a month; under them the parts as tabs, from Findings with one warning to Configuration, What triggers it picked; the part picked, a table with the SQS queue Lambda reads](../images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The setup of gdpr-export, a function in eu-west-1, in parts: the cards across the top, python3.11, 512 MB, 120 s, 1,452 calls and $0.18 a month; under them the parts as tabs, from Findings with one warning to Configuration, What triggers it picked; the part picked, a table with the SQS queue Lambda reads](../images/browser-parts-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The setup of gdpr-export, a function in eu-west-1, in parts: the cards across the top, python3.11, 512 MB, 120 s, 1,452 calls and $0.18 a month; under them the parts as tabs, from Findings with one warning to Configuration, What triggers it picked; the part picked, a table with the SQS queue Lambda reads](../images/browser-parts-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 `function_info('gdpr-export', region='eu-west-1')` in parts, on *What triggers it*.
 { .muted }
@@ -143,8 +143,8 @@ Rather scroll? *Show as one page* draws every report top to bottom, as in a note
 A command runs in the background: the page shows how far it's got, Stop ends it, and it keeps going while you look at something else.
 { .gist }
 
-![An S3 summary running in the browser: under its form, Running summary('s3://demo-lake/') for 6 s with a Stop button, and a progress line, Scanning, 1,000 objects, 6 s, 161 a second; in the top bar, 1 running, opened to list the same command with its progress and its own Stop](../images/browser-jobs-light.webp#only-light){ width="984" height="615" loading=lazy }
-![An S3 summary running in the browser: under its form, Running summary('s3://demo-lake/') for 6 s with a Stop button, and a progress line, Scanning, 1,000 objects, 6 s, 161 a second; in the top bar, 1 running, opened to list the same command with its progress and its own Stop](../images/browser-jobs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![An S3 summary running in the browser: under its form, Running summary('s3://demo-lake/') for 6 s with a Stop button, and a progress line, Scanning, 1,000 objects, 6 s, 161 a second; in the top bar, 1 running, opened to list the same command with its progress and its own Stop](../images/browser-jobs-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![An S3 summary running in the browser: under its form, Running summary('s3://demo-lake/') for 6 s with a Stop button, and a progress line, Scanning, 1,000 objects, 6 s, 161 a second; in the top bar, 1 running, opened to list the same command with its progress and its own Stop](../images/browser-jobs-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 A summary of a big bucket, a few seconds in, with the list of what's running opened from the top bar.
 { .muted }
@@ -160,8 +160,8 @@ A report's Next steps each get a Run button: it opens the step on its own page, 
 
 A call inside a finding or a note works the same way: click it to open or run it. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
 
-![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 The next steps of `function_info('gdpr-export', region='eu-west-1')`. For a function in the page's own region, Run opens the step's tab.
 { .muted }

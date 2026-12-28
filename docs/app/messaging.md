@@ -24,8 +24,8 @@ The Queues tab on demo data, the ones that need a look first.
 
 A click on a name opens its page: whether messages get through, what sends to it and what reads it, what to fix, and each setting with what it means.
 
-![The page of the orders queue: the verdict that it keeps up but messages that failed for good wait in orders-dlq; what waits, what came in and what was handled, the 42 failed and the cost; and a map from the rule that sends to it to the function that reads it and the queue that catches its failures](../images/browser-messaging-queue-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![The page of the orders queue: the verdict that it keeps up but messages that failed for good wait in orders-dlq; what waits, what came in and what was handled, the 42 failed and the cost; and a map from the rule that sends to it to the function that reads it and the queue that catches its failures](../images/browser-messaging-queue-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The page of the orders queue: the verdict that it keeps up but messages that failed for good wait in orders-dlq; what waits, what came in and what was handled, the 42 failed and the cost; and a map from the rule that sends to it to the function that reads it and the queue that catches its failures](../images/browser-messaging-queue-light.webp#only-light){ width="1280" height="1240" loading=lazy }
+![The page of the orders queue: the verdict that it keeps up but messages that failed for good wait in orders-dlq; what waits, what came in and what was handled, the 42 failed and the cost; and a map from the rule that sends to it to the function that reads it and the queue that catches its failures](../images/browser-messaging-queue-dark.webp#only-dark){ width="1280" height="1240" loading=lazy }
 
 `orders` keeps up, but 42 messages failed three times and wait in its dead-letter queue.
 { .muted }
