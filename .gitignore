@@ -224,6 +224,9 @@ __marimo__/
 # makefile.py local: the wheel, its virtual environment, the reports and notebooks
 .local-check/
 
+# makefile.py lab: the environment Agent Lab runs in
+.agent-lab/
+
 # The web page's packages (web/package-lock.json pins them; `make web` installs them)
 web/node_modules/
 

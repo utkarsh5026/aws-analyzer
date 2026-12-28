@@ -52,5 +52,8 @@ build==1.6.1
 twine==7.0.0
 readme-renderer[md]==46.0
 
+# How makefile.py's tasks look in a terminal (makefile_look.py); without it they print plainly.
+rich==15.0.0
+
 # Lint
 ruff==0.17.8

@@ -2,6 +2,8 @@
 This project's commands in one place: python makefile.py <task> [options]. `make <task>` runs the same tasks on
 machines that have make, and this file runs them on machines that don't (Windows).
 
+    python makefile.py lab                   # Agent Lab: test the AI agent on your AWS account, in a browser tab
+    python makefile.py lab --demo            # ... on a made-up account, with no AWS account or model key
     python makefile.py setup                 # install the pinned dev requirements (requirements-dev.txt)
     python makefile.py test -k policy        # pytest, with any pytest arguments
     python makefile.py lint                  # ruff check .
@@ -22,6 +24,9 @@ machines that have make, and this file runs them on machines that don't (Windows
     python makefile.py clean --all           # ... and the agent sandbox's files in ~/.cache/aws-analyzer
     python makefile.py clean --all --dry-run # say what it would remove, and how much, without removing it
 
+`lab` starts Agent Lab (agent-lab/) and prints the link to open. The first time, it makes an environment of its own in
+.agent-lab/ with everything it needs, and again when a pyproject.toml changes; after that it starts at once.
+
 `local` is the check before a release: it builds the wheel from this checkout, installs it in a fresh virtual
 environment in .local-check/ (with its dependencies, as from PyPI), imports every module there, then installs the
 optional packages and runs every service's reports on demo data against that installed copy, not src/. Each
@@ -41,6 +46,7 @@ installs it into each with pip, with the extras you choose, and can add a Jupyte
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -51,12 +57,20 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import makefile_look as look
+from makefile_look import TaskGroup, TaskLine
+
 ROOT = Path(__file__).resolve().parent
 LOCAL = ROOT / ".local-check"
 LOCAL_VENV = LOCAL / "venv"
 LOCAL_DIST = LOCAL / "dist"
 LOCAL_REPORTS = LOCAL / "reports"
 LOCAL_NOTEBOOKS = LOCAL / "notebooks"
+LAB = ROOT / "agent-lab"
+LAB_HOME = ROOT / ".agent-lab"
+LAB_VENV = LAB_HOME / "venv"
+LAB_STAMP = LAB_HOME / "installed.sha256"
+LAB_PROJECTS = [ROOT / "pyproject.toml", LAB / "pyproject.toml"]
 DEMO = ROOT / ".claude" / "skills" / "demo" / "demo.py"
 EVALS = ROOT / ".claude/skills/agent-eval/evals.py"
 CHECK = ROOT / ".claude" / "skills" / "check" / "run.py"
@@ -74,13 +88,14 @@ CONDA_PYTHONS = ["/opt/conda/bin/python", "~/anaconda3/bin/python", "~/anaconda3
 NOTEBOOK_INSTANCE_CONDA_ENVS = Path("/home/ec2-user/anaconda3/envs")
 KERNEL_NAME_UNSAFE = re.compile(r"[^a-z0-9._-]+")
 WEB = ROOT / "web"
-BUILT_FOLDERS = [LOCAL, ROOT / "dist", ROOT / "build", ROOT / "site", ROOT / ".pytest_cache", ROOT / ".ruff_cache",
+BUILT_FOLDERS = [LOCAL, LAB_HOME, ROOT / "dist", ROOT / "build", ROOT / "site", ROOT / ".pytest_cache", ROOT / ".ruff_cache",
                  ROOT / "htmlcov", WEB / "node_modules"]
 BUILT_PATTERNS = ["src/*.egg-info", "**/__pycache__"]
 SANDBOX_CACHE_NAME = "aws-analyzer"
 TEST_PYODIDE_ENV = "AWS_ANALYZER_TEST_PYODIDE"
 SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"]
 BYTES_PER_UNIT = 1024
+INTERRUPTED = 130
 PIP_QUIET = ["--quiet", "--disable-pip-version-check"]
 COMMAND_ERROR = re.compile(r"^\[!\] (?:.+  \[\w+\]|Couldn't .+)$", re.MULTILINE)
 
@@ -228,8 +243,21 @@ def run(command: list[str | Path], *, cwd: Path = ROOT) -> int:
     """
     Runs a command with its output shown as it comes, and returns its exit code.
     """
-    print(f"$ {' '.join(str(part) for part in command)}", flush=True)
+    look.command(command)
     return subprocess.run([str(part) for part in command], cwd=cwd).returncode
+
+
+def serve(command: list[str | Path]) -> int:
+    """
+    Runs a server until Ctrl+C, which reaches it too: waits for it to close by itself, and counts that as success.
+    """
+    look.command(command)
+    with subprocess.Popen([str(part) for part in command], cwd=ROOT) as server:
+        try:
+            return server.wait()
+        except KeyboardInterrupt:
+            server.wait()
+            return 0
 
 
 def run_quietly(command: list[str | Path], *, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
@@ -251,8 +279,7 @@ def missing(module: str, requirements: Path = DEV_REQUIREMENTS) -> int:
     """
     Says which package is missing and how to install it, and returns the exit code for it.
     """
-    print(f"{module} isn't installed here: python makefile.py setup "
-          f"(or pip install -r {requirements.name})", file=sys.stderr)
+    look.problem(f"{module} isn't installed here: python makefile.py setup (or pip install -r {requirements.name})")
     return 1
 
 
@@ -350,7 +377,7 @@ def task_web(args: argparse.Namespace, extra: list[str]) -> int:
     """
     npm = shutil.which("npm")
     if not npm:
-        print("make web needs Node.js 20.19 or newer, with npm: https://nodejs.org/en/download")
+        look.problem("make web needs Node.js 20.19 or newer, with npm: https://nodejs.org/en/download")
         return 1
     if not (WEB / "node_modules").exists():
         installed = run([npm, "ci"], cwd=WEB)
@@ -459,7 +486,7 @@ LEFT_ALONE = """Left alone (clean never touches them):
 
 def task_clean(args: argparse.Namespace, extra: list[str]) -> int:
     """
-    Removes what these tasks built: .local-check/, dist/, build/, site/, the test and lint caches and __pycache__/
+    Removes what these tasks built: .local-check/, .agent-lab/, dist/, build/, site/, the test and lint caches and __pycache__/
     folders, and with --all also the agent sandbox's downloads in ~/.cache/aws-analyzer.
     """
     targets = built_paths() + (sandbox_caches() if args.all else [])
@@ -468,18 +495,18 @@ def task_clean(args: argparse.Namespace, extra: list[str]) -> int:
     for target in targets:
         size = folder_bytes(target)
         freed += size
-        print(f"{verb} {shown_path(target)}  ({human_bytes(size)})")
+        look.say(f"{verb} {shown_path(target)}  ({human_bytes(size)})")
         if not args.dry_run:
             shutil.rmtree(target)
     if not targets:
-        print("nothing to remove")
+        look.result("PASS", "nothing to remove")
     else:
-        print(f"{'would free' if args.dry_run else 'freed'} {human_bytes(freed)}")
+        look.result("PASS", f"{'would free' if args.dry_run else 'freed'} {human_bytes(freed)}")
     kept_caches = [] if args.all else sandbox_caches()
     for cache in kept_caches:
-        print(f"the agent sandbox's files are still in {shown_path(cache)} ({human_bytes(folder_bytes(cache))}): "
-              f"clean --all removes them too")
-    print(f"\n{LEFT_ALONE}")
+        look.say(f"the agent sandbox's files are still in {shown_path(cache)} ({human_bytes(folder_bytes(cache))}): "
+                 f"clean --all removes them too")
+    look.aside(f"\n{LEFT_ALONE}")
     return 0
 
 
@@ -502,17 +529,17 @@ def moto_requirement() -> str:
     return "moto[s3,dynamodb,cloudwatch,sagemaker,awslambda,logs,iam,sqs]"
 
 
-def make_venv(python: str) -> Path:
+def make_venv(python: str, venv: Path = LOCAL_VENV) -> Path:
     """
-    Makes a fresh virtual environment in .local-check/venv with `python`, replacing any earlier one.
+    Makes a fresh virtual environment in `venv` (.local-check/venv) with `python`, replacing any earlier one.
     """
-    if LOCAL_VENV.exists():
-        shutil.rmtree(LOCAL_VENV)
-    LOCAL.mkdir(exist_ok=True)
-    made = run_quietly([python, "-m", "venv", LOCAL_VENV])
+    if venv.exists():
+        shutil.rmtree(venv)
+    venv.parent.mkdir(exist_ok=True)
+    made = run_quietly([python, "-m", "venv", venv])
     if made.returncode:
-        raise SystemExit(f"Couldn't make a virtual environment with {python}:\n{tail(made.stderr)}")
-    return venv_python()
+        raise SystemExit(f"Couldn't make a virtual environment with {python}:\n{tail(made.stdout + made.stderr)}")
+    return venv_python(venv)
 
 
 def build_wheel(python: Path) -> Path:
@@ -530,19 +557,11 @@ def build_wheel(python: Path) -> Path:
 
 def pip_install(python: Path, *requirements: str | Path) -> None:
     """
-    Installs packages into the local environment, and stops `local` with pip's error when that fails.
+    Installs packages into an environment, and stops the task with pip's error when that fails.
     """
     installed = run_quietly([python, "-m", "pip", "install", *PIP_QUIET, *requirements])
     if installed.returncode:
         raise SystemExit(f"pip install failed:\n{tail(installed.stdout + installed.stderr)}")
-
-
-def step(label: str) -> float:
-    """
-    Prints what `local` is doing now, and returns when it started.
-    """
-    print(f"- {label}...", flush=True)
-    return time.monotonic()
 
 
 def timed_tour(name: str, command: list[str | Path], *, saved: Path, live: bool) -> TourResult:
@@ -602,19 +621,18 @@ def install_locally(args: argparse.Namespace) -> Path:
     The first half of `local`: a fresh environment, the wheel built and installed with its dependencies, every module
     imported there, then the optional packages and moto for the demo data. Returns the environment's Python.
     """
-    started = step(f"Making a fresh virtual environment in {LOCAL_VENV.relative_to(ROOT)}")
-    python = make_venv(args.python)
-    step("Building the wheel from this checkout")
-    wheel = build_wheel(python)
-    step(f"Installing {wheel.name} on its own (pip brings its dependencies, as from PyPI)")
-    pip_install(python, wheel)
+    with look.working(f"Making a fresh virtual environment in {LOCAL_VENV.relative_to(ROOT)}"):
+        python = make_venv(args.python)
+    with look.working("Building the wheel from this checkout"):
+        wheel = build_wheel(python)
+    with look.working(f"Installing {wheel.name} on its own (pip brings its dependencies, as from PyPI)"):
+        pip_install(python, wheel)
     imported = run_quietly([python, "-I", "-c", IMPORT_EVERYTHING], cwd=LOCAL)
     if imported.returncode:
-        raise SystemExit(f"FAIL  importing the installed package:\n{tail(imported.stdout + imported.stderr)}")
-    print(f"PASS  {imported.stdout.strip()}")
-    step(f"Installing aws-analyzer[{args.extras}] and moto for the demo data")
-    pip_install(python, f"{wheel}[{args.extras}]", moto_requirement())
-    print(f"      ready in {time.monotonic() - started:.0f}s", flush=True)
+        raise SystemExit(f"The installed package doesn't import:\n{tail(imported.stdout + imported.stderr)}")
+    look.result("PASS", imported.stdout.strip())
+    with look.working(f"Installing aws-analyzer[{args.extras}] and moto for the demo data"):
+        pip_install(python, f"{wheel}[{args.extras}]", moto_requirement())
     return python
 
 
@@ -623,12 +641,12 @@ def print_results(results: list[TourResult], *, show: bool) -> None:
     One line per service, then what failed ones printed (and with --show, every service's reports).
     """
     for result in results:
-        print(f"{result.status}  {result.name:<24} {result.seconds:5.1f}s  {result.saved.relative_to(ROOT)}")
+        look.result(result.status, f"{result.name:<24} {result.seconds:5.1f}s  {result.saved.relative_to(ROOT)}")
         for error in result.errors:
-            print(f"      {error}")
+            look.say(f"      {error}")
     for result in results:
         if show or result.exit_code:
-            print(f"\n==== {result.name} ====\n{result.output if show else tail(result.output)}")
+            look.say(f"\n==== {result.name} ====\n{result.output if show else tail(result.output)}")
 
 
 def verdict(results: list[TourResult]) -> str:
@@ -650,14 +668,14 @@ def run_tours(python: Path, tours: list[Tour], args: argparse.Namespace) -> list
     Runs each tour's reports on demo data from the installed package, and with --live against the user's account.
     """
     LOCAL_REPORTS.mkdir(parents=True, exist_ok=True)
-    step("Running each service's reports on demo data, from the installed package")
-    results = [timed_tour(tour.service, demo_command(python, tour, live=False, args=args),
-                          saved=LOCAL_REPORTS / f"{tour.service}.txt", live=False) for tour in tours]
+    with look.working("Running each service's reports on demo data, from the installed package"):
+        results = [timed_tour(tour.service, demo_command(python, tour, live=False, args=args),
+                              saved=LOCAL_REPORTS / f"{tour.service}.txt", live=False) for tour in tours]
     if args.live:
-        step("Running read-only commands against your AWS account")
-        results += [timed_tour(f"{tour.service} (live)", demo_command(python, tour, live=True, args=args),
-                               saved=LOCAL_REPORTS / f"{tour.service}-live.txt", live=True)
-                    for tour in tours if tour.live_code]
+        with look.working("Running read-only commands against your AWS account"):
+            results += [timed_tour(f"{tour.service} (live)", demo_command(python, tour, live=True, args=args),
+                                   saved=LOCAL_REPORTS / f"{tour.service}-live.txt", live=True)
+                        for tour in tours if tour.live_code]
     return results
 
 
@@ -665,14 +683,15 @@ def finish_local(results: list[TourResult], *, skipped: list[str], show: bool) -
     """
     The end of `local` and `local-agent`: a line per service, where the reports are, and the verdict.
     """
-    print()
+    look.say()
     print_results(results, show=show)
     for reason in skipped:
-        print(f"SKIP  {reason}")
-    print(f"\nReports, as text and as the notebook's HTML: {LOCAL_REPORTS}")
-    print("Try it in a notebook: python makefile.py notebook")
-    print(f"\n{verdict(results)}")
-    return 1 if any(result.status == "FAIL" for result in results) else 0
+        look.result("SKIP", reason)
+    look.aside(f"\nReports, as text and as the notebook's HTML: {LOCAL_REPORTS}")
+    look.aside("Try it in a notebook: python makefile.py notebook\n")
+    has_failed = any(result.status == "FAIL" for result in results)
+    look.result("FAIL" if has_failed else "PASS", verdict(results))
+    return 1 if has_failed else 0
 
 
 def task_local(args: argparse.Namespace, extra: list[str]) -> int:
@@ -711,9 +730,9 @@ def prepare_sandbox(python: Path) -> str:
     Downloads the Pyodide and Vega files the agent's Python sandbox runs on, once, into its cache. A failure (no
     internet) is a warning, since the agent works without the sandbox and prepare() downloads them on first use.
     """
-    step("Downloading the Python sandbox's files (Pyodide on Deno, once, into ~/.cache/aws-analyzer)")
+    look.heading("Downloading the Python sandbox's files (Pyodide on Deno, once, into ~/.cache/aws-analyzer)")
     prepared = run_quietly([python, "-I", "-c", PREPARE_SANDBOX], cwd=LOCAL)
-    print(prepared.stdout.rstrip(), flush=True)
+    look.aside(prepared.stdout.rstrip())
     if prepared.returncode:
         return f"the Python sandbox's files didn't download:\n{tail(prepared.stderr)}"
     return ""
@@ -730,9 +749,45 @@ def task_local_agent(args: argparse.Namespace, extra: list[str]) -> int:
     sandbox_problem = "" if args.no_sandbox else prepare_sandbox(python)
     results = run_tours(python, [tour for tour in TOURS if tour.needs_agent], args)
     if sandbox_problem:
-        print(f"\nWARN  {sandbox_problem}")
-    print("\nAsk your own account: from aws_analyzer import AgentView; AgentView().ask(...)  (see docs/agent.md)")
+        look.result("WARN", sandbox_problem)
+    look.say("\nAsk your own account: from aws_analyzer import AgentView; AgentView().ask(...)  (see docs/agent.md)")
     return finish_local(results, skipped=[], show=args.show)
+
+
+def lab_fingerprint() -> str:
+    """
+    What Agent Lab's environment was installed from: a hash of the two projects' pyproject.toml. Their code is
+    installed in place, so only a change of packages needs another install.
+    """
+    return hashlib.sha256(b"".join(project.read_bytes() for project in LAB_PROJECTS)).hexdigest()
+
+
+def lab_python() -> Path:
+    """
+    The Python of Agent Lab's own environment, made the first time and brought up to date when its packages change.
+    """
+    python = venv_python(LAB_VENV)
+    fingerprint = lab_fingerprint()
+    was_installed = python.exists() and LAB_STAMP.exists()
+    if was_installed and LAB_STAMP.read_text(encoding="utf-8") == fingerprint:
+        return python
+
+    if not was_installed:
+        with look.working("Making Agent Lab's own environment in .agent-lab/ (only the first time)"):
+            python = make_venv(agent_python(None), LAB_VENV)
+    with look.working("Installing Agent Lab and the agent (a minute or two)"):
+        pip_install(python, "-e", f"{ROOT}[demo]", "-e", LAB)
+    LAB_STAMP.write_text(fingerprint, encoding="utf-8")
+    return python
+
+
+def task_lab(args: argparse.Namespace, extra: list[str]) -> int:
+    """
+    Starts Agent Lab, which tests the AI agent on your AWS account (it only reads) in a browser tab, and prints the
+    link to open. Installs what it needs the first time. --demo uses a made-up account; --profile, --region and --port
+    are passed on.
+    """
+    return serve([lab_python(), "-m", "agent_lab", *extra])
 
 
 def task_notebook(args: argparse.Namespace, extra: list[str]) -> int:
@@ -742,11 +797,11 @@ def task_notebook(args: argparse.Namespace, extra: list[str]) -> int:
     """
     python = venv_python()
     if not python.exists():
-        print("No local install yet: run python makefile.py local first.", file=sys.stderr)
+        look.problem("No local install yet: run python makefile.py local first.")
         return 1
     if not has_module(python, "jupyterlab"):
-        step("Installing JupyterLab into the local environment")
-        pip_install(python, "jupyterlab")
+        with look.working("Installing JupyterLab into the local environment"):
+            pip_install(python, "jupyterlab")
     LOCAL_NOTEBOOKS.mkdir(parents=True, exist_ok=True)
     starter = LOCAL_NOTEBOOKS / "try-aws-analyzer.ipynb"
     if not starter.exists():
@@ -788,9 +843,9 @@ class FoundEnv:
 def finder_pythons() -> list[str]:
     """
     The Pythons that may have boto3, to read the environments with: this one, the checkout's .venv, `local`'s
-    environment, and the conda Pythons SageMaker ships.
+    and `lab`'s environments, and the conda Pythons SageMaker ships.
     """
-    candidates = [sys.executable, str(venv_python(ROOT / ".venv")), str(venv_python())]
+    candidates = [sys.executable, *(str(venv_python(venv)) for venv in (ROOT / ".venv", LOCAL_VENV, LAB_VENV))]
     candidates += [os.path.expanduser(path) for path in CONDA_PYTHONS]
     return [path for path in dict.fromkeys(candidates) if os.path.isfile(path)]
 
@@ -859,18 +914,17 @@ def print_environments(kind: str, envs: list[FoundEnv]) -> None:
     """
     The environments as a numbered table: name, Python, kind, kernels, whether it's kept, aws-analyzer's version.
     """
-    print(f"Python environments on this machine ({kind}):\n")
-    rows = [("#", "Name", "Python", "Kind", "Jupyter kernel", "Kept", "aws-analyzer", "Path")]
+    look.say(f"Python environments on this machine ({kind}):\n")
+    header = ("#", "Name", "Python", "Kind", "Jupyter kernel", "Kept", "aws-analyzer", "Path")
+    rows = []
     for number, env in enumerate(envs, 1):
         name = f"{env.name} (this Python)" if env.is_this_python else env.name
         rows.append((str(number), name, env.python_version or "?", env.kind, ", ".join(env.kernels) or "none",
                      kept_text(env.kept), installed_version(env) or "-", str(env.prefix)))
-    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
-    for row in rows:
-        print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
+    look.table(header, rows)
     if any(env.kept is False for env in envs):
-        print("\nKept 'no': the environment is on the disk SageMaker resets when the notebook stops, so what's "
-              "installed in it goes too.")
+        look.say("\nKept 'no': the environment is on the disk SageMaker resets when the notebook stops, so what's "
+                 "installed in it goes too.")
 
 
 def python_version_of(python: Path) -> str:
@@ -1016,8 +1070,8 @@ def plan_by_asking(args: argparse.Namespace, kind: str, envs: list[FoundEnv]) ->
     if not answer:
         raise SystemExit("Nothing installed.")
     picked = pick_environments(answer, envs)
-    print("\nExtras: data (pandas, pyarrow), files (Excel, PDF, ... previews), notebook (HTML reports, the windows, "
-          "progress bars),\nsandbox (the agent's Python sandbox), all, or none.")
+    look.say("\nExtras: data (pandas, pyarrow), files (Excel, PDF, ... previews), notebook (HTML reports, the windows, "
+             "progress bars),\nsandbox (the agent's Python sandbox), all, or none.")
     extras = args.extras or ask("Which extras", DEFAULT_EXTRAS)
     kernels_for = []
     for env in picked:
@@ -1078,7 +1132,7 @@ def install_into(env: FoundEnv, wheel: Path, plan: InstallPlan) -> bool:
     Installs the wheel and its extras into one environment with its own pip, the wheel again even when the same
     version is there (the checkout changed, its number didn't), adds its kernel when asked, and checks it imports.
     """
-    step(f"Installing into {env.name} ({env.prefix})")
+    look.heading(f"Installing into {env.name} ({env.prefix})")
     make_sure_of_pip(env)
     requirement = f"{wheel}[{plan.extras}]" if plan.extras else str(wheel)
     failed = run([env.python, "-m", "pip", "install", *PIP_QUIET, requirement])
@@ -1086,13 +1140,13 @@ def install_into(env: FoundEnv, wheel: Path, plan: InstallPlan) -> bool:
     if not failed and env in plan.kernels_for:
         failed = add_kernel(env, plan.machine)
     if failed:
-        print(f"FAIL  {env.name}: pip's error is above")
+        look.result("FAIL", f"{env.name}: pip's error is above")
         return False
     imported = run_quietly([env.python, "-I", "-c", INSTALLED_VERSION], cwd=LOCAL)
     if imported.returncode:
-        print(f"FAIL  {env.name}: installed, but doesn't import:\n{tail(imported.stderr)}")
+        look.result("FAIL", f"{env.name}: installed, but doesn't import:\n{tail(imported.stderr)}")
         return False
-    print(f"PASS  {env.name}: aws-analyzer {imported.stdout.strip()} imports")
+    look.result("PASS", f"{env.name}: aws-analyzer {imported.stdout.strip()} imports")
     return True
 
 
@@ -1103,7 +1157,7 @@ def task_envs(args: argparse.Namespace, extra: list[str]) -> int:
     """
     kind, envs = environments_for([])
     print_environments(kind, envs)
-    print("\nInstall this checkout into some: python makefile.py install-env")
+    look.aside("\nInstall this checkout into some: python makefile.py install-env")
     return 0
 
 
@@ -1115,31 +1169,31 @@ def task_install_env(args: argparse.Namespace, extra: list[str]) -> int:
     kind, envs = environments_for(args.env)
     if not args.env and not sys.stdin.isatty():
         print_environments(kind, envs)
-        print("\nNo terminal to ask in: name them with --env (python makefile.py install-env --env NAME).",
-              file=sys.stderr)
+        look.problem("No terminal to ask in: name them with --env (python makefile.py install-env --env NAME).")
         return 1
     if not args.env:
         print_environments(kind, envs)
     plan = plan_from_options(args, kind, envs) if args.env else plan_by_asking(args, kind, envs)
-    print(f"\n{describe_plan(plan, checkout_version())}\n")
+    look.say(f"\n{describe_plan(plan, checkout_version())}\n")
     if not args.yes and sys.stdin.isatty() and not ask_yes("Go ahead?", default=True):
-        print("Nothing installed.")
+        look.say("Nothing installed.")
         return 0
 
-    step("Building the wheel from this checkout")
     builder = Path(sys.executable) if has_module(sys.executable, "pip") else plan.envs[0].python
-    wheel = build_wheel(builder)
+    with look.working("Building the wheel from this checkout"):
+        wheel = build_wheel(builder)
     results = [install_into(env, wheel, plan) for env in plan.envs]
     for env in plan.envs:
         if env.kept is False:
-            print(f"\nNote: {env.name} is on the disk SageMaker resets when the notebook stops, so run this again "
-                  f"after a restart, or keep your work in an environment made with SageMakerView().new_env().")
-    print("\nIn a notebook, pick the environment's kernel (Kernel > Change Kernel), then: "
-          "from aws_analyzer import S3View; S3View().help()")
+            look.result("WARN", f"{env.name} is on the disk SageMaker resets when the notebook stops, so run this again "
+                                f"after a restart, or keep your work in an environment made with SageMakerView().new_env().")
+    look.say("\nIn a notebook, pick the environment's kernel (Kernel > Change Kernel), then: "
+             "from aws_analyzer import S3View; S3View().help()")
     return 0 if all(results) else 1
 
 
 TASKS = {
+    "lab": task_lab,
     "setup": task_setup,
     "test": task_test,
     "lint": task_lint,
@@ -1157,7 +1211,40 @@ TASKS = {
     "install-env": task_install_env,
     "clean": task_clean,
 }
-PASSES_ARGUMENTS_ON = {"setup", "test", "lint", "check", "build", "docs", "docs-serve", "demo", "evals", "notebook"}
+PASSES_ARGUMENTS_ON = {"lab", "setup", "test", "lint", "check", "build", "docs", "docs-serve", "demo", "evals", "notebook"}
+TASK_GROUPS = [
+    TaskGroup("Try it", (
+        TaskLine("lab", "Test the AI agent on your AWS account, in a browser tab", is_first=True),
+        TaskLine("demo", "One service's reports on made-up data, no AWS account"),
+        TaskLine("local", "Install the package as pip would, and run its reports"),
+        TaskLine("local-agent", "The same for the AI agent"),
+        TaskLine("notebook", "JupyterLab on what local installed"),
+    )),
+    TaskGroup("Work on it", (
+        TaskLine("setup", "Install the pinned dev packages"),
+        TaskLine("test", "Run the tests, no AWS account"),
+        TaskLine("lint", "Run ruff"),
+        TaskLine("check", "What CI runs, and the project's own rules"),
+        TaskLine("evals", "Check the questions the agent is graded on"),
+        TaskLine("web", "Build the web page (needs Node)"),
+    )),
+    TaskGroup("Docs and release", (
+        TaskLine("docs", "Build the guide site"),
+        TaskLine("docs-serve", "Preview the guide at http://127.0.0.1:8000"),
+        TaskLine("build", "Build and check the PyPI package"),
+    )),
+    TaskGroup("This machine", (
+        TaskLine("envs", "List the Python environments here"),
+        TaskLine("install-env", "Install this checkout into ones you pick"),
+        TaskLine("clean", "Remove what these tasks built"),
+    )),
+]
+TASK_EXAMPLES = [
+    ('make lab ARGS="--demo"', "a made-up account, no key needed"),
+    ('make lab ARGS="--profile dev"', "another AWS profile"),
+    ('make test ARGS="-k policy"', "options go in ARGS"),
+    ("python makefile.py test -k policy", "without make (Windows)"),
+]
 
 
 def first_paragraph(text: str | None) -> str:
@@ -1237,19 +1324,30 @@ def make_parser() -> argparse.ArgumentParser:
     add_local_agent_options(tasks.choices["local-agent"])
     add_install_env_options(tasks.choices["install-env"])
     add_clean_options(tasks.choices["clean"])
-    tasks.add_parser("help", help="this list")
     return parser
 
 
 def main() -> int:
+    """
+    Runs the task named on the command line, or lists them all.
+    """
+    if not sys.argv[1:] or sys.argv[1] in ("help", "-h", "--help"):
+        look.task_list("aws-analyzer", TASK_GROUPS, TASK_EXAMPLES)
+        return 0
     parser = make_parser()
     args, extra = parser.parse_known_args()
-    if args.task in (None, "help"):
-        parser.print_help()
-        return 0
     if extra and args.task not in PASSES_ARGUMENTS_ON:
         parser.error(f"{args.task} doesn't take {' '.join(extra)}")
-    return TASKS[args.task](args, extra)
+    try:
+        return TASKS[args.task](args, extra)
+    except KeyboardInterrupt:
+        look.problem("Stopped.")
+        return INTERRUPTED
+    except SystemExit as stopped:
+        if not isinstance(stopped.code, str):
+            raise
+        look.problem(stopped.code)
+        return 1
 
 
 if __name__ == "__main__":
