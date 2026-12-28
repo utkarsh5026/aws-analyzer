@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🔔 **Browser: open something running, move on, and be told when it's done**
+- 🔔 **Browser: open something running, move on, and be told when it's done** ([#593](https://github.com/utkarsh5026/aws-analyzer/pull/593))
   - Works by itself for Step Functions executions, knowledge base syncs, Glue runs, SageMaker training jobs and pipeline runs, and ECS deployments, whoever started them.
   - It goes on with the page closed and after a restart of `aws-analyzer serve`, and the page reads itself again if you stayed.
   - Click *Will tell you when it's done* to not be told, or turn off *Always tell me about what I open* behind the bell.
