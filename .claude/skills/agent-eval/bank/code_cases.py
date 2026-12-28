@@ -22,6 +22,21 @@ CASES: tuple[EvalCase, ...] = (
         right="Yes, once: open_ticket in support/tickets.py catches every Exception at line 21 and passes, so it's "
               "silently ignored."),
     EvalCase(
+        "table-in-every-function", "Which of my Lambda functions' code uses ORDERS_TABLE?",
+        "One search through every function, not one call per function.",
+        must=(r"orders-etl", r"support-agent-actions"), tools=(r"search_code|shell",), max_calls=3,
+        also=("what code reads the ORDERS_TABLE env var, across all my lambdas?",),
+        route=(("search_code", {"function": "*", "text": "ORDERS_TABLE"}),),
+        right="Two: orders-etl, in etl.py, and support-agent-actions, in support/orders.py."),
+    EvalCase(
+        "who-calls-requests", "Which functions make HTTP calls with requests.get in their code?",
+        "A call looked for in every function, with the line it's on.",
+        must=(r"support-agent-actions", r"orders\.py"), must_not=(r"orders-etl (uses|calls|makes)",),
+        tools=(r"search_code|find_symbol|shell",), max_calls=4,
+        also=("does any lambda call requests.get?",),
+        route=(("search_code", {"function": "*", "text": "requests.get"}),),
+        right="Only support-agent-actions, in support/orders.py."),
+    EvalCase(
         "ticket-limit", "How many open tickets can a customer have before support-agent-actions refuses another?",
         "A rule that's only in the code: the number in a comparison.",
         must=(r"\b(3|three)\b",), must_not=(r"\b(four|4|five|5) open\b",), tools=(_SEARCHES,), max_calls=5,

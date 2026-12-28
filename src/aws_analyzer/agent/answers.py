@@ -634,6 +634,9 @@ def _choice_findings(call: ToolCall) -> list[tuple[str, str]]:
     return found
 
 
+_SAY_WHAT_THEY_MISSED = frozenset({"shell", "search_code", "find_symbol"})
+
+
 def _coverage_findings(call: ToolCall, budget: Budget) -> list[tuple[str, str]]:
     """
     What a tool call didn't cover, and how to get the rest: a big read the user skipped or made smaller, a log window
@@ -657,7 +660,7 @@ def _coverage_findings(call: ToolCall, budget: Budget) -> list[tuple[str, str]]:
         return [("info", f"{call.call} stopped after {keys:,} S3 keys (the budget's s3_keys), in key order: "
                          "its counts cover those keys only. Ask about a narrower prefix, or raise the limit: "
                          f"AgentView(budget={{'s3_keys': {max(keys, budget.s3_keys) * 5}}}).")]
-    if coverage.get("stopped_at") and call.name == "shell":
+    if coverage.get("stopped_at") and call.name in _SAY_WHAT_THEY_MISSED:
         return [("info", f"{call.call} didn't cover everything: {coverage['stopped_at'].rstrip('.')}.")]
     if coverage.get("stopped_at"):
         return [("info", f"{call.call} stopped at {coverage['stopped_at']}.")]

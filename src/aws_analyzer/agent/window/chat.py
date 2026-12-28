@@ -457,6 +457,8 @@ def _target(call: ToolCall) -> str | None:
     """
     What a tool call is about, for its comment: the function, bucket or folder it was asked for.
     """
+    if call.first == "function" and call.args.get("function") == "*":
+        return "every function"
     names = (call.first, *_TARGET_ARGS) if call.first else _TARGET_ARGS
     for name in names:
         value = call.args.get(name)

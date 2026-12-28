@@ -764,6 +764,111 @@ class SymbolReport:
 
 
 @dataclass
+class UnreadCode:
+    """
+    A function whose code a search through many functions didn't read, and why.
+    """
+
+    name: str
+    region: str
+    why: str
+
+
+@dataclass
+class FoundCode:
+    """
+    One function a search through many found something in: its CodeSearch, and the functions deployed from the very
+    same package (`same_code`), where it's there too.
+    """
+
+    search: CodeSearch
+    same_code: list[str] = field(default_factory=list)
+
+
+@dataclass
+class FoundSymbol:
+    """
+    One function whose code defines or uses a name: its SymbolReport, and the functions deployed from the very same
+    package.
+    """
+
+    report: SymbolReport
+    same_code: list[str] = field(default_factory=list)
+
+
+@dataclass
+class FleetCode:
+    """
+    What a search through many functions' code covered: the regions, how many functions were asked for (`functions`)
+    and how many of them were read (`searched`), those that weren't with why (`unread`), and the regions whose
+    functions couldn't be listed (`errors`). `missing` holds each name asked for that no function has, with the closest
+    ones. When nothing was found, `did_you_mean` holds the closest names in the
+    code.
+    """
+
+    regions: list[str] = field(default_factory=list, kw_only=True)
+    functions: int = field(default=0, kw_only=True)
+    searched: int = field(default=0, kw_only=True)
+    unread: list[UnreadCode] = field(default_factory=list, kw_only=True)
+    errors: dict[str, str] = field(default_factory=dict, kw_only=True)
+    missing: dict[str, list[str]] = field(default_factory=dict, kw_only=True)
+    did_you_mean: list[str] = field(default_factory=list, kw_only=True)
+
+    @property
+    def is_complete(self) -> bool:
+        """
+        Whether every function asked for was read, so finding nothing means there's nothing.
+        """
+        return not (self.unread or self.errors)
+
+
+@dataclass
+class FleetSearch(FleetCode):
+    """
+    What search_all_code() found: the functions whose code holds the text (`found`), the most matches first.
+    """
+
+    pattern: str
+    regex: bool = False
+    files: str | None = None
+    match_case: bool = False
+    found: list[FoundCode] = field(default_factory=list)
+
+    @property
+    def total(self) -> int:
+        """
+        The matches in all, code that several functions share counted once.
+        """
+        return sum(each.search.total for each in self.found)
+
+    @property
+    def functions_found(self) -> int:
+        """
+        How many functions hold it, those that share the same code included.
+        """
+        return sum(1 + len(each.same_code) for each in self.found)
+
+
+@dataclass
+class FleetSymbol(FleetCode):
+    """
+    What find_symbol_everywhere() found: the functions whose code defines or uses the name (`found`), those that define
+    it first, and how many functions weren't read because they don't run Python (`other_runtimes`).
+    """
+
+    name: str
+    found: list[FoundSymbol] = field(default_factory=list)
+    other_runtimes: int = 0
+
+    @property
+    def functions_found(self) -> int:
+        """
+        How many functions hold it, those that share the same code included.
+        """
+        return sum(1 + len(each.same_code) for each in self.found)
+
+
+@dataclass
 class OutlineEntry:
     """
     One definition in a file's outline (file_outline()): what it is ('class', 'function', 'method', 'async function',

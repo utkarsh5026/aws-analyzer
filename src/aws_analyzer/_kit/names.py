@@ -66,15 +66,21 @@ def did_you_mean(close: Iterable[str]) -> str:
     return f" Did you mean {offered}?" if offered else ""
 
 
+def name_words(texts: Iterable[str]) -> list[str]:
+    """
+    The different words in some text that could be names, in the order they first come.
+    """
+    return list(dict.fromkeys(word for text in texts for word in _NAME_WORD_RE.findall(text)))
+
+
 def near_words(searched: str, texts: Iterable[str], *, n: int = 3) -> list[str]:
     """
     Words in some text (code, log lines) spelled like the ones searched for and not found, for "did you mean":
     'custmer_id' -> ['customer_id']. A word that is there, in any case, isn't a typo, so it suggests nothing.
     """
     known: dict[str, str] = {}
-    for text in texts:
-        for word in set(_NAME_WORD_RE.findall(text)):
-            known.setdefault(word.lower(), word)
+    for word in name_words(texts):
+        known.setdefault(word.lower(), word)
     found: dict[str, None] = {}
     for word in dict.fromkeys(_NAME_WORD_RE.findall(searched.lower())):
         if word in known:

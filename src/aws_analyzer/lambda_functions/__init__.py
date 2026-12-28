@@ -51,6 +51,8 @@ Quick start
     lam.sources("etl-nightly")                        # PackageSources: the text of its own source files, by path
     lam.search_code("etl-nightly", "customer_id")     # CodeSearch: the lines of its code that contain it, like grep
     lam.find_symbol("etl-nightly", "load_orders")     # SymbolReport: where it's defined and used, like a language server
+    lam.search_all_code("customer_id")                # FleetSearch: the same search through every function's code
+    lam.find_symbol_everywhere("load_orders")         # FleetSymbol: which functions define it, and which use it
     df = lam.overview(regions="all").to_df()          # one row per function
     detail = lam.describe("etl-nightly")              # FunctionDetail: .function, .triggers, .aliases, .metrics
     runs = lam.log_runs("etl-nightly").runs           # LogRun per call: its lines, status, run time, memory
@@ -68,10 +70,10 @@ from .helpers import (
 )
 from .models import (
     AccountLimits, Activity, Alias, AsyncConfig, AsyncCounts, ChangeEffect, CodeFile, CodeMatch, CodePackage, CodeSearch, CodeSymbol, CodeFrame, DailyUsage, ErrorGroup,
-    ErrorReport, EventFate, FileChange, Function, FunctionDetail, FunctionMetrics, FunctionUrl, Invocation, Layer, LibraryChange,
+    ErrorReport, EventFate, FileChange, FleetSearch, FleetSymbol, FoundCode, FoundSymbol, Function, FunctionDetail, FunctionMetrics, FunctionUrl, Invocation, Layer, LibraryChange,
     LogEvent, LogGroup, FileOutline, OutlineEntry, PackageDownload, PackageSources, Performance, ProvisionedConcurrency, QueueState, RuntimeStatus,
     SavedPage,
-    SettingChange, SymbolReport, SymbolUse, Trigger, Version, VersionDiff,
+    SettingChange, SymbolReport, SymbolUse, Trigger, UnreadCode, Version, VersionDiff,
 )
 from .analysis.functions import (
     environment_bytes, masked_config, parse_event_source_mapping, parse_function, parse_policy, parse_version, runtime_status,
@@ -211,6 +213,10 @@ __all__ = [
     "CodeMatch",
     "CodeSearch",
     "FileOutline",
+    "FleetSearch",
+    "FleetSymbol",
+    "FoundCode",
+    "FoundSymbol",
     "OutlineEntry",
     "SOURCE_FILE_BYTES",
     "SourceIndex",
@@ -262,6 +268,7 @@ __all__ = [
     "SymbolReport",
     "SymbolUse",
     "Trigger",
+    "UnreadCode",
     "Version",
     "VersionDiff",
     "account_findings",

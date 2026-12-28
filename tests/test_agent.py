@@ -999,7 +999,7 @@ def test_the_agents_code_search_forgives_case_and_typos_and_pages(core):
     files = search("etl-nightly", "load_orders", show="files")
     assert files["matches"] == [{"file": "app.py", "matches": 2}, {"file": "store.py", "matches": 1}]
     first = search("etl-nightly", "x", files="long.py")
-    assert first["next_start"] == 101 and first["cut_short"]
+    assert first["next_start"] == 101 and first["cut_short"] and first["stopped_at"] == "600 more matches not shown"
     last = search("etl-nightly", "x", files="long.py", start=601)
     assert last["matches"][0]["matches"] == 100 and "next_start" not in last
     wide = search("etl-nightly", "x4 =", files="long.py", context=1)

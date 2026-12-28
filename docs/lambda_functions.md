@@ -694,6 +694,10 @@ lam.log_runs("orders-etl", search="ORD-1042").runs     # the runs with a line th
 lam.code("orders-etl").files                      # CodeFile: path, size, compressed
 lam.search_code("orders-etl", "customer_id")      # CodeSearch: every place that has it, in any case
 lam.find_symbol("orders-etl", "load_orders")      # SymbolReport: where it's defined and every line that uses it
+found = lam.search_all_code("customer_id")        # FleetSearch: the same search through every function's code
+[f.search.function.name for f in found.found]     # ...the functions that have it; found.unread: the ones it couldn't read
+lam.search_all_code("stripe", match="orders-*", files="*")  # some functions, the libraries packed with them too
+lam.find_symbol_everywhere("load_orders")         # FleetSymbol: which functions define it, and which use it
 cmap = lam.code_map("orders-etl")                 # CodeMap: .steps, .aws, .env, .event, .imports, .functions
 cmap.to_df()                                      # one row per AWS call: service, operation, permission, where
 lam.download("orders-etl").path                   # PackageDownload: where it was saved, size, files, sha256_matches

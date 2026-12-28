@@ -125,7 +125,7 @@ class CodePlace(ShellFolder):
         if key not in self.opened:
             if len(self.opened) >= MOST_PACKAGES:
                 raise ShellError(f"a command reads at most {MOST_PACKAGES} functions' code: name the ones you need, "
-                                 "like /lambda/orders-*/")
+                                 "like /lambda/orders-*/, or use search_code(function='*') to search them all")
             self.opened[key] = self._read(names[0])
         return self.opened[key]
 
