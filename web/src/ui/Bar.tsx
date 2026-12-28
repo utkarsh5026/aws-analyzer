@@ -20,6 +20,7 @@ import { AppearanceMenu } from "./Appearance";
 import { AgentMark } from "./agent/parts";
 import { shownFocus } from "./agent/shownFocus";
 import { Icon } from "./Icon";
+import { themed } from "./lambda/EditorTheme";
 import { GHOST, SPIN, SR } from "./look";
 import { UpdateNews } from "./news/UpdateNews";
 import { Bell } from "./notifications/Bell";
@@ -59,6 +60,7 @@ const BAR = [
   "tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&)_a]:text-accent tw:[:where(&):is(html_*)_button]:[font:inherit]",
   "tw:[:where(&)_button]:text-inherit tw:sticky tw:top-0 tw:z-5 tw:flex tw:flex-col tw:h-[var(--bar)]",
+  "tw:[&.aa-slim]:h-[39px] tw:[&.aa-slim]:text-ink",
   "tw:bg-paper tw:border-b tw:border-b-line",
 ].join(" ");
 const TOP = "aa-bar-top tw:flex tw:items-center tw:gap-2 tw:h-12 tw:flex-none tw:pr-5";
@@ -222,41 +224,50 @@ function RunningJobs() {
   );
 }
 
-export function Bar() {
+/** The page's name, its search, what's running, where it reads and the agent. */
+function TopRow() {
   const openFinder = () => {
     if (catalog.value?.region) finderOpen.value = true;
   };
   return (
-    <header class={BAR}>
-      <div class={TOP}>
-        <a class={BRAND} href="#/" title={`aws-analyzer ${VERSION}`}>
-          <span class={MARK} aria-hidden="true" />
-          aws-analyzer <span class={VER}>{VERSION}</span>
-        </a>
-        <button
-          class={FIND}
-          type="button"
-          id="find"
-          title="Search names, or paste an ARN or s3:// path"
-          aria-keyshortcuts="Control+K Meta+K"
-          onClick={openFinder}
-        >
-          <Icon of={Search} />
-          <span>Search or paste a path</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <RunningJobs />
-        <ReadyTabs />
-        <Where />
-        <AgentsAtWork />
-        <AskAgent />
-        {catalog.value?.region ? <Bell /> : null}
-        <UpdateNews />
-        <AppearanceMenu />
-      </div>
+    <div class={TOP}>
+      <a class={BRAND} href="#/" title={`aws-analyzer ${VERSION}`}>
+        <span class={MARK} aria-hidden="true" />
+        aws-analyzer <span class={VER}>{VERSION}</span>
+      </a>
+      <button
+        class={FIND}
+        type="button"
+        id="find"
+        title="Search names, or paste an ARN or s3:// path"
+        aria-keyshortcuts="Control+K Meta+K"
+        onClick={openFinder}
+      >
+        <Icon of={Search} />
+        <span>Search or paste a path</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <RunningJobs />
+      <ReadyTabs />
+      <Where />
+      <AgentsAtWork />
+      <AskAgent />
+      {catalog.value?.region ? <Bell /> : null}
+      <UpdateNews />
+      <AppearanceMenu />
+    </div>
+  );
+}
+
+/** The bar; `isSlim` keeps its row of tabs alone, in the code editor's colours, over the editor. */
+export function Bar({ isSlim = false }: { isSlim?: boolean }) {
+  return (
+    <header class={`${BAR}${isSlim ? " aa-slim" : ""}`} {...(isSlim ? themed() : {})}>
+      {isSlim ? null : <TopRow />}
       <div class={TAB_ROW}>
         <TabStrip />
         <OpenTabs />
+        {isSlim && catalog.value?.region ? <Bell /> : null}
       </div>
       <TabMenu />
     </header>

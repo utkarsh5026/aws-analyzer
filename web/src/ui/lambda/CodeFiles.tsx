@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, Lock, X } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CodeMatch, CodePage, SearchPage } from "../../api/code";
 import { byFile, openAtFirst, openTo, type TreeRow, toggled, treeRows } from "../../lib/codeTree";
+import { isFunctionThing, thingName } from "../../lib/editorThings";
 import { kindOfType } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
@@ -16,7 +17,7 @@ import { SmallTrouble } from "../nim/Said";
 import { FileIcon } from "../s3/FileIcon";
 import { useRead } from "../useRead";
 import { CloseWords } from "./CloseWords";
-import { CASE_ON, codeRoute, go, REGEX_ON, searchAddress } from "./codeLinks";
+import { CASE_ON, codeRoute, fileRoute, go, REGEX_ON, searchAddress } from "./codeLinks";
 
 const CODE_LIBRARY = "aa-code-library tw:text-muted";
 const CODE_ROW = [
@@ -29,7 +30,7 @@ const CODE_CARET = "aa-code-caret tw:w-[.8em] tw:flex-none tw:text-muted tw:text
 const CODE_ROWNAME = "aa-code-rowname tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap";
 const CODE_FILTER = [
   "aa-code-filter tw:flex-1 tw:min-w-0 tw:py-1.5 tw:px-[9px] tw:border tw:border-line-2 tw:rounded-lg",
-  "tw:bg-surface tw:text-ink tw:[font:.84rem_var(--sans)] tw:[.aa-ce-side_>_&]:flex-none",
+  "tw:bg-surface tw:text-ink tw:[font:.84rem_var(--sans)] tw:[.aa-ce-side-body_>_&]:flex-none",
 ].join(" ");
 const CODE_SEARCH = [
   "aa-code-search tw:flex tw:gap-1.5 tw:items-center tw:[&_input[type='search']]:flex-1",
@@ -67,13 +68,18 @@ const CODE_WITHIN = "aa-code-within tw:m-0 tw:mb-0.5 tw:text-muted tw:[font:.74r
 const MOST_ROWS = 400;
 const INDENT_EM = 1.1;
 
-function fileIconKind(path: string) {
+/** The kind of file its extension says it is, for its icon. */
+export function fileIconKind(path: string) {
   const extension = path.includes(".") ? (path.split(".").pop() ?? "") : "";
   return kindOfType(extension);
 }
 
 interface TreeProps {
   name: string;
+  /** The function whose files they are, in an editor with several open; the page's own when it isn't said. */
+  of?: string;
+  /** What to filter the files by, from a box of the caller's; it has a box of its own when it isn't said. */
+  filter?: string;
   args: Record<string, string>;
   page: CodePage;
   shown: string | null;
@@ -82,6 +88,7 @@ interface TreeProps {
 
 interface TreeLineProps {
   name: string;
+  of: string;
   args: Record<string, string>;
   row: TreeRow;
   shown: string | null;
@@ -106,7 +113,7 @@ function FolderLine({ row, onToggle }: { row: TreeRow; onToggle: () => void }) {
   );
 }
 
-function TreeLine({ name, args, row, shown, isWarned, onToggle }: TreeLineProps) {
+function TreeLine({ name, of, args, row, shown, isWarned, onToggle }: TreeLineProps) {
   if (row.isFolder) return <FolderLine row={row} onToggle={onToggle} />;
   const indent = { paddingLeft: `${0.5 + row.depth * INDENT_EM}em` };
   const dim = row.kind === "library" ? ` ${CODE_LIBRARY}` : "";
@@ -117,7 +124,7 @@ function TreeLine({ name, args, row, shown, isWarned, onToggle }: TreeLineProps)
       <a
         class={`${CODE_ROW}${dim}${isShown ? " aa-on" : ""}${isSecret ? " aa-code-secret tw:[&]:text-warn" : ""}`}
         style={indent}
-        href={codeRoute(name, args, { file: row.path, line: "", symbol: "" })}
+        href={fileRoute(name, args, of, row.path)}
         aria-current={isShown ? "true" : undefined}
         title={isSecret ? `${row.path}: looks like a secrets file, so its text isn't shown` : row.path}
       >
@@ -134,16 +141,31 @@ function TreeLine({ name, args, row, shown, isWarned, onToggle }: TreeLineProps)
             title="A line here is worth a look"
           />
         ) : null}
-        <span class={QUIET}>{humanSize(row.size)}</span>
+        {row.size < 0 ? null : <span class={QUIET}>{humanSize(row.size)}</span>}
       </a>
     </li>
   );
 }
 
+/** The box that narrows the files to those whose path holds what's typed. */
+export function FileFilter({ filter, onFilter }: { filter: string; onFilter: (filter: string) => void }) {
+  return (
+    <input
+      class={CODE_FILTER}
+      type="search"
+      placeholder="Filter files by name"
+      aria-label="Filter files by name"
+      value={filter}
+      onInput={(event) => onFilter(event.currentTarget.value)}
+    />
+  );
+}
+
 /** The package's files as a tree with a filter, the file shown highlighted and the folders to it opened. */
-export function FileTree({ name, args, page, shown, warned }: TreeProps) {
+export function FileTree({ name, of = name, filter: asked, args, page, shown, warned }: TreeProps) {
   const [open, setOpen] = useState(() => openAtFirst(page.files, page.handler_file));
-  const [filter, setFilter] = useState("");
+  const [typed, setFilter] = useState("");
+  const filter = asked ?? typed;
   useEffect(() => {
     if (shown) setOpen((before) => openTo(before, shown));
   }, [shown]);
@@ -151,20 +173,17 @@ export function FileTree({ name, args, page, shown, warned }: TreeProps) {
   const drawn = rows.slice(0, MOST_ROWS);
   return (
     <>
-      <input
-        class={CODE_FILTER}
-        type="search"
-        placeholder="Filter files by name"
-        aria-label="Filter files by name"
-        value={filter}
-        onInput={(event) => setFilter(event.currentTarget.value)}
-      />
+      {asked === undefined ? <FileFilter filter={filter} onFilter={setFilter} /> : null}
       {rows.length ? null : <p class={QUIET}>{`No file's path holds “${filter}”.`}</p>}
-      <ul class="aa-code-tree tw:m-0 tw:p-0 tw:list-none tw:text-[.84rem]" aria-label="Files in the package">
+      <ul
+        class="aa-code-tree tw:m-0 tw:p-0 tw:list-none tw:text-[.84rem]"
+        aria-label={isFunctionThing(of) ? `Files in ${of}'s package` : `Files of ${thingName(of)}`}
+      >
         {drawn.map((row) => (
           <TreeLine
             key={row.path}
             name={name}
+            of={of}
             args={args}
             row={row}
             shown={shown}
@@ -211,7 +230,10 @@ export function SearchBox({ name, args }: { name: string; args: Record<string, s
         />{" "}
         Aa
       </label>
-      <label class={QUIET} title="Read the search as a Python regular expression; it can run over several lines">
+      <label
+        class={QUIET}
+        title="Read the search as a regular expression, in functions' code a Python one; it can run over several lines"
+      >
         <input type="checkbox" checked={regex} onChange={(event) => setRegex(event.currentTarget.checked)} /> .*
       </label>
       <button type="submit">Search</button>
@@ -238,11 +260,27 @@ function searchSummary(page: SearchPage): string {
   return `${lines} in ${files}, of the ${page.files_searched} of its own files read`;
 }
 
-/** The lines the address's search found, by file, each opening its file on that line. */
-export function SearchResults({ name, args }: { name: string; args: Record<string, string> }) {
+interface ResultsProps {
+  name: string;
+  of?: string;
+  args: Record<string, string>;
+}
+
+/** The lines the address's search found in a function's code, which the server reads. */
+export function SearchResults({ name, of = name, args }: ResultsProps) {
+  const { data, error } = useRead<SearchPage>(searchAddress(of, args));
+  return <FoundLines name={name} of={of} args={args} page={data} error={error} />;
+}
+
+/** What a search found, by file, each line opening its file there. */
+export function FoundLines({
+  name,
+  of = name,
+  args,
+  page,
+  error,
+}: ResultsProps & { page: SearchPage | null; error: string }) {
   const pattern = args.q ?? "";
-  const read = useRead<SearchPage>(searchAddress(name, args));
-  const page = read.data;
   const searchFor = (word: string) => codeRoute(name, args, { q: word, regex: "", case: "" });
   return (
     <section
@@ -253,10 +291,10 @@ export function SearchResults({ name, args }: { name: string; args: Record<strin
         <span>{page ? searchSummary(page) : `Searching for “${pattern}”…`}</span>
         <a href={codeRoute(name, args, { q: "", regex: "", case: "" })}>
           <Icon of={X} />
-          Back to the files
+          Clear the search
         </a>
       </p>
-      {read.error ? <SmallTrouble class={STATUS}>{read.error}</SmallTrouble> : null}
+      {error ? <SmallTrouble class={STATUS}>{error}</SmallTrouble> : null}
       {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page ? <CloseWords words={page.did_you_mean} to={searchFor} /> : null}
       {page && page.total > page.matches.length ? (
@@ -271,7 +309,7 @@ export function SearchResults({ name, args }: { name: string; args: Record<strin
                 <a
                   key={`${match.file}:${match.line}`}
                   class="aa-code-hit tw:block tw:mb-1.5 tw:text-inherit tw:no-underline"
-                  href={codeRoute(name, args, { file: match.file, line: String(match.line), symbol: "" })}
+                  href={fileRoute(name, args, of, match.file, match.line)}
                 >
                   {match.within ? <p class={CODE_WITHIN}>{`in ${match.within}`}</p> : null}
                   <MatchLines match={match} />

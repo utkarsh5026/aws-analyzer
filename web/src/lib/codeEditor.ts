@@ -64,7 +64,7 @@ function kindRank(file: PageFile): number {
 
 /** The files a Go to box's text finds, best first: by how well they match, then its own code before libraries,
  * then the shorter path; secrets files are left out, since their text is never shown. */
-export function findFiles(files: PageFile[], query: string, most = MOST_FOUND): PageFile[] {
+export function findFiles<T extends PageFile>(files: T[], query: string, most = MOST_FOUND): T[] {
   const scored = files
     .filter((file) => file.kind !== "secret")
     .map((file) => ({ file, score: fileScore(file.path, query) }))

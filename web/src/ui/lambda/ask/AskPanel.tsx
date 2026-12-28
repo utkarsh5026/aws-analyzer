@@ -20,6 +20,9 @@ const PANEL = [
 const HEAD = [
   "tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-[42px] tw:pr-2 tw:pl-3.5 tw:border-b tw:border-line",
 ].join(" ");
+const ABOUT = [
+  "aa-ask-about tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:text-[.78rem]",
+].join(" ");
 const BODY = [
   "aa-ask-panel-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:[scrollbar-width:thin]",
   NARROW_ANSWERS,
@@ -47,6 +50,9 @@ export function AskPanel({ ask, name, file, source, onGo, onUnselect }: ChatProp
       />
       <header class={HEAD}>
         <strong class="tw:font-semibold tw:text-[.86rem]">Ask</strong>
+        <span class={ABOUT} title={`This chat is about ${name}`}>
+          {name}
+        </span>
         <ChatTools ask={ask} />
       </header>
       <div class={BODY}>

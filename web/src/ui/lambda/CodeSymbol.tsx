@@ -7,6 +7,7 @@
 import { X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { SymbolPage } from "../../api/code";
+import { functionOption } from "../../lib/codeWorkspace";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
@@ -65,6 +66,8 @@ export function SymbolBox({ name, args }: { name: string; args: Record<string, s
 
 interface SymbolPanelProps {
   name: string;
+  /** The function whose code it's looked up in; the page's own when it isn't said. */
+  of?: string;
   args: Record<string, string>;
   closesOnEscape?: boolean;
 }
@@ -72,13 +75,14 @@ interface SymbolPanelProps {
 function closeNothing(): void {}
 
 /** Where the address's symbol= is defined and used; Esc closes it unless the editor around it handles Esc. */
-export function SymbolPanel({ name, args, closesOnEscape = true }: SymbolPanelProps) {
+export function SymbolPanel({ name, of = name, args, closesOnEscape = true }: SymbolPanelProps) {
   const symbol = args.symbol ?? "";
-  const read = useRead<SymbolPage>(symbolAddress(name, symbol));
-  const close = () => go(codeRoute(name, args, { symbol: "" }));
+  const read = useRead<SymbolPage>(symbolAddress(of, symbol));
+  const close = () => go(codeRoute(name, args, { symbol: "", symbolfn: "" }));
   useEscape(closesOnEscape ? close : closeNothing);
   const page = read.data;
-  const at = (file: string, line: number) => codeRoute(name, args, { file, line: String(line) });
+  const at = (file: string, line: number) =>
+    codeRoute(name, args, { file, line: String(line), fn: functionOption(name, of) });
   return (
     <section class={CODE_SYMBOL} aria-label={`Where ${symbol} is defined and used`}>
       <header>

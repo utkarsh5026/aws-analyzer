@@ -14,6 +14,8 @@ import type { Attention, Catalog, Report, ResourceIndex, SignIn } from "./api/ty
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { type ChatLook, chatLookFrom } from "./lib/codeChat";
+import { type CodeLook, codeLookFrom } from "./lib/codeLook";
+import { joinWorkspace, workspaceRoute } from "./lib/codeWorkspace";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
 import { parseRoute } from "./lib/route";
@@ -22,11 +24,15 @@ import { otherPlace, type SidePlace, sidePlaceFrom } from "./lib/sidePlace";
 import {
   afterNavigation,
   duplicateTab,
+  EDITOR_PLACE,
+  editorHash,
   type IsKept,
   normalHash,
+  showInEditor,
   shownHash,
   showTab,
   type Tabs,
+  tabsAsText,
   tabsFromText,
 } from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
@@ -43,6 +49,7 @@ const ASK_KEY = "aa-ask";
 const FOLDER_INFO_KEY = "aa-s3-info";
 const ASK_WIDTH_KEY = "aa-ask-width";
 const CODE_CHAT_KEY = "aa-code-chat";
+const CODE_LOOK_KEY = "aa-code-look";
 const PAGE_DESIGN_KEY = "aa-page-design";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
@@ -151,6 +158,18 @@ export function setCodeChat(changed: Partial<ChatLook>) {
   keep(CODE_CHAT_KEY, JSON.stringify(codeChat.value));
 }
 
+/** The code editor's theme, text size and side (kept). */
+export const codeLook = signal<CodeLook>(codeLookFrom(kept(CODE_LOOK_KEY)));
+
+/** A theme shown while it's only pointed at in the editor's command list, '' for none. */
+export const themePreview = signal("");
+
+/** Changes some of the code editor's look and remembers it. */
+export function setCodeLook(changed: Partial<CodeLook>) {
+  codeLook.value = { ...codeLook.value, ...changed };
+  keep(CODE_LOOK_KEY, JSON.stringify(codeLook.value));
+}
+
 /** The services' resources already read, by service key. */
 export const indexes = signal<Map<string, ResourceIndex>>(new Map());
 
@@ -189,7 +208,7 @@ export function keepTabsWhen(isKept: IsKept) {
 
 function setTabs(next: Tabs) {
   tabs.value = next;
-  keep(TABS_KEY, JSON.stringify(next.hashes));
+  keep(TABS_KEY, tabsAsText(next));
 }
 
 /** Opens an address in a tab of its own. */
@@ -211,6 +230,38 @@ export function openAgent(target: string) {
   }
   changeTabs((now) => showTab(now, at));
   location.hash = target;
+}
+
+/** What's open in the code editor, as its address's options; {} when nothing is. */
+export function openedInEditor(): Record<string, string> {
+  return parseRoute(editorHash(tabs.value)).args;
+}
+
+/** Shows the code editor with what's open in it. */
+export function showCodeEditor() {
+  switchToTab(EDITOR_PLACE);
+}
+
+/**
+ * Opens functions, a state machine's definition or S3 files in the code editor, beside what it has. With `stays`, they
+ * come from the tab shown, which goes to that address instead, in the browser's history too.
+ */
+export function openInCodeEditor(incoming: Record<string, string>, stays = "") {
+  const target = workspaceRoute(joinWorkspace(openedInEditor(), incoming));
+  if (stays) history.replaceState(null, "", stays);
+  changeTabs((now) => showInEditor(now, target, stays));
+}
+
+const EDITOR_FILES_KEY = "aa-editor-files";
+
+/** The files the code editor had as tabs, by lib/codeWorkspace.ts's keys. */
+export function editorFiles(): string[] {
+  const files = (kept(EDITOR_FILES_KEY) ?? "").split("\n");
+  return files.filter(Boolean);
+}
+
+export function keepEditorFiles(files: string[]) {
+  keep(EDITOR_FILES_KEY, files.join("\n"));
 }
 
 /** Puts the tabs as `change` makes them (closing one, others, a service's...), showing the tab it leaves open. */

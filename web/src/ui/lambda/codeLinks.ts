@@ -1,15 +1,22 @@
 /**
  * The Code tab's addresses: the server's (its package and one file, a search, a name, the lines worth marking) and
  * the tab's own, whose options say what it shows (file=, line=, q=, regex=, case=, symbol=, and editor= with beside= for the
- * full-window editor and its second file), so back, reload and a link come back to the same place.
+ * full-window editor and its second file), so back, reload and a link come back to the same place. The code editor's
+ * own page, whose `name` is '', takes the same options, of the functions open in it (with=, fn=, besidefn=, symbolfn=:
+ * lib/codeWorkspace.ts).
  */
 
-import { CODE_TAB, functionPage, LAMBDA } from "../../lib/pages";
+import { asWorkspace, functionOption, functionsOpen, withFunction, workspaceRoute } from "../../lib/codeWorkspace";
+import { CODE_TAB, FUNCTION_KIND, functionPage, LAMBDA } from "../../lib/pages";
+import { parseRoute } from "../../lib/route";
+import { openInCodeEditor } from "../../state";
 
 export const REGEX_ON = "1";
 export const CASE_ON = "1";
 export const EDITOR_ON = "1";
-const CODE_OPTIONS = ["file", "line", "q", "regex", "case", "symbol", "editor", "beside"];
+/** The functions the editor has open beside the page's own, and which of them each file and name is of. */
+const FUNCTION_OPTIONS = ["with", "fn", "besidefn", "symbolfn"];
+const CODE_OPTIONS = ["file", "line", "q", "regex", "case", "symbol", "editor", "beside", ...FUNCTION_OPTIONS];
 
 function encoded(name: string): string {
   return encodeURIComponent(name);
@@ -57,10 +64,36 @@ export function codeRoute(name: string, args: Record<string, string>, change: Re
     const value = option in change ? change[option] : args[option];
     if (value) kept[option] = value;
   }
-  return functionPage(name, CODE_TAB, kept);
+  return name ? functionPage(name, CODE_TAB, kept) : workspaceRoute(kept);
 }
 
-/** Moves the page to `route`. */
+/** The address with a function's file in front, on `line` (0 for its top). */
+export function fileRoute(name: string, args: Record<string, string>, of: string, file: string, line = 0): string {
+  const change = { file, line: line ? String(line) : "", symbol: "", symbolfn: "" };
+  return codeRoute(name, args, { ...change, fn: functionOption(name, of), with: withFunction(name, args, of) });
+}
+
+/** The address with a function's file beside the one in front ('' for another function's handler). */
+export function besideRoute(name: string, args: Record<string, string>, of: string, file: string): string {
+  const change = { beside: file, besidefn: functionOption(name, of), with: withFunction(name, args, of) };
+  return codeRoute(name, args, change);
+}
+
+/** The function's page without its editor, on the file it showed. */
+export function closedRoute(name: string, args: Record<string, string>): string {
+  return codeRoute(name, args, { editor: "", beside: "", symbol: "" });
+}
+
+/**
+ * Moves the page to `route`. A function's page never has a second one open: it goes to its code tab, and they both
+ * open in the code editor's tab.
+ */
 export function go(route: string): void {
-  location.hash = route;
+  const { command, name, args } = parseRoute(route);
+  if (command !== `@${FUNCTION_KIND}` || functionsOpen(name, args).length < 2) {
+    location.hash = route;
+    return;
+  }
+  const { beside, line, file, ...own } = parseRoute(location.hash).args;
+  openInCodeEditor(asWorkspace(name, args), closedRoute(name, file ? { ...own, file } : own));
 }

@@ -1,6 +1,6 @@
 /**
  * A file of a Lambda function's package in a read-only CodeMirror 6 editor, for the Code tab and its full-window
- * editor: line numbers, folding, the cursor and selection, Ctrl F to find and Ctrl G to go to a line, Lezer's colours
+ * editor: line numbers, folding, the cursor and selection, Ctrl F to find (find.tsx) and Ctrl G to go to a line, Lezer's colours
  * (the same `tok-*` classes the rest of the page draws code with), and the lines .../code/marks names marked in a
  * gutter of their own, a finding's sentence under its line. Ctrl or Cmd and a click on a name, or F12 on it, asks
  * where it's defined. The file's text is the editor's document, never HTML, and the marks' words go in as text. This
@@ -20,7 +20,7 @@ import {
   unfoldAll,
   unfoldEffect,
 } from "@codemirror/language";
-import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import {
   Compartment,
   EditorSelection,
@@ -47,6 +47,7 @@ import {
 import type { LineMark } from "../api/code";
 import { foundRanges } from "../lib/codeTree";
 import { type AssistHandlers, type AssistLook, assistant, failingIn, showAssist } from "./assist";
+import { findInFile } from "./find";
 import { headersAndHover } from "./headers";
 import { minimap } from "./minimap";
 import { type OutlineItem, type PathStep, pathAt } from "./outline";
@@ -85,6 +86,8 @@ export interface ViewerLook {
   needle: string;
   marks: LineMark[];
   wrap: boolean;
+  /** Names the file among all that are read, to come back to where the reader was in it; '' starts each at its top. */
+  place?: string;
 }
 
 /** What the viewer tells the page: a line number clicked, a name asked about, where the cursor is. */
@@ -92,6 +95,8 @@ export interface ViewerHandlers {
   onLine: (line: number) => void;
   onName: (name: string) => void;
   onCursor: (line: number, column: number) => void;
+  /** Ctrl or Cmd and a click on a line, or F12: whether it did something, else the name there is asked for. */
+  onLineAsked?: (line: number) => boolean;
   /**
    * With it, the viewer has what the full-window editor adds: lines picked and asked about (assist.ts), the minimap,
    * the function's header kept in view and details on hover.
@@ -118,6 +123,8 @@ export interface Viewer {
   reveal: (target: number | HTMLElement) => void;
   /** Leaves only the cursor of what's selected. */
   unselect: () => void;
+  /** Lays the lines out again after the size of the code changed. */
+  measure: () => void;
   destroy: () => void;
 }
 
@@ -141,7 +148,7 @@ const NOTE_KINDS = new Set(["warn", "info"]);
 const OUTLINE_PARSE_MS = 300;
 const TOP_MARGIN_PX = 8;
 const GUTTER_ORDER: LineMark["kind"][] = ["warn", "aws", "info"];
-const BLANK_LOOK: Omit<ViewerLook, "text" | "language" | "label" | "wrap"> = { line: 0, needle: "", marks: [] };
+const BLANK_LOOK: Look = { line: 0, needle: "", marks: [] };
 
 const loadedLanguages = new Map<string, Promise<LanguageSupport>>();
 
@@ -298,7 +305,12 @@ function markGutter(): Extension {
 }
 
 const PAGE_THEME = EditorView.theme({
-  "&": { backgroundColor: "var(--surface)", color: "var(--ink)", fontSize: ".8rem", height: "100%" },
+  "&": {
+    backgroundColor: "var(--surface)",
+    color: "var(--ink)",
+    fontSize: "var(--aa-code-size, .8rem)",
+    height: "100%",
+  },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.6" },
   ".cm-gutters": {
@@ -314,17 +326,11 @@ const PAGE_THEME = EditorView.theme({
   ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--code-found) 55%, transparent)" },
   ".cm-cursor": { borderLeftColor: "var(--accent)" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--paper-2)", border: "1px solid var(--line)", color: "var(--muted)" },
-  ".cm-panels": { backgroundColor: "var(--paper)", color: "var(--ink)", fontFamily: "var(--sans)" },
-  ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--line)" },
-  ".cm-searchMatch": { backgroundColor: "var(--code-found)", outline: "1px solid var(--warn)" },
-  ".cm-searchMatch.cm-searchMatch-selected": {
-    backgroundColor: "var(--accent-soft)",
-    outline: "2px solid var(--accent)",
-  },
 });
 
 function asksForName(handlers: ViewerHandlers): Extension {
   const ask = (view: EditorView, position: number): boolean => {
+    if (handlers.onLineAsked?.(view.state.doc.lineAt(position).number)) return true;
     const name = nameAt(view.state, position)?.name ?? "";
     if (name) handlers.onName(name);
     return Boolean(name);
@@ -405,6 +411,20 @@ function foldLines(view: EditorView, lines: number[]): void {
 
 const REVEAL_MARGIN_PX = 18;
 
+/** Where the reader was in each file, by its look's `place`. */
+const placesLeft = new Map<string, { top: number; head: number }>();
+
+function leavePlace(view: EditorView, place: string | undefined): void {
+  if (place) placesLeft.set(place, { top: view.scrollDOM.scrollTop, head: view.state.selection.main.head });
+}
+
+/** Puts the reader back where they were in the file now shown, or at its top. */
+function returnTo(view: EditorView, place: string | undefined): void {
+  const { top, head } = (place && placesLeft.get(place)) || { top: 0, head: 0 };
+  view.dispatch({ selection: EditorSelection.cursor(Math.min(head, view.state.doc.length)) });
+  view.scrollDOM.scrollTop = top;
+}
+
 /** Scrolls as little as it takes to show an element that's in the code, its top first when it's taller than the view. */
 function revealElement(view: EditorView, element: HTMLElement): void {
   view.requestMeasure({
@@ -463,7 +483,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
         highlightActiveLineGutter(),
         drawSelection(),
         highlightSelectionMatches(),
-        search({ top: true }),
+        findInFile(),
         keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
         ...CODE_HIGHLIGHTERS.map((highlighter) => syntaxHighlighting(highlighter)),
         languageSlot.of(support ?? []),
@@ -479,6 +499,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
   const show = async (next: ViewerLook) => {
     const nextSupport = next.language === shown.language ? null : await languageSupport(next.language);
     const effects: StateEffect<unknown>[] = [setLook.of({ line: next.line, needle: next.needle, marks: next.marks })];
+    if (next.place !== shown.place) leavePlace(view, shown.place);
     if (next.language !== shown.language) effects.push(languageSlot.reconfigure(nextSupport ?? []));
     if (next.wrap !== shown.wrap) effects.push(wrapSlot.reconfigure(next.wrap ? EditorView.lineWrapping : []));
     if (next.label !== shown.label) {
@@ -488,12 +509,13 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
     const isNewLine = isNewText || next.line !== shown.line;
     const changes = { from: 0, to: view.state.doc.length, insert: next.text };
     view.dispatch(isNewText ? { changes, effects } : { effects });
-    if (isNewText && !next.line) view.scrollDOM.scrollTop = 0;
+    if (isNewText && !next.line) returnTo(view, next.place);
     if (isNewLine) goToLine(view, next.line);
     shown = next;
   };
 
   view.dispatch({ effects: setLook.of({ line: look.line, needle: look.needle, marks: look.marks }) });
+  if (look.place && !look.line) returnTo(view, look.place);
   goToLine(view, look.line);
   return {
     show,
@@ -519,6 +541,10 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
       view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head) });
       forgetBrowserSelection(view.contentDOM);
     },
-    destroy: () => view.destroy(),
+    measure: () => view.requestMeasure(),
+    destroy: () => {
+      leavePlace(view, shown.place);
+      view.destroy();
+    },
   };
 }

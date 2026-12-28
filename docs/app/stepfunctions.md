@@ -140,4 +140,6 @@ A state machine's *Definition* tab shows its Amazon States Language as coloured 
 - **Fold states** leaves one line per state, so a long workflow fits on a screen; *Find* (or Ctrl F) searches the text, and *Wrap* wraps long lines.
 - **An amber mark** on a line is a state that risks something, with why under it.
 
+**Open in the code editor** puts the definition in the [Code editor tab](lambda.md#code-editor), where a click on a state's *Open* opens the Lambda function it runs beside it.
+
 The state you pick is in the address, so a bookmark opens on it.

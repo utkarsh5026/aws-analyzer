@@ -184,6 +184,29 @@ def _show_the_faster_loop(page: Any) -> None:
     editor.locator(".aa-cm-added").wait_for()
 
 
+def _with_an_s3_file(page: Any) -> None:
+    """
+    An S3 file added to what the code editor has open, by its path.
+    """
+    page.locator(".aa-ce-beside .cm-line").first.wait_for(timeout=READ_WITHIN_MS)
+    page.keyboard.press("Control+o")
+    page.keyboard.type("s3://demo-lake/reports/daily.csv")
+    page.locator(".aa-goto-list li", has_text="Add").first.wait_for(timeout=READ_WITHIN_MS)
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.press("Escape")
+
+
+def _dark_modern(page: Any) -> None:
+    """
+    The editor in one of its own themes, picked from its menu.
+    """
+    editor = page.locator(".aa-code-editor")
+    editor.locator(".aa-ce-beside .cm-line").first.wait_for(timeout=READ_WITHIN_MS)
+    editor.get_by_role("button", name="Theme", exact=True).click()
+    page.get_by_role("button", name="Dark Modern").click()
+    page.keyboard.press("Escape")
+
+
 def _show_the_notes(page: Any) -> None:
     """
     The loop explained in the code itself, the chat's first card at the top.
@@ -357,6 +380,8 @@ FIGURES = (
     Figure("cost", f"{FN}?tab=cost&memory=256", (scroll_to("text=With more or less memory", 420),)),
     Figure("code", f"{FN}?tab=code&q=environ&file=etl.py&line=19", (scroll_to(".cm-editor", 230),)),
     Figure("code-editor", f"{FN}?tab=code&file=etl.py&line=22&editor=1&beside=db.py"),
+    Figure("code-together", "#/editor?with=@machine:order-fulfilment,validate-order,@s3:demo-lake"
+           "&fn=@machine:order-fulfilment&besidefn=validate-order", (_with_an_s3_file, _dark_modern)),
     Figure("changes", f"{FN}?tab=changes"),
     Figure("changes-code", f"{FN}?tab=changes&file=etl.py", (scroll_to("text=Open in Code", 130),)),
     Figure("invoke", f"{FN}?tab=invoke", (_invoke_three,), height=1160),

@@ -272,3 +272,14 @@ export const PLAN_CARDS = [
   "tw:[&_div]:py-3 tw:[&_dt]:text-muted tw:[&_dt]:text-[.78rem] tw:[&_dd]:mt-0.5 tw:[&_dd]:mx-0 tw:[&_dd]:mb-0",
   "tw:[&_dd]:text-[1.35rem] tw:[&_dd]:leading-snug tw:[&_dd]:font-semibold tw:[&_dd]:[letter-spacing:-.02em]",
 ].join(" ");
+
+/** A tab pinned beside Home (Watch, the code editor): it can't be closed. */
+export const PINNED_TAB = [
+  "aa-tab tw:flex tw:items-center tw:flex-none tw:h-[34px] tw:border tw:border-transparent",
+  "tw:border-b-0 tw:[border-radius:8px_8px_0_0] tw:hover:bg-paper-2 tw:[&:is(html_*).aa-on]:bg-page",
+  "tw:[&.aa-on]:border-line",
+].join(" ");
+export const PINNED_TAB_LINK = [
+  "aa-tab-link tw:flex tw:items-center tw:gap-2 tw:self-stretch tw:whitespace-nowrap tw:px-3 tw:text-muted tw:no-underline",
+  "tw:text-[.84rem] tw:[.aa-tab.aa-on_&]:text-ink tw:[.aa-tab.aa-on_&]:font-semibold",
+].join(" ");

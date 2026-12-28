@@ -1869,7 +1869,26 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
   closing Go to, then what the agent has open, then the name, then the editor. file=, line=, q=, symbol=, editor= and
-  beside= are in the address. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
+  beside= are in the address. **The code editor is one place for anything readable** (pure side
+  `lib/codeWorkspace.ts`): `#/editor` (`CodeEditorPage.tsx`, where `CodeEditor`'s `name` is '' and the bar is only its
+  row of tabs, `Bar`'s `isSlim`), in a tab pinned beside Watch (`lib/tabs.ts`'s `EDITOR_PLACE`; `Tabs.editor` keeps its
+  address, `ui/editor/EditorTab.tsx` draws it). It opens functions, state machines (`@machine:<name>`) and buckets
+  (`@s3:<bucket>`, showing only the files opened): `lib/editorThings.ts` (pure) names them and gives each as the page a
+  package is (`CodePage`), so the tree, tabs, Go to and search are the same for all. **Another kind** is a mark there,
+  its read in `ui/lambda/useEditorPanes.ts` and its lines in `ui/editor/foundThings.tsx` (what Ctrl O finds). A
+  definition is `server/sfn_definition.py`'s `GET /api/stepfunctions/definition/<machine>` (one DescribeStateMachine, with
+  the lines that run a function), an S3 file its first 1 MB read by the browser (`ui/editor/useS3Texts.ts`); both are
+  drawn by `ui/editor/PlainFile.tsx`, without the agent, and searched in the page (`searchTexts`). `state.ts`'s
+  `openInCodeEditor` is the one way to add to it: a function's page has one open, and a second thing, through
+  `codeLinks.ts`'s `go`, moves both there. with= lists what's open, and fn=, besidefn= and symbolfn= say whose file is in
+  front, whose is beside and whose name is looked up, each left out for the page's own; a tab is `<thing>/<path>`.
+  `CodeSide.tsx` is the trees and the search over all of them, and `CodePalette.tsx` the one box for files (Ctrl P),
+  things to open (Ctrl O, `+`) and commands (Ctrl Shift P, `>`): a new thing the editor does is a line in
+  `CodeEditor.tsx`'s `commands`. The pane last clicked is what the outline, Find, the status line and the chat are about, and
+  each function side by side has a conversation of its own. Its themes are `lib/editorTheme.ts`'s `EDITOR_THEMES`, the
+  page's colour variables set on the editor's element (`EditorTheme.tsx`'s `themed()`; `lib/codeLook.ts`, kept as
+  `aa-code-look`), so colour everything in it through those. Ctrl F is `code/find.tsx`, a box over the code on
+  CodeMirror's search, and `foundMatches` what the minimap marks. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
   `useCodeAsk.ts` holds the lines selected, where the chat is, the question shown, the change shown and one
   conversation, the same session as the Ask drawer (which `App.tsx` leaves out while editor=1). The chat has three
   places (`lib/codeChat.ts`, kept as `aa-code-chat`): `AskPanel.tsx` beside the code, `AskTab.tsx` a tab of the editor

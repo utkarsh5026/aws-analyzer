@@ -1854,6 +1854,48 @@ def seed_opensearch() -> dict:
 LAMBDA_RUN = "c0ffee00-1d2e-4f3a-9b8c-7d6e5f4a3b2c"  # a request ID the orders-etl logs use, so calls can be copied
 
 
+STEP_SOURCES = {
+    "validate-order": '''"""Checks an order before anything is charged for it."""
+REQUIRED = ("order_id", "customer", "items")
+
+
+class InvalidOrder(Exception):
+    pass
+
+
+def handler(event, context):
+    missing = [field for field in REQUIRED if not event.get(field)]
+    if missing:
+        raise InvalidOrder(f"The order has no {', '.join(missing)}")
+    total = sum(item["price"] * item["quantity"] for item in event["items"])
+    print(f"order {event['order_id']} is valid, {len(event['items'])} items, {total} EUR")
+    return {**event, "total": total}
+''',
+    "charge-card": '''"""Charges the customer's card, once per order however many times it's called."""
+import os
+
+import boto3
+
+payments = boto3.resource("dynamodb").Table(os.environ.get("PAYMENTS_TABLE", "payments"))
+
+
+def handler(event, context):
+    order = event["order_id"]
+    paid = payments.get_item(Key={"order_id": order}).get("Item")
+    if paid:
+        print(f"order {order} was charged already")
+        return paid
+    payment = {"order_id": order, "amount": event["total"], "status": "charged"}
+    payments.put_item(Item=payment)
+    return payment
+''',
+}
+STEP_SOURCE = '''def handler(event, context):
+    print(f"received {sorted(event)}")
+    return event
+'''
+
+
 def _lambda_package(files: dict[str, str]) -> bytes:
     import zipfile
 
@@ -2412,8 +2454,9 @@ def seed_lambda_functions() -> dict:
 
     def urlopen(url, *args, **kwargs):
         name = str(url).rsplit("/", 1)[-1].removesuffix(".zip")
-        if "/demo-packages/" in str(url) and name in packages:
-            return _Answer(packages[name])
+        if "/demo-packages/" in str(url):
+            known = packages.get(name)
+            return _Answer(known or _lambda_package({"app.py": STEP_SOURCES.get(name, STEP_SOURCE)}))
         return real_urlopen(url, *args, **kwargs)
 
     urllib.request.urlopen = urlopen  # the analyzer downloads code with urllib, which moto doesn't serve

@@ -40,6 +40,7 @@ import {
   closeTab,
   closeToTheRight,
   closeWhere,
+  EDITOR_PLACE,
   itemsThatFit,
   placeBeside,
   serviceOf,
@@ -64,6 +65,7 @@ import {
 } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentMark } from "./agent/parts";
+import { EditorTab } from "./editor/EditorTab";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
 import { useFlip } from "./motion";
@@ -127,8 +129,8 @@ const TABS = [
 ].join(" ");
 const TAB_NAME =
   "aa-tab-name tw:flex tw:min-w-0 tw:whitespace-pre tw:[&_.aa-tab-part]:flex-none tw:[&_.aa-tab-part]:whitespace-pre";
-/** The room Home and Watch take, and the narrowest a tab is drawn before one goes to the list instead. */
-const PINNED_WIDTH = 210;
+/** The room Home, Watch and the code editor take, and the narrowest a tab is drawn before one goes to the list instead. */
+const PINNED_WIDTH = 350;
 const NARROWEST_TAB = 150;
 const PART_SEPARATOR = " · ";
 
@@ -573,6 +575,7 @@ export function TabStrip() {
     <div ref={strip} class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
       <WatchTab isOn={active === WATCH_PLACE} />
+      <EditorTab isOn={active === EDITOR_PLACE} />
       {shown.map((item) =>
         item.kind === "tab" ? (
           drawTab(item.index)
