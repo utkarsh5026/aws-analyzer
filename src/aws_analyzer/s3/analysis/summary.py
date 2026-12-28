@@ -241,15 +241,16 @@ def make_filter(
     """
     Predicate for find(); every given condition must match.
 
-    pattern     glob, matched against the file name - or the full key if it contains '/'
-    regex       re.search against the full key
+    pattern     glob, matched against the file name - or the full key if it contains '/' - in any case
+    regex       re.search against the full key, in any case ('(?-i:CSV)' matches it as written)
     extensions  ['csv', 'parquet']; 'csv' also matches 'csv.gz'
     min/max_size  bytes or '10MB' / '1.5GB'
     modified_after/before  datetime, '2024-05-01', or relative '7d' / '12h' (= that long ago)
     """
     low, high = parse_size(min_size), parse_size(max_size)
     after, before = parse_time(modified_after), parse_time(modified_before)
-    compiled = re.compile(regex) if regex else None
+    compiled = re.compile(regex, re.IGNORECASE) if regex else None
+    glob = (pattern or "").lower()
     exts = {
         e.lower().lstrip(".")
         for e in ([extensions] if isinstance(extensions, str) else extensions or [])
@@ -282,9 +283,7 @@ def make_filter(
             and obj.extension.split(".")[0] not in exts
         ):
             return False
-        if pattern and not fnmatch.fnmatchcase(
-            obj.key if "/" in pattern else obj.name, pattern
-        ):
+        if glob and not fnmatch.fnmatchcase((obj.key if "/" in glob else obj.name).lower(), glob):
             return False
         return not (compiled and not compiled.search(obj.key))
 

@@ -927,7 +927,8 @@ def test_ui_turns_errors_into_notes(ui, capsys):
         and "table 'missing' not found in us-east-1" in out
         and "tables() lists" in out
     )
-    assert "Did you mean 'orders'?" in run(capsys, ui.scan, "Orders")
+    assert "Items: 20" in run(capsys, ui.scan, "Orders", n=20)
+    assert "Did you mean 'orders'?" in run(capsys, ui.scan, "ordrs")
     assert "Did you mean 'counters'?" in run(capsys, ui.sql, 'SELECT * FROM "counter"')
     assert "no index 'nope'" in run(capsys, ui.query, TABLE, "x", index="nope")
     assert "ValueError" in run(capsys, ui.scan, TABLE, where={"status": ("~", 1)})

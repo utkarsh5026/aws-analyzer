@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: a much better code search** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
+  - It finds a text in any case, matches patterns that run over several lines, and says which function each match is in.
+  - It can count matches per file first, show more lines around each, and page through the rest.
+  - `lam.search_code(...)` and the browser's Code tab got the same, with `Aa` to tell upper from lower case.
 - 🔀 **Browser: a state machine's graph goes full screen** ([#577](https://github.com/utkarsh5026/aws-analyzer/pull/577))
   - *Full screen*, or `F`, on a state machine's flow or an execution's path gives it the whole window, with the state you click beside it. Esc goes back.
   - Drag it from anywhere, a state included. It zooms where you point and further in and out than before.
@@ -92,6 +96,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Names and searches ignore case, and typos get a suggestion** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
+  - `Orders-ETL` is `orders-etl` on every service, in notebooks, in the browser and for the agent; a typo is answered with the closest real names.
+  - Log searches ignore case too: `keyerror` finds `KeyError`.
+  - S3 folders and DynamoDB keys do differ by case in AWS, so there the close ones are offered instead.
 - ☁️ **Browser: Nim moves its arms and legs** ([#571](https://github.com/utkarsh5026/aws-analyzer/pull/571), [#572](https://github.com/utkarsh5026/aws-analyzer/pull/572))
   - Each mood is acted with the whole body and a prop: typing at a desk, a trophy when something worked, a white flag when it failed.
   - At rest it waters its flower, waves, stretches or dances now and then; with *reduce motion* on it stays still.
@@ -113,6 +121,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- ⚡ **Lambda: a log search that found many runs no longer miscounts them** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
+  - Runs it hadn't read whole could count as ones that worked, or slip past a `NOT`. The agent now counts only those it read, and says how far back it got.
 - 🛜 **VPC: the command that moves a subnet to another route table works** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - It replaces the route table the subnet has, where AWS refused the one shown before.
 - 📅 **Browser: the log groups' time picker no longer closes as you open it** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))

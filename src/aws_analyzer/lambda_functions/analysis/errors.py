@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Iterable
 
 from ..._kit.fmt import _count, _plural, human_age
+from ..._kit.logfilter import any_case_pattern
 from ..._kit.text import _clip
 
 from ..helpers import stream_version
@@ -171,28 +172,31 @@ def classify_error(message: str) -> tuple[str, str] | None:
     return None
 
 
+_FILTER_STARTS = ("{", "[", "?", "-")
+
+_QUOTED_TERMS_RE = re.compile(r'"[^"]*"(\s+"[^"]*")+')
+
+
 def _phrase(search: str | None) -> str | None:
     """
-    The exact text a plain search= looks for (None for a filter pattern with its own syntax), so lines can be
-    checked again here.
+    The text a plain search= looks for, without the quotes around it (None for a filter pattern with its own syntax),
+    so lines can be checked again here.
     """
     text = str(search or "").strip()
-    if len(text) >= 2 and text[0] == text[-1] == '"' and '"' not in text[1:-1]:
+    if len(text) > 2 and text[0] == text[-1] == '"' and '"' not in text[1:-1]:
         return text[1:-1]
-    return text if text and not (text.startswith(("{", "[", "?", "-")) or " ?" in text) else None
+    has_own_syntax = text.startswith(_FILTER_STARTS) or " ?" in text or _QUOTED_TERMS_RE.fullmatch(text)
+    return text if text and not has_own_syntax else None
 
 
 def _filter_pattern(search: str | None) -> str | None:
     """
-    search= as a CloudWatch Logs filter pattern: plain text becomes an exact, case-sensitive phrase; a pattern
-    ('?ERROR ?WARN', '{ $.level = "ERROR" }') passes through as it is.
+    search= as a CloudWatch Logs filter pattern: plain text is looked for in any case (any_case_pattern()), so the
+    lines it finds are checked again with _phrase(); a pattern ('?ERROR ?WARN', '{ $.level = "ERROR" }'), which
+    CloudWatch matches in its exact case, passes through as it is.
     """
-    if not search:
-        return None
-    text = str(search).strip()
-    if text.startswith(("{", "[", "?", "-", '"')) or " ?" in text:
-        return text
-    return '"' + text.replace('"', '\\"') + '"'
+    phrase = _phrase(search)
+    return any_case_pattern([phrase]) if phrase else str(search or "").strip() or None
 
 
 _PYTHON_FRAME_RE = re.compile(r'File "(?P<path>[^"]+)", line (?P<line>\d+)(?:, in (?P<function>[^\s]+))?')
@@ -253,9 +257,8 @@ def failing_frame(text: str) -> CodeFrame | None:
 def cause_search(group: ErrorGroup) -> str:
     """
     What to search the logs for to find the runs a cause failed in: the start of its message, up to the first
-    number or ID (which changes from run to run), as CloudWatch's exact, case-sensitive phrase; the longest steady
-    part when the start is too short, else the error's kind. "Task timed out" for a timeout, and a filter pattern for
-    running out of memory.
+    number or ID (which changes from run to run), as a phrase; the longest steady part when the start is too short,
+    else the error's kind. "Task timed out" for a timeout, and a filter pattern for running out of memory.
     """
     if group.kind == "Timeout":
         return "Task timed out"

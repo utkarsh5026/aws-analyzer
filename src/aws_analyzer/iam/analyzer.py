@@ -13,6 +13,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.analyzer import _BaseAnalyzer
 from .._kit.errors import _error_code, _error_name, _Hint
+from .._kit.names import close_names, did_you_mean, same_name
 
 from .analysis.checks import check_of
 from .analysis.parsing import (
@@ -108,6 +109,20 @@ class IAMAnalyzer(_BaseAnalyzer):
         written = self._paginate("list_role_policies", "PolicyNames", RoleName=name)
         return [inline_policy(self.client.get_role_policy(RoleName=name, PolicyName=policy)) for policy in written]
 
+    def _closest(self, name: str, missing: ClientError) -> str:
+        """
+        The role whose name differs from `name` only by case, else a _Hint with the closest names.
+        """
+        try:
+            names = [role.name for role in self.role_names()]
+        except (ClientError, BotoCoreError):
+            names = []
+        real = same_name(name, names)
+        if real not in (None, name):
+            return real
+        raise _Hint(f"There's no role called {name} in this account."
+                    f"{did_you_mean(close_names(name, names))}") from missing
+
     def role(self, ref: str) -> tuple[Role, dict[str, str]]:
         """
         One role (its name or ARN) with every policy on it, and the parts that couldn't be read, by section. Raises
@@ -119,7 +134,8 @@ class IAMAnalyzer(_BaseAnalyzer):
         except ClientError as exc:
             if _error_code(exc) != _NO_SUCH_ROLE:
                 raise
-            raise _Hint(f"There's no role called {name} in this account.") from exc
+            name = self._closest(name, exc)
+            raw = self.client.get_role(RoleName=name)["Role"]
         attached = self._try(errors, "attached", lambda: [attached_policy(each, {}) for each in self._paginate(
             "list_attached_role_policies", "AttachedPolicies", RoleName=name)], [])
         self._try(errors, "policies", lambda: self._read_policies(attached), None)

@@ -338,3 +338,10 @@ def test_how_open_a_role_is(trust, exposure):
 def test_how_much_a_role_can_do(statement, power):
     role = role_with(statement)
     assert power_of(role, role_reach(role)) == power
+
+
+def test_a_role_in_another_case_is_found_and_a_typo_gets_the_closest(core):
+    name = core.role_names()[0].name
+    assert core.role(name.swapcase())[0].name == name
+    with pytest.raises(_Hint, match=f"Did you mean.*'{name}'"):
+        core.role(name[1:])

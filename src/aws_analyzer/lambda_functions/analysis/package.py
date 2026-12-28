@@ -4,7 +4,6 @@ A deployment package: its handler's file, the files in it, and what's wrong with
 
 from __future__ import annotations
 
-import difflib
 import fnmatch
 import io
 import os
@@ -16,6 +15,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from ..._kit.fmt import human_size
+from ..._kit.names import close_names
 
 from ..helpers import KB, MB, UNZIPPED_LIMIT, runtime_family
 from ..models import CodeFile, CodePackage, Function
@@ -98,21 +98,22 @@ def _top_folder(path: str) -> str:
 
 def _pick_file(wanted: str, names: list[str]) -> str:
     """
-    A file in the package from what the user typed: its path, its name, the end of its path, or a glob.
+    A file in the package from what the user typed: its path, its name, the end of its path, or a glob, in any case.
     """
     wanted = wanted.strip().lstrip("/")
     if wanted in names:
         return wanted
+    lowered = wanted.lower()
     for test in (
         lambda n: n.endswith("/" + wanted),
         lambda n: posixpath.basename(n) == wanted,
-        lambda n: fnmatch.fnmatchcase(n, wanted) or fnmatch.fnmatchcase(posixpath.basename(n), wanted),
+        lambda n: f"/{n.lower()}".endswith("/" + lowered),
+        lambda n: any(fnmatch.fnmatchcase(part.lower(), lowered) for part in (n, posixpath.basename(n))),
     ):
         hits = sorted((n for n in names if test(n)), key=lambda n: (n.count("/"), n))
         if hits:
             return hits[0]
-    close = difflib.get_close_matches(wanted, names, n=3) or difflib.get_close_matches(
-        wanted, [posixpath.basename(n) for n in names], n=3)
+    close = close_names(wanted, names) or close_names(wanted, [posixpath.basename(n) for n in names])
     hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
     raise ValueError(f"No file {wanted!r} in the package.{hint} code() without file= lists them")
 

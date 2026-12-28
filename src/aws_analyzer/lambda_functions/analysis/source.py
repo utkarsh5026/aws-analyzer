@@ -1,8 +1,7 @@
 """
-A deployment package's source, searched like grep and read like a language server: which of its files are its own
-(source_files) and their text (read_sources), the lines that contain a text or match a pattern across them
-(search_package), where a Python name is defined and used (find_symbol_in), and a file's classes and functions with
-their lines (file_outline). They read the .zip as code() downloads it, make no AWS calls, and run nothing in it:
+A deployment package's source, read like a language server: which of its files are its own (source_files) and their
+text (read_sources), where a Python name is defined and used (find_symbol_in), and a file's classes and functions with
+their lines (file_outline). code_search.py searches it like grep. They read the .zip as code() downloads it, make no AWS calls, and run nothing in it:
 Python is read with the ast module. A package is unzipped, decoded and parsed once (SourceIndex, source_index), so
 the agent's searches and reads of the same code don't do that work again.
 """
@@ -11,24 +10,28 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import itertools
 import io
 import posixpath
 import re
 import threading
 import zipfile
-from typing import Callable
 
+from ..._kit.names import close_names
 from ..._kit.text import _clip
 
 from ..helpers import MB, runtime_family
 from ..models import (
-    CodeMatch, CodePackage, CodeSearch, CodeSymbol, FileOutline, Function, OutlineEntry, PackageSources, SymbolReport,
+    CodePackage, CodeSymbol, FileOutline, Function, OutlineEntry, PackageSources, SymbolReport,
     SymbolUse,
 )
 from .package import _SECRET_FILE_RE, is_secret_file, read_package
 
-_SOURCE_EXTENSIONS = frozenset({".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".json", ".yaml", ".yml", ".toml",
-                                ".cfg", ".ini", ".txt", ".sql", ".sh", ".html"})
+_SOURCE_EXTENSIONS = frozenset(
+    ".py .pyi .ipynb .js .mjs .cjs .jsx .ts .mts .cts .tsx .vue .rb .erb .go .java .kt .kts .scala .groovy .gradle "
+    ".cs .fs .vb .cshtml .rs .php .pl .lua .swift .dart .ex .exs .clj .r .c .h .cc .cpp .hpp .json .jsonl .yaml .yml "
+    ".toml .cfg .conf .ini .properties .xml .txt .md .sql .graphql .gql .proto .tf .hcl .sh .bash .ps1 .html .css "
+    ".tmpl .tpl .j2 .jinja .jinja2 .mustache .hbs".split())
 
 _LIBRARY_PATH_RE = re.compile(r"(^|/)(node_modules|site-packages|__pycache__|[^/]+\.(?:dist|egg)-info)/")
 
@@ -38,16 +41,6 @@ _READ_BYTES = 100 * MB
 
 _BINARY_SNIFF = 8192
 
-_PATTERN_CHARACTERS = 200
-
-_REGEX_LINE_CHARACTERS = 1000
-
-_NESTED_REPEAT_RE = re.compile(r"\([^()]*[*+}][^()]*\)[*+{]")
-
-_CONTEXT_LINES = 2
-
-_KEPT_MATCHES = 500
-
 _TOP_LEVEL = "(module)"
 
 _INDEXES_KEPT = 2
@@ -55,6 +48,10 @@ _INDEXES_KEPT = 2
 MOST_OUTLINE_ENTRIES = 1000
 
 _SIGNATURE_CHARACTERS = 160
+
+_ALIKE = 0.7
+
+_MOST_SPELLINGS = 16
 
 
 class SourceIndex:
@@ -213,9 +210,10 @@ def file_kinds(pkg: CodePackage) -> dict[str, str]:
 def _path_matches(path: str, wanted: str) -> bool:
     """
     Whether a path in the package is what files= names: the path itself, a glob over the path or the file's name
-    ('*.py', 'lib/*.js'), or a folder ('lib', 'lib/') holding it.
+    ('*.py', 'lib/*.js'), or a folder ('lib', 'lib/') holding it, in any case.
     """
     wanted = wanted.strip().lstrip("/")
+    path, wanted = path.lower(), wanted.lower()
     if path == wanted or path.startswith(wanted.rstrip("/") + "/"):
         return True
     return fnmatch.fnmatchcase(path, wanted) or fnmatch.fnmatchcase(posixpath.basename(path), wanted)
@@ -262,72 +260,6 @@ def _read_texts(index: SourceIndex, paths: list[str]) -> tuple[dict[str, str], l
         texts[path] = text
         total += size
     return texts, skipped
-
-
-def _line_test(pattern: str, regex: bool) -> Callable[[str], bool]:
-    """
-    Whether a line matches: it contains `pattern` (case-sensitive), or with regex=True `pattern` as a Python
-    regular expression matches in its first _REGEX_LINE_CHARACTERS. A pattern that repeats a repeated group
-    ('(a+)+') is refused: on a long line it can take longer than the kernel will wait.
-    """
-    if not pattern:
-        raise ValueError("Give a text to look for")
-    if len(pattern) > _PATTERN_CHARACTERS:
-        raise ValueError(f"The text to look for is {len(pattern):,} characters; keep it under {_PATTERN_CHARACTERS}")
-    if not regex:
-        return lambda line: pattern in line
-    if _NESTED_REPEAT_RE.search(pattern):
-        raise ValueError(f"{pattern!r} repeats a group that repeats itself, which can run for hours on a long line: "
-                         "write it without the nested repeat")
-    try:
-        compiled = re.compile(pattern)
-    except re.error as exc:
-        raise ValueError(f"{pattern!r} isn't a regular expression Python reads: {exc}") from None
-    return lambda line: compiled.search(line[:_REGEX_LINE_CHARACTERS]) is not None
-
-
-def _file_matches(path: str, text: str, matches: Callable[[str], bool]) -> list[CodeMatch]:
-    """
-    The lines of one file that match, each with _CONTEXT_LINES lines around it.
-    """
-    lines = text.splitlines()
-    found = []
-    for number, line in enumerate(lines, 1):
-        if matches(line):
-            first, last = max(1, number - _CONTEXT_LINES), min(len(lines), number + _CONTEXT_LINES)
-            context = [(n, lines[n - 1]) for n in range(first, last + 1)]
-            found.append(CodeMatch(path, number, line, context))
-    return found
-
-
-def search_package(fn: Function, data: bytes | SourceIndex | None, pattern: str, *, regex: bool = False,
-                   files: str | None = None) -> CodeSearch:
-    """
-    The lines of a deployment package that contain `pattern` (case-sensitive), or match it as a Python regular
-    expression with regex=True ('(?i)' first ignores case), like grep -rn: each with the lines around it, in file
-    order, the handler's file first. It searches the package's own source files, or with files= (a glob such as
-    '*.py', a folder or a path, several separated by commas) every file that matches, the libraries packed with it
-    too. Secrets files (.env, keys) are never read, and nothing is run. It keeps the first _KEPT_MATCHES matches and
-    counts the rest. `data` is the package's bytes or their SourceIndex; a file without the text in it isn't split
-    into lines.
-    """
-    matches = _line_test(pattern, regex)
-    pkg = read_package(fn, _package_bytes(data))
-    search = CodeSearch(fn, pattern, regex=regex, files=files)
-    if data is None or not pkg.files:
-        search.note = pkg.note or "The package holds no files."
-        return search
-    texts, search.skipped = _read_texts(source_index(data), _chosen_files(pkg, files))
-    search.files_searched = len(texts)
-    for path, text in texts.items():
-        if not regex and pattern not in text:
-            continue
-        found = _file_matches(path, text, matches)
-        if found:
-            search.files_matched += 1
-            search.total += len(found)
-            search.matches.extend(found[: max(0, _KEPT_MATCHES - len(search.matches))])
-    return search
 
 
 def read_sources(fn: Function, data: bytes | SourceIndex | None, *, files: str | None = None) -> PackageSources:
@@ -469,6 +401,48 @@ class _NameFinder(ast.NodeVisitor):
             self._use(node, "import")
 
 
+class _Names(ast.NodeVisitor):
+    """
+    Every name a syntax tree defines, imports or uses.
+    """
+
+    def __init__(self) -> None:
+        self.found: set[str] = set()
+
+    def generic_visit(self, node: ast.AST) -> None:
+        for part in ("name", "id", "attr"):
+            name = getattr(node, part, None)
+            if isinstance(name, str):
+                self.found.add(name.rsplit(".", 1)[-1])
+        super().generic_visit(node)
+
+
+def _look_up(report: SymbolReport, trees: dict[str, tuple[ast.Module, list[str]]], limit: int) -> bool:
+    """
+    Fills in where the report's name is defined and used across the files' syntax trees; whether it's anywhere.
+    """
+    for path, (tree, lines) in trees.items():
+        finder = _NameFinder(path, lines, report.name)
+        finder.visit(tree)
+        report.definitions.extend(finder.definitions)
+        report.total_uses += len(finder.uses)
+        report.uses.extend(finder.uses[: max(0, limit - len(report.uses))])
+    return bool(report.definitions or report.uses)
+
+
+def _spellings(name: str, known: set[str]) -> list[str]:
+    """
+    A dotted name's other spellings in the code, each part in any case: 'orders.LOAD' -> ['Orders.load', 'orders.load']
+    where the code has both Orders and orders. At most _MOST_SPELLINGS.
+    """
+    by_lower: dict[str, list[str]] = {}
+    for word in sorted(known):
+        by_lower.setdefault(word.lower(), []).append(word)
+    parts = [by_lower.get(part.lower(), []) for part in name.split(".")]
+    spelled = (".".join(chosen) for chosen in itertools.product(*parts))
+    return [each for each in itertools.islice(spelled, _MOST_SPELLINGS) if each != name]
+
+
 def _python_files(pkg: CodePackage) -> list[str]:
     return [path for path in source_files(pkg) if path.endswith(".py")]
 
@@ -481,7 +455,8 @@ def find_symbol_in(fn: Function, data: bytes | SourceIndex | None, name: str, *,
     to it, each with the function it's in. `name` is a name ('load_orders') or a dotted one ('Orders.load',
     'store.load_orders'), which a definition matches with its class or module; uses are matched by the last part
     alone, so a common name finds other things of that name too. Reads the package's own .py files with Python's
-    ast module and runs nothing. A runtime that isn't Python, or a container image, gives a note.
+    ast module and runs nothing. A name that isn't there is looked for in any case (the report then holds the real one),
+    and one nothing is called gives the closest names in did_you_mean. A runtime that isn't Python, or a container image, gives a note.
     """
     report = SymbolReport(fn, name.strip())
     if not all(part.isidentifier() for part in report.name.split(".")):
@@ -496,18 +471,27 @@ def find_symbol_in(fn: Function, data: bytes | SourceIndex | None, name: str, *,
         return report
     index = source_index(data)
     texts, report.skipped = _read_texts(index, _python_files(pkg))
+    trees: dict[str, tuple[ast.Module, list[str]]] = {}
     for path, text in texts.items():
         try:
-            tree = index.tree(path, text)
+            trees[path] = index.tree(path, text), text.splitlines()
         except SyntaxError as exc:
             report.skipped.append(f"{path}: Python can't read it (SyntaxError at line {exc.lineno})")
-            continue
-        report.files_read += 1
-        finder = _NameFinder(path, text.splitlines(), report.name)
-        finder.visit(tree)
-        report.definitions.extend(finder.definitions)
-        report.total_uses += len(finder.uses)
-        report.uses.extend(finder.uses[: max(0, limit - len(report.uses))])
+    report.files_read = len(trees)
+    if _look_up(report, trees, limit):
+        return report
+
+    names = _Names()
+    for tree, _ in trees.values():
+        names.visit(tree)
+    known = names.found | {_module_name(path).rsplit(".", 1)[-1] for path in trees}
+    asked = report.name
+    for spelling in _spellings(asked, known):
+        report.name = spelling
+        if _look_up(report, trees, limit):
+            return report
+    report.name = asked
+    report.did_you_mean = close_names(asked.rsplit(".", 1)[-1], known, cutoff=_ALIKE)
     return report
 
 
@@ -516,11 +500,41 @@ _DEFINITION_PATTERNS = {
     ".rb": re.compile(r"^(?P<indent>[ \t]*)(?P<kind>class|module|def)\s+(?P<name>[\w.:?!=]+)"),
     ".js": re.compile(
         r"^(?P<indent>[ \t]*)(?:export\s+(?:default\s+)?)?(?:"
+        r"(?:(?:async|static|public|private|protected|override|get|set)\s+)*"
+        r"(?!(?:if|for|while|switch|catch|with|return|function|super)\b)(?P<method>[\w$]+)\s*\([^()]*\)[^;=()]*\{\s*$|"
         r"(?:async\s+)?(?P<kind>function|class)\s*\*?\s*(?P<name>[\w$]+)"
         r"|(?:const|let|var)\s+(?P<arrow>[\w$]+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>))"),
+    ".go": re.compile(r"^(?P<indent>[ \t]*)(?:(?P<kind>func)\s+(?:\([^)]*\)\s*)?(?P<name>\w+)"
+                      r"|type\s+(?P<arrow>\w+)\s+(?:struct|interface)\b)"),
+    ".rs": re.compile(r"^(?P<indent>[ \t]*)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+|unsafe\s+)*"
+                      r"(?P<kind>fn|struct|enum|trait|impl|mod)\s+(?P<name>\w+)"),
+    ".php": re.compile(r"^(?P<indent>[ \t]*)(?:(?:abstract|final|public|protected|private|static)\s+)*"
+                       r"(?P<kind>function|class|interface|trait)\s+&?(?P<name>\w+)"),
+    ".java": re.compile(
+        r"^(?P<indent>[ \t]*)(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|async|override"
+        r"|virtual|synchronized)\s+)*(?:(?P<kind>class|interface|enum|record|struct)\s+(?P<name>\w+)"
+        r"|(?!(?:return|new|else|throw|await|case|using|import|package)\b)[\w<>\[\],.?]+\s+(?P<arrow>\w+)\s*\([^;]*$)"),
+    ".kt": re.compile(r"^(?P<indent>[ \t]*)(?:(?:public|private|protected|internal|open|override|suspend|data|sealed"
+                      r"|abstract|final|static|inline|case)\s+)*"
+                      r"(?P<kind>fun|func|def|class|object|interface|trait|struct|enum)\s+(?P<name>\w+)"),
 }
 
-_PATTERN_OF_EXTENSION = {".py": ".py", ".rb": ".rb", ".js": ".js", ".mjs": ".js", ".cjs": ".js", ".ts": ".js"}
+_FUNCTION_WORDS = ("def", "func", "fun", "fn")
+
+_JS, _JAVA, _KOTLIN = ".js", ".java", ".kt"
+
+_PATTERN_OF_EXTENSION = {
+    ".py": ".py", ".rb": ".rb", ".go": ".go", ".rs": ".rs", ".php": ".php",
+    **dict.fromkeys((".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx", ".vue"), _JS),
+    **dict.fromkeys((".java", ".cs", ".groovy"), _JAVA), **dict.fromkeys((".kt", ".kts", ".scala", ".swift"), _KOTLIN),
+}
+
+
+def definition_pattern(path: str) -> re.Pattern[str] | None:
+    """
+    The pattern a definition's first line matches in this file's language, or None for a language it doesn't know.
+    """
+    return _DEFINITION_PATTERNS.get(_PATTERN_OF_EXTENSION.get(posixpath.splitext(path)[1].lower(), ""))
 
 
 def _python_entries(body: list[ast.stmt], depth: int, in_class: bool) -> list[OutlineEntry]:
@@ -553,8 +567,8 @@ def _pattern_entries(lines: list[str], pattern: re.Pattern[str]) -> list[Outline
         match = pattern.match(line)
         if not match:
             continue
-        kind = "function" if match.groupdict().get("arrow") else match["kind"].split()[-1]
-        kind = "function" if kind == "def" else kind
+        kind = match["kind"].split()[-1] if match["kind"] else "function"
+        kind = "function" if kind in _FUNCTION_WORDS else kind
         depth = 1 if match["indent"] else 0
         entries.append(OutlineEntry(kind, number, number, depth, _clip(line.strip(), _SIGNATURE_CHARACTERS)))
     return entries
@@ -564,8 +578,8 @@ def file_outline(path: str, text: str, *, tree: ast.Module | None = None) -> Fil
     """
     A file's outline, like an editor's: its classes, functions and methods in order, each with the lines it spans
     and its first line without its body, so a reader can jump to the part it needs instead of reading the file from
-    the top. Python is read with the ast module (tree= one already parsed); JavaScript, TypeScript and Ruby, and
-    Python that doesn't parse, by pattern, which finds where each definition starts. Keeps the first
+    the top. Python is read with the ast module (tree= one already parsed); other languages (JavaScript,
+    TypeScript, Go, Java, C#, ...), and Python that doesn't parse, by pattern, which finds where each definition starts. Keeps the first
     MOST_OUTLINE_ENTRIES. Nothing is run.
     """
     lines = text.splitlines()
@@ -577,11 +591,11 @@ def file_outline(path: str, text: str, *, tree: ast.Module | None = None) -> Fil
             outline.entries, outline.read_by = _python_entries(parsed.body, 0, in_class=False), "ast"
         except SyntaxError as exc:
             outline.note = f"Python can't parse it (SyntaxError at line {exc.lineno}), so it was read by pattern."
-    if not outline.read_by and extension in _PATTERN_OF_EXTENSION:
-        pattern = _DEFINITION_PATTERNS[_PATTERN_OF_EXTENSION[extension]]
+    pattern = definition_pattern(path)
+    if not outline.read_by and pattern is not None:
         outline.entries, outline.read_by = _pattern_entries(lines, pattern), "pattern"
     if not outline.read_by:
-        outline.note = "Outlines are for Python, JavaScript, TypeScript and Ruby files."
+        outline.note = "Outlines are for code: Python, JavaScript, TypeScript, Go, Java, C#, Kotlin, Rust, Ruby or PHP."
     elif not outline.entries:
         outline.note = "It defines no classes or functions."
     if len(outline.entries) > MOST_OUTLINE_ENTRIES:

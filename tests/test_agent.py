@@ -978,13 +978,43 @@ def test_the_agent_reads_code_like_sed_grep_and_a_language_server(core):
     assert tool(core, "function_source")("etl-nightly", file="long.py", lines="650,900")["showing"] == "lines 650-700"
 
     found = tool(core, "search_code")("etl-nightly", "load_orders")
-    assert found["matching_lines"] == 3 and found["files_matched"] == 2 and found["files"] == "its own source files"
+    assert found["matches_found"] == 3 and found["files_matched"] == 2 and found["files"] == "its own source files"
     app, store = found["matches"]
     assert app["file"] == "app.py" and app["matches"] == 2 and "..." in app["lines"]
     assert ">> 8:     orders = load_orders(event)" in app["lines"] and store["file"] == "store.py"
-    assert tool(core, "search_code")("etl-nightly", "load_orders", files="requests/")["matching_lines"] == 1
+    assert tool(core, "search_code")("etl-nightly", "load_orders", files="requests/")["matches_found"] == 1
+    assert app["in"] == {"(module)": [2], "handler": [8]}
     assert "files='*'" in tool(core, "search_code")("etl-nightly", "nowhere")["hint"]
 
+
+def test_the_agents_code_search_forgives_case_and_typos_and_pages(core):
+    core.toolkit("lambda").analyzer._download = lambda url, most: SOURCE
+    search = tool(core, "search_code")
+    assert search("ETL-Nightly", "LOAD_ORDERS")["function"] == "etl-nightly"
+    assert search("etl-nightly", "LOAD_ORDERS")["matches_found"] == 3
+    assert search("etl-nightly", "LOAD_ORDERS", match_case=True)["matches_found"] == 0
+    typo = search("etl-nightly", "load_ordrs")
+    assert typo["matches_found"] == 0 and typo["did_you_mean"][0] == "load_orders" and "did_you_mean" in typo["hint"]
+
+    files = search("etl-nightly", "load_orders", show="files")
+    assert files["matches"] == [{"file": "app.py", "matches": 2}, {"file": "store.py", "matches": 1}]
+    first = search("etl-nightly", "x", files="long.py")
+    assert first["next_start"] == 101 and first["cut_short"]
+    last = search("etl-nightly", "x", files="long.py", start=601)
+    assert last["matches"][0]["matches"] == 100 and "next_start" not in last
+    wide = search("etl-nightly", "x4 =", files="long.py", context=1)
+    assert wide["matches"][0]["lines"] == ["3: x3 = 3", ">> 4: x4 = 4", "5: x5 = 5"]
+    assert search("etl-nightly", "x", show="tree")["error"] == "ValueError"
+
+
+def test_the_agents_symbols_forgive_case_and_typos(core):
+    core.toolkit("lambda").analyzer._download = lambda url, most: SOURCE
+    assert tool(core, "find_symbol")("etl-nightly", "Load_Orders")["definitions"][0]["name"] == "load_orders"
+    assert tool(core, "find_symbol")("etl-nightly", "laod_orders")["did_you_mean"][0] == "load_orders"
+
+
+def test_the_agent_finds_a_name_like_a_language_server(core):
+    core.toolkit("lambda").analyzer._download = lambda url, most: SOURCE
     symbol = tool(core, "find_symbol")("etl-nightly", "load_orders")
     assert symbol["definitions"] == [{"name": "load_orders", "kind": "function", "file": "store.py", "line": 12,
                                       "end_line": 14, "signature": "def load_orders(event)",
@@ -1016,7 +1046,7 @@ def test_the_agent_follows_an_error_to_the_end_of_a_production_sized_file(core):
     few = tool(core, "search_code")("etl-nightly", "apply_discount")
     assert any(not line.startswith(">>") for match in few["matches"] for line in match["lines"])
     many = tool(core, "search_code")("etl-nightly", "RATE")
-    assert many["matching_lines"] > 100 and many["more_matches"] == many["matching_lines"] - 100
+    assert many["matches_found"] > 100 and many["more_matches"] == many["matches_found"] - 100
     assert all(line.startswith(">>") or line == "..." for match in many["matches"] for line in match["lines"])
 
 
@@ -1078,7 +1108,7 @@ def test_source_lines_hide_secrets():
 
 def test_a_missing_function_lists_close_names(core):
     out = tool(core, "function_errors")("etl-nightlyy", since="1h")
-    assert out["error"] == "No function 'etl-nightlyy' in us-east-1. Names are case-sensitive."
+    assert out["error"] == "No function 'etl-nightlyy' in us-east-1."
     assert out["close_names"] == ["etl-nightly"]
 
 
@@ -1257,8 +1287,8 @@ def test_s3_tools_read_buckets_folders_and_files_but_never_their_contents(bucket
     assert listing["folders"] == ["incoming/"] and [f["key"] for f in listing["files_newest_first"]] == ["README.md"]
 
     files = tool(core, "find_files")("s3://acme-raw/incoming/", match="*.csv", since="1h")
-    assert files["matched"] == 2 and files["scanned"] == 3 and files["cut_short"] is False
-    assert {f["key"] for f in files["newest_first"]} == {"incoming/orders-1.csv", "incoming/orders-big.csv"}
+    assert files["matched"] == 3 and files["scanned"] == 3 and files["cut_short"] is False
+    assert {f["key"] for f in files["newest_first"]} == {"incoming/orders-1.csv", "incoming/orders-big.csv", "incoming/orders-2.CSV"}
     assert next(f for f in files["newest_first"] if f["key"].endswith("big.csv"))["multipart"] is True
     assert files["window"]["hours"] == 1.0
 

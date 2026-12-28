@@ -21,8 +21,6 @@ executions; an execution's input and output are cut to _DATA_CHARS and its Lambd
 
 from __future__ import annotations
 
-import difflib
-import fnmatch
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -30,6 +28,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, human_money
+from ..._kit.names import close_names, matches_name
 from ..._kit.text import _clip
 from ..budget import Budget
 from ..results import _window, _with_permissions, clamp_count, hide_secrets, model_findings, share_pct
@@ -494,13 +493,13 @@ AWS Step Functions
         whole days (days=), from CloudWatch: started, succeeded, failed, timed out, aborted and throttled, the share that
         didn't succeed, the average run time, the Lambda functions each calls, the estimated monthly cost, and the
         region's findings. The ones that failed the most come first. Start here for "which workflow is failing".
-        match: a name glob like 'order-*'. days: 1 to 90.
+        match: part of a name, or a glob like 'order-*'. days: 1 to 90.
         """
         core = self.analyzer
         overview = core.overview(days=_days(days))
         pattern = str(match or "").strip().lower()
         if pattern:
-            overview.machines = [m for m in overview.machines if fnmatch.fnmatch(m.name.lower(), pattern)]
+            overview.machines = [m for m in overview.machines if matches_name(m.name, pattern)]
         out = summarize_state_machines(overview, core.prices)
         self._count_cloudwatch(overview.metrics_read)
         failing = [r for r in out["state_machines"] if _unsuccessful(r)]
@@ -653,7 +652,7 @@ AWS Step Functions
             names = []
         what = "execution" if _error_code(exc) == "ExecutionDoesNotExist" else "state machine"
         return {"error": f"No {what} {wanted!r} in {self.analyzer.region}. State machines are regional.",
-                "close_names": difflib.get_close_matches(wanted.split("/")[0], names, n=3, cutoff=0.5),
+                "close_names": close_names(wanted.split("/")[0], names),
                 "hint": "Use one of close_names, find_state_machines to list them, or list_executions for an "
                         "execution's name."}
 

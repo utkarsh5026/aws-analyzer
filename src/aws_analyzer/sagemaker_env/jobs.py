@@ -14,6 +14,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.days import day_end
 from .._kit.errors import _Hint, _error_code, _error_name
 from .._kit.fmt import _utcnow, parse_time
+from .._kit.names import close_names, same_name
 
 from .models import (
     Billable, EndpointReport, EndpointUse, HostLog, PipelineInfo, PipelineRun, PipelinesReport, RunningReport,
@@ -34,6 +35,7 @@ _DAY = 86400
 _METRIC_QUERIES = 500
 
 _PAGE = 100
+_CLOSE_JOBS = 5
 
 
 def _not_found(exc: ClientError) -> bool:
@@ -105,13 +107,27 @@ class _JobReads:
         return report
 
     def _close_training_names(self, name: str) -> list[str]:
-        words = [w for w in name.replace("_", "-").split("-") if len(w) >= 3][:1] or [name[:8]]
+        """
+        The training jobs a mistyped name was probably meant to be: among the newest that hold its first word, as
+        typed or in lower case (SageMaker tells them apart), else among the newest of all.
+        """
+        word = next((w for w in name.replace("_", "-").split("-") if len(w) >= 3), name[:8])
+        for asked in dict.fromkeys([word, word.lower()]):
+            found = self._newest_training_names(NameContains=asked)
+            if found:
+                return close_names(name, found, n=_CLOSE_JOBS)
+        return close_names(name, self._newest_training_names(), n=_CLOSE_JOBS)
+
+    def _newest_training_names(self, **which: str) -> list[str]:
+        """
+        The newest page of training job names; [] when they can't be listed.
+        """
         try:
-            page = self.client.list_training_jobs(NameContains=words[0], MaxResults=_PAGE, SortBy="CreationTime",
-                                                  SortOrder="Descending")
+            page = self.client.list_training_jobs(MaxResults=_PAGE, SortBy="CreationTime", SortOrder="Descending",
+                                                  **which)
         except (ClientError, BotoCoreError):
             return []
-        return [s["TrainingJobName"] for s in page.get("TrainingJobSummaries", [])][:5]
+        return [s["TrainingJobName"] for s in page.get("TrainingJobSummaries", [])]
 
     def training_logs(self, name: str, *, lines: int = LOG_LINES, most: int = MOST_HOSTS) -> list[HostLog]:
         """
@@ -149,6 +165,9 @@ class _JobReads:
             if not _not_found(exc):
                 raise
             close = self._close_training_names(name)
+            real = same_name(name, close)
+            if real not in (None, name):
+                return self.training_job(real, logs=logs, lines=lines)
             names = f" Close names: {', '.join(close)}." if close else ""
             raise _Hint(f"There's no training job named {name} in {self.region}.{names} training_jobs() lists "
                         "the recent ones.") from None
@@ -285,7 +304,7 @@ class _JobReads:
                 raise _Hint(f"Pipeline {pipeline} has {len(history)} recent runs; pick 0 to {len(history) - 1}.")
             return history[index].arn
         for item in history:
-            if run in (item.name, item.arn.rsplit("/", 1)[-1]):
+            if run.lower() in (item.name.lower(), item.arn.rsplit("/", 1)[-1].lower()):
                 return item.arn
         raise _Hint(f"Pipeline {pipeline} has no recent run named {run}; pipelines() shows its runs.")
 
@@ -295,7 +314,30 @@ class _JobReads:
         except ClientError as exc:
             if not _not_found(exc):
                 raise
-            raise _Hint(f"There's no pipeline named {pipeline} in {self.region}; pipelines() lists them.") from None
+            close = close_names(pipeline, self._pipeline_names())
+            hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
+            raise _Hint(f"There's no pipeline named {pipeline} in {self.region}.{hint} pipelines() lists them.") from None
+
+    def _pipeline_names(self) -> list[str]:
+        """
+        Every pipeline's name in the region; [] when they can't be listed.
+        """
+        try:
+            return [p["PipelineName"] for p in self._paginate("list_pipelines", "PipelineSummaries")]
+        except (ClientError, BotoCoreError):
+            return []
+
+    def _named_pipeline(self, pipeline: str) -> tuple[str, list[Any]]:
+        """
+        A pipeline named in any case, by its real name, and its recent runs.
+        """
+        try:
+            return pipeline, self._pipeline_history(pipeline)
+        except _Hint:
+            real = same_name(pipeline, self._pipeline_names())
+            if real in (None, pipeline):
+                raise
+        return real, self._pipeline_history(real)
 
     def pipeline_run(self, pipeline: str, run: str | int | None = None) -> PipelineRun:
         """
@@ -303,7 +345,7 @@ class _JobReads:
         its status and failure reason, and every step in the definition with how it went, the job it started and
         the steps it waited for. Sections that couldn't be read are in `errors`.
         """
-        history = self._pipeline_history(pipeline)
+        pipeline, history = self._named_pipeline(pipeline)
         arn = self._pick_run(pipeline, run, history)
         result = PipelineRun(pipeline, arn, runs=history)
         try:

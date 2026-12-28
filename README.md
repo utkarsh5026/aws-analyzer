@@ -34,7 +34,7 @@ uvx aws-analyzer serve
 
 - **Says why, not only that.** Hundreds of error lines become a few causes, each with the failing line, what it means and what to change.
 - **Watches while you do something else.** Put functions, queues, workflows, tables and APIs on one wall, and hear about it when one fails or finishes.
-- **Answers questions.** Ask "Which Lambda failed last night?" and an agent reads your account to answer, on the model you pick. Ask for a CSV or JSON and every value in it is checked against what was read. In the browser, turn an answer into a designed page to share.
+- **Answers questions.** Ask "Which Lambda failed last night?" and an agent reads your account to answer, on the model you pick. Ask for a CSV or JSON and every value in it is checked against what was read. Upper and lower case never matter, and a mistyped name gets the closest real one. In the browser, turn an answer into a designed page to share.
 - **Puts a price on it.** Estimated monthly costs, and what a change would save, with the prices used.
 - **Only reads.** A fix is a command to copy. The few buttons that run something say so, and [need permissions you can leave out](https://utkarsh5026.github.io/aws-analyzer/app/permissions.html#writes).
 

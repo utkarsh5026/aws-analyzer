@@ -162,3 +162,11 @@ def test_the_values_of_environment_variables_are_dropped_where_theyre_read(core)
     facts = core.service("prod/email-sender")
     assert "SMTP_PASSWORD" in facts.definition.containers[0].env_names
     assert "never-shown-anywhere" not in repr(facts)
+
+
+def test_a_service_in_another_case_is_found_and_a_typo_gets_the_closest(core):
+    assert core.service("PROD/Email-Sender").service.name == "email-sender"
+    with pytest.raises(_Hint, match="Did you mean 'prod/checkout-api'"):
+        core.service("prod/checkout-apo")
+    with pytest.raises(_Hint, match="Did you mean 'prod/checkout-api'"):
+        core.service("prd/checkout-api")

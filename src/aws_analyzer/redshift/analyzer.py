@@ -18,6 +18,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import hours_window
 from .._kit.errors import _error_name, _Hint
 from .._kit.fmt import _utcnow
+from .._kit.names import close_names, did_you_mean
 from .analysis.parsing import parse_advice, parse_cluster, parse_event, parse_limits, parse_workgroup
 from .helpers import CLUSTER, WAREHOUSE_KINDS, SERVERLESS, WarehouseRef, parse_warehouse_ref
 from .models import (
@@ -266,12 +267,15 @@ class RedshiftAnalyzer(_BaseAnalyzer):
     def _find(self, ref: str, errors: dict[str, str]) -> Warehouse:
         named = parse_warehouse_ref(ref)
         reads = {CLUSTER: self._clusters, SERVERLESS: lambda: self._workgroups(errors)}
+        wanted, names = named.name.lower(), []
         for kind in (named.kind,) if named.kind else WAREHOUSE_KINDS:
             for warehouse in reads[kind]():
-                if warehouse.name == named.name or (named.kind and warehouse.arn.endswith(f"/{named.name}")):
+                names.append(warehouse.name)
+                if warehouse.name.lower() == wanted or (named.kind and warehouse.arn.lower().endswith(f"/{wanted}")):
                     return warehouse
         what = {CLUSTER: "cluster", SERVERLESS: "Serverless workgroup"}.get(named.kind, "cluster or workgroup")
-        raise _Hint(f"There's no Redshift {what} called {named.name} in {self.region}.")
+        raise _Hint(f"There's no Redshift {what} called {named.name} in {self.region}."
+                    f"{did_you_mean(close_names(named.name, names))}")
 
     def warehouse(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None) -> WarehouseFacts:
         """

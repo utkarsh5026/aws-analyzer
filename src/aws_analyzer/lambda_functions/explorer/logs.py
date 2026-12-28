@@ -921,8 +921,7 @@ class _LogsTab:
         if problem:
             return runs
         if words is not None:
-            return [r for r in runs if words.matches([r.request_id or "", *(e.message for e in r.events)],
-                                                      ignore_case=True)]
+            return [r for r in runs if words.matches([r.request_id or "", *(e.message for e in r.events)])]
         phrase = _phrase(self._log_query)
         if not phrase:
             return runs
@@ -1031,8 +1030,8 @@ class _LogsTab:
         if self.found is not None:
             what = (f"matches {self._searched!r}" if _words_of(self._searched)[0] is not None
                     else f"has a line with {self._searched!r}")
-            return (f"No run in {self._range_text()} {what}. Pick a longer time range, or check the spelling: "
-                    "CloudWatch's search is case-sensitive.")
+            return (f"No run in {self._range_text()} {what}. Pick a longer time range, or check the spelling "
+                    "(upper and lower case are the same).")
         if self._source_runs():
             return "No run matches. Clear the search, or pick All runs above."
         if page.latest is not None:

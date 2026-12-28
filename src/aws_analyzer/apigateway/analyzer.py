@@ -8,7 +8,6 @@ for the web page's Test tab), and never changes one.
 
 from __future__ import annotations
 
-import difflib
 import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -19,6 +18,8 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import day_end
 from .._kit.errors import _error_code, _Hint, _NotThere
 from .._kit.fmt import _as_count, _utcnow, parse_time
+from .._kit.logfilter import any_case_pattern, holds_text
+from .._kit.names import close_names, same_name
 
 from .helpers import parse_api_ref
 from .models import (
@@ -205,7 +206,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
 
     def resolve(self, ref: str) -> Api:
         """
-        An API (as listed) from its name, ID, 'name/stage', invoke URL or console link; an unknown one raises _NotThere
+        An API (as listed) from its name (in any case), ID, 'name/stage', invoke URL or console link; an unknown one raises _NotThere
         with the closest names.
         """
         wanted, _ = parse_api_ref(ref)
@@ -216,7 +217,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         if found is not None:
             return found
         names = [a.name for a in self._listed or []]
-        close = difflib.get_close_matches(wanted, names, n=3, cutoff=0.5)
+        close = close_names(wanted, names)
         hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
         raise _NotThere(f"No API named {wanted!r} in {self.region}.{hint} apis() lists them.")
 
@@ -441,23 +442,27 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         until: Any = None,
         limit: Any = 5_000,
         pattern: str | None = None,
+        search: str | None = None,
         progress: Callable[..., None] | None = None,
     ) -> CallPage:
         """
         The calls a stage's access log recorded from `since` to `until`, newest first: at most the newest `limit`
-        lines (page.truncated says when there were more), matching a CloudWatch Logs filter pattern when one is
-        given ('"c1f08a2e"', '{ $.status = "504" }'). A stage without an access log gives an empty page with a note.
+        lines (page.truncated says when there were more), those that hold the text search=, in any case, or match
+        pattern=, a CloudWatch Logs filter pattern ('{ $.status = "504" }'). A stage without an access log gives an empty page with a note.
         """
         api, chosen = self._api_stage(ref, stage)
         start = parse_time(since) or _utcnow() - timedelta(days=1)
         end = parse_time(until) or _utcnow()
+        text = str(search or "").strip()
         return self._logged_calls(CallPage(api, chosen, since=start, until=end),
-                                  _as_count(limit, "limit") or _SLICE_CAP, pattern, progress)
+                                  _as_count(limit, "limit") or _SLICE_CAP,
+                                  any_case_pattern([text]) if text else pattern, progress, search=text)
 
     def _logged_calls(self, page: CallPage, limit: int, pattern: str | None = None,
-                      progress: Callable[..., None] | None = None) -> CallPage:
+                      progress: Callable[..., None] | None = None, *, search: str = "") -> CallPage:
         """
-        Fills a page with the calls its stage's access log recorded in its window, or why there are none to read.
+        Fills a page with the calls its stage's access log recorded in its window (whose line holds `search`), or why
+        there are none to read.
         """
         chosen = page.stage
         if chosen is None or not chosen.has_access_log:
@@ -467,7 +472,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         log_format = read_format(chosen.access_log_format)
         page.fields = set(log_format.fields)
         events, page.truncated = self._read_lines(chosen.access_log_group, page.since, page.until,
-                                                  limit, pattern, progress)
+                                                  limit, pattern, progress, search)
         for event in events:
             when = datetime.fromtimestamp(event["timestamp"] / 1000, tz=timezone.utc)
             call = parse_access_line(event.get("message", ""), when, log_format)
@@ -499,7 +504,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         return api, chosen
 
     def _read_lines(self, group: str, start: datetime, end: datetime, limit: int, pattern: str | None,  # noqa: PLR0913
-                    progress: Callable[..., None] | None) -> tuple[list[dict[str, Any]], bool]:
+                    progress: Callable[..., None] | None, search: str = "") -> tuple[list[dict[str, Any]], bool]:
         """
         A log group's newest `limit` lines from start to end: read backwards in slices that double, so a busy log's
         newest lines are the ones kept.
@@ -508,7 +513,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         slice_end, width = end, _FIRST_SLICE
         while slice_end > start and len(kept) < limit:
             slice_start = max(start, slice_end - width)
-            lines = self._filter(group, slice_start, slice_end, pattern)
+            lines = self._filter(group, slice_start, slice_end, pattern, search)
             kept = lines[-(limit - len(kept)):] + kept if lines else kept
             if progress is not None:
                 progress(len(kept))
@@ -517,7 +522,8 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
             slice_end, width = slice_start, width * 2
         return kept, slice_end > start
 
-    def _filter(self, group: str, start: datetime, end: datetime, pattern: str | None) -> list[dict[str, Any]]:
+    def _filter(self, group: str, start: datetime, end: datetime, pattern: str | None,
+                search: str = "") -> list[dict[str, Any]]:
         params: dict[str, Any] = {"logGroupName": group, "startTime": int(start.timestamp() * 1000),
                                   "endTime": int(end.timestamp() * 1000)}
         if pattern:
@@ -525,7 +531,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         lines: list[dict[str, Any]] = []
         while len(lines) < _SLICE_CAP:
             answer = self._logs().filter_log_events(**params)  # read-only: FilterLogEvents reads log lines
-            lines += answer.get("events", [])
+            lines += [line for line in answer.get("events", []) if holds_text(line.get("message", ""), search)]
             if not answer.get("nextToken"):
                 break
             params["nextToken"] = answer["nextToken"]
@@ -632,8 +638,8 @@ def _find(apis: list[Api], wanted: str) -> Api | None:
     by_id = next((a for a in apis if a.id == wanted), None)
     if by_id is not None:
         return by_id
-    named = [a for a in apis if a.name == wanted]
-    return named[0] if named else None
+    real = same_name(wanted, [a.name for a in apis])
+    return next((a for a in apis if a.name == real), None)
 
 
 def _add_metric(numbers: ApiNumbers, field_name: str, result: dict[str, Any], start: datetime) -> None:

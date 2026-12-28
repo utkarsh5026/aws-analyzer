@@ -15,7 +15,8 @@ import { B_NOTE, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { FileIcon } from "../s3/FileIcon";
 import { useRead } from "../useRead";
-import { codeRoute, go, REGEX_ON, searchAddress } from "./codeLinks";
+import { CloseWords } from "./CloseWords";
+import { CASE_ON, codeRoute, go, REGEX_ON, searchAddress } from "./codeLinks";
 
 const CODE_LIBRARY = "aa-code-library tw:text-muted";
 const CODE_ROW = [
@@ -60,6 +61,8 @@ const CODE_HITS = [
   "aa-code-hits tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-1 tw:[&_h3]:[font:600_.82rem_var(--mono)]",
   "tw:[&_h3]:[overflow-wrap:anywhere]",
 ].join(" ");
+
+const CODE_WITHIN = "aa-code-within tw:m-0 tw:mb-0.5 tw:text-muted tw:[font:.74rem_var(--mono)]";
 
 const MOST_ROWS = 400;
 const INDENT_EM = 1.1;
@@ -183,10 +186,12 @@ export function FileTree({ name, args, page, shown, warned }: TreeProps) {
 export function SearchBox({ name, args }: { name: string; args: Record<string, string> }) {
   const [text, setText] = useState(args.q ?? "");
   const [regex, setRegex] = useState(args.regex === REGEX_ON);
+  const [matchCase, setMatchCase] = useState(args.case === CASE_ON);
   useEffect(() => setText(args.q ?? ""), [args.q]);
   const submit = (event: Event) => {
     event.preventDefault();
-    go(codeRoute(name, args, { q: text.trim(), regex: regex ? REGEX_ON : "", line: "" }));
+    const options = { regex: regex ? REGEX_ON : "", case: matchCase ? CASE_ON : "" };
+    go(codeRoute(name, args, { q: text.trim(), ...options, line: "" }));
   };
   return (
     <form class={CODE_SEARCH} onSubmit={submit}>
@@ -197,7 +202,16 @@ export function SearchBox({ name, args }: { name: string; args: Record<string, s
         value={text}
         onInput={(event) => setText(event.currentTarget.value)}
       />
-      <label class={QUIET} title="Read the search as a Python regular expression ((?i) first ignores case)">
+      <label class={QUIET} title="Match case: tell upper from lower case letters">
+        <input
+          type="checkbox"
+          aria-label="Match case"
+          checked={matchCase}
+          onChange={(event) => setMatchCase(event.currentTarget.checked)}
+        />{" "}
+        Aa
+      </label>
+      <label class={QUIET} title="Read the search as a Python regular expression; it can run over several lines">
         <input type="checkbox" checked={regex} onChange={(event) => setRegex(event.currentTarget.checked)} /> .*
       </label>
       <button type="submit">Search</button>
@@ -209,7 +223,7 @@ function MatchLines({ match }: { match: CodeMatch }) {
   return (
     <ol class={CODE_CONTEXT}>
       {match.context.map(([number, text]) => (
-        <li key={number} class={number === match.line ? "aa-on" : ""}>
+        <li key={number} class={number >= match.line && number <= match.end_line ? "aa-on" : ""}>
           <span class={CODE_N}>{number}</span>
           <span class={CODE_TEXT}>{text}</span>
         </li>
@@ -219,7 +233,7 @@ function MatchLines({ match }: { match: CodeMatch }) {
 }
 
 function searchSummary(page: SearchPage): string {
-  const lines = `${page.total.toLocaleString("en-US")} line${page.total === 1 ? "" : "s"}`;
+  const lines = `${page.total.toLocaleString("en-US")} match${page.total === 1 ? "" : "es"}`;
   const files = `${page.files_matched} file${page.files_matched === 1 ? "" : "s"}`;
   return `${lines} in ${files}, of the ${page.files_searched} of its own files read`;
 }
@@ -227,8 +241,9 @@ function searchSummary(page: SearchPage): string {
 /** The lines the address's search found, by file, each opening its file on that line. */
 export function SearchResults({ name, args }: { name: string; args: Record<string, string> }) {
   const pattern = args.q ?? "";
-  const read = useRead<SearchPage>(searchAddress(name, pattern, args.regex === REGEX_ON));
+  const read = useRead<SearchPage>(searchAddress(name, args));
   const page = read.data;
+  const searchFor = (word: string) => codeRoute(name, args, { q: word, regex: "", case: "" });
   return (
     <section
       class="aa-code-results tw:flex tw:flex-col tw:gap-2.5 tw:text-[.84rem]"
@@ -236,13 +251,14 @@ export function SearchResults({ name, args }: { name: string; args: Record<strin
     >
       <p class="aa-code-results-head tw:flex tw:flex-wrap tw:justify-between tw:gap-1.5 tw:m-0">
         <span>{page ? searchSummary(page) : `Searching for “${pattern}”…`}</span>
-        <a href={codeRoute(name, args, { q: "", regex: "" })}>
+        <a href={codeRoute(name, args, { q: "", regex: "", case: "" })}>
           <Icon of={X} />
           Back to the files
         </a>
       </p>
       {read.error ? <SmallTrouble class={STATUS}>{read.error}</SmallTrouble> : null}
       {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
+      {page ? <CloseWords words={page.did_you_mean} to={searchFor} /> : null}
       {page && page.total > page.matches.length ? (
         <p class={QUIET}>{`Showing the first ${page.matches.length}: search for something longer to narrow it.`}</p>
       ) : null}
@@ -257,6 +273,7 @@ export function SearchResults({ name, args }: { name: string; args: Record<strin
                   class="aa-code-hit tw:block tw:mb-1.5 tw:text-inherit tw:no-underline"
                   href={codeRoute(name, args, { file: match.file, line: String(match.line), symbol: "" })}
                 >
+                  {match.within ? <p class={CODE_WITHIN}>{`in ${match.within}`}</p> : null}
                   <MatchLines match={match} />
                 </a>
               ))}

@@ -249,3 +249,9 @@ def test_the_sql_to_copy_only_reads():
         questions = sql_questions(_database(engine=engine))
         assert questions and all(each.sql.lower().startswith(("select", "show")) for each in questions)
     assert sql_questions(_database(engine="oracle-ee")) == []
+
+
+def test_a_database_in_another_case_is_found_and_a_typo_gets_the_closest(core):
+    assert core.database("ORDERS-DB").database.name == "orders-db"
+    with pytest.raises(_Hint, match="Did you mean 'orders-db'"):
+        core.database("ordrs-db")

@@ -4,12 +4,12 @@ DynamoDBExplorer, the DynamoDB explorer window, and explore() to open it.
 
 from __future__ import annotations
 
-import difflib
 from typing import Any
 
 from ..._kit.blocks import _Note
 from ..._kit.errors import _error_name, _why
 from ..._kit.fmt import _plural, human_money, human_size
+from ..._kit.names import close_names, same_name
 from ..._kit.text import _esc
 from ..._kit.themes import _theme_css, _theme_name
 from ..._kit.window import _Explorer, _class_if, _for_window, _skeleton, _window_errors
@@ -285,19 +285,20 @@ class DynamoDBExplorer(_TablesTab, _ItemsTab, _SchemaTab, _FocusReads, _Explorer
 
     def _known_table(self, name: str) -> str:
         """
-        A table the window read, by its name; a name it doesn't know raises ValueError with the closest ones.
+        A table the window read, by its name in any case; a name it doesn't know raises ValueError with the closest ones.
         """
-        if name in self.reports:
-            return name
+        real = same_name(name, self.reports)
+        if real is not None:
+            return real
         raise ValueError(self._not_found_text(name))
 
     def _not_found_text(self, name: str) -> str:
         names = list(self.reports)
-        close = [n for n in names if n.lower() == name.lower()] or difflib.get_close_matches(name, names, n=3)
+        close = close_names(name, names)
         text = f"No table {name!r} in {self.core.region}"
         if close:
-            return f"{text}. Did you mean {' or '.join(map(repr, close))}? Names are case-sensitive."
-        return f"{text} (names are case-sensitive, and tables are regional)."
+            return f"{text}. Did you mean {' or '.join(map(repr, close))}?"
+        return f"{text} (tables are regional)."
 
     def _open_table(self, name: str, *, reopen: bool = False) -> None:
         """
