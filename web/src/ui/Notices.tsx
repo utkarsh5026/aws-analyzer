@@ -1,21 +1,31 @@
 /**
  * The corner, where Nim tells what happened out of sight: a command that finished or failed on another tab, something
  * you started that ended (a call, an execution, an answer), and a watched thing that started failing or came back
- * (watch/WatchMarks.tsx). Good news goes by itself after a few seconds, a failure stays until it's looked at, and all of
- * it is kept behind the bell (notifications/Bell.tsx).
+ * (watch/WatchMarks.tsx). Nim is there for each, and takes it as it deserves (lib/cornerNews.ts). Good news goes by
+ * itself after a few seconds, a failure stays until it's looked at, and all of it is kept behind the bell
+ * (notifications/Bell.tsx).
  */
 
 import { ArrowRight, X } from "lucide-preact";
 import type { Notification } from "../api/notifications";
-import type { Mood } from "../lib/nim";
+import {
+  newsOfCommand,
+  newsOfStarted,
+  newsOfWatched,
+  newsThatMatters,
+  type Reaction,
+  reactionTo,
+} from "../lib/cornerNews";
 import { duration } from "../lib/progress";
 import { dismissTold, isBellOpen, markRead, toldNow } from "../notifications";
-import { catalog } from "../state";
-import { dismissNotice, NOTICE_SECONDS, type Notice, notices } from "../tabActivity";
+import { catalog, mascotShown } from "../state";
+import { dismissNotice, type Notice, notices } from "../tabActivity";
 import { watchNotices } from "../watch";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
+import { useNotices } from "./motion";
 import { LiveNim } from "./nim/LiveNim";
+import { MoodIcon } from "./nim/MoodIcon";
 import { NOTICE, NOTICE_GO, NOTICE_TEXT } from "./noticeLook";
 import { WatchNotices } from "./watch/WatchMarks";
 
@@ -54,7 +64,6 @@ function NoticeCard({ notice }: { notice: Notice }) {
       <button type="button" class={GHOST} aria-label="Dismiss" onClick={close}>
         <Icon of={X} alone />
       </button>
-      <span class="aa-notice-time" style={{ "--aa-lasts": `${NOTICE_SECONDS}s` }} aria-hidden="true" />
     </li>
   );
 }
@@ -67,7 +76,7 @@ function ToldCard({ news }: { news: Notification }) {
     markRead([news.id]);
   };
   return (
-    <li class={`${NOTICE} aa-told${isBad ? " aa-bad" : ""}`}>
+    <li class={`${NOTICE} aa-told-card${isBad ? " aa-bad" : ""}`}>
       <div class={NOTICE_TEXT}>
         <strong>{news.title}</strong>
         {news.more ? <span class="tw:line-clamp-2 tw:[overflow-wrap:anywhere]">{news.more}</span> : null}
@@ -83,37 +92,48 @@ function ToldCard({ news }: { news: Notification }) {
   );
 }
 
-/** Nim beside the notices, in the weather of the worst of them; null when there are none. */
-function moodOfNotices(): Mood | null {
-  const tones = [
-    ...toldNow.value.map((each) => each.tone),
-    ...watchNotices.value.map((each) => each.tone),
-    ...notices.value.map((each) => (each.state === "failed" ? "bad" : "ok")),
-  ];
-  if (!tones.length) return null;
-  return tones.includes("bad") ? "flopped" : "cheering";
+/** Nim beside the notices, taking the news that matters most; a plain icon while the mascot is off. */
+function CornerNim({ reaction, news }: { reaction: Reaction; news: string }) {
+  const { mood, gesture } = reaction;
+  if (!mascotShown.value) return <MoodIcon mood={mood || "napping"} />;
+  return (
+    <LiveNim key={mood} mood={mood} size={NIM_PX} isTold={mood === "relieved"} greeting={{ key: news, gesture }} />
+  );
+}
+
+/** The notices as a list. */
+function NoticeList() {
+  return (
+    <ul class={NOTICES} aria-live="polite" aria-label="Notices">
+      <WatchNotices />
+      {toldNow.value.map((news) => (
+        <ToldCard key={news.id} news={news} />
+      ))}
+      {notices.value.map((notice) => (
+        <NoticeCard key={notice.id} notice={notice} />
+      ))}
+    </ul>
+  );
 }
 
 /** The corner: Nim, and what it has to tell as cards beside it, while the bell's list is shut. */
 export function Notices() {
-  if (isBellOpen.value) return null;
-  const mood = moodOfNotices();
+  const showing = isBellOpen.value
+    ? []
+    : [
+        ...toldNow.value.map(newsOfStarted),
+        ...watchNotices.value.map(newsOfWatched),
+        ...notices.value.map(newsOfCommand),
+      ];
+  const corner = useNotices(showing.map((news) => news.key).join("\n"), ".aa-notice, .aa-notices-nim");
+  const news = newsThatMatters(showing);
+  if (!news) return null;
   return (
-    <div class={CORNER}>
-      {mood === null ? null : (
-        <span class="aa-notices-nim tw:flex-none tw:mb-1 tw:[pointer-events:auto] tw:motion-safe:[animation:aa-pop_.3s_ease]">
-          <LiveNim key={mood} mood={mood} size={NIM_PX} isTalking={false} />
-        </span>
-      )}
-      <ul class={NOTICES} aria-live="polite" aria-label="Notices">
-        <WatchNotices />
-        {toldNow.value.map((news) => (
-          <ToldCard key={news.id} news={news} />
-        ))}
-        {notices.value.map((notice) => (
-          <NoticeCard key={notice.id} notice={notice} />
-        ))}
-      </ul>
+    <div ref={corner} class={CORNER}>
+      <span class="aa-notices-nim tw:flex-none tw:mb-1 tw:[pointer-events:auto]">
+        <CornerNim reaction={reactionTo(news)} news={news.key} />
+      </span>
+      <NoticeList />
     </div>
   );
 }

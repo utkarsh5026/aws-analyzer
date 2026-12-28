@@ -104,6 +104,8 @@ Nim sums it up and says where to start; a question under it is answered from the
 
 - **While it runs**, a dot on the bell says so, and *Under way* in its list shows for how long.
 - **When it ends**, Nim says so in the corner of whatever page you're on. Not if you stayed and saw it end.
+- **How Nim stands says what kind of news it is**: a small wave for something that finished, a bug in a jar for what's back to normal, a question sign when the agent needs your choice, a warning sign for a failure, a padlock for a missing permission. Then it stands still.
+- **Good news goes by itself** after 8 to 10 seconds, but not while you're pointing at it. A failure stays until you close it or look at it.
 - **Needs you** comes first: what failed and you haven't looked at, and what's still failing.
 - **A watched thing that fails and recovers is one line**, with how long it lasted.
 - **Ask the agent why**, on a failure, asks the agent about that function, state machine, queue or API.
