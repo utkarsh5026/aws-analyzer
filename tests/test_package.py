@@ -115,3 +115,14 @@ def test_each_analyzer_loads_alone():
         allowed |= {shared for shared, users in SHARED.items() if module in users}
         others = {name.split(".")[1] for name in loaded if name.startswith("aws_analyzer.")} - allowed
         assert not others, f"importing aws_analyzer.{module} also loads {', '.join(sorted(others))}"
+
+
+def test_the_tests_sessions_share_the_service_definitions_they_read():
+    """
+    tests/conftest.py makes botocore's loaders share one cache: without it the whole suite needs many GB of memory.
+    """
+    import boto3
+
+    first, second = (boto3.Session().client("sqs", region_name="us-east-1") for _ in range(2))
+    first_shape, second_shape = (client.meta.service_model._service_description for client in (first, second))
+    assert first_shape is second_shape
