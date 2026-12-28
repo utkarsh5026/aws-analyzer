@@ -11,7 +11,7 @@ import re
 import time
 from typing import Callable, Iterable
 
-from ..._kit.names import near_words
+from ..._kit.names import name_words, near_words
 
 from ..models import CodeMatch, CodeSearch, Function
 from .package import read_package
@@ -57,6 +57,13 @@ def _compiled(pattern: str, *, regex: bool, match_case: bool) -> re.Pattern[str]
         return re.compile(source, re.MULTILINE | (re.NOFLAG if match_case else re.IGNORECASE))
     except re.error as exc:
         raise ValueError(f"{pattern!r} isn't a regular expression Python reads: {exc}") from None
+
+
+def check_pattern(pattern: str, *, regex: bool = False, match_case: bool = False) -> None:
+    """
+    Raises the ValueError a search would for a text or regular expression it can't take, before any code is read.
+    """
+    _compiled(pattern, regex=regex, match_case=match_case)
 
 
 def _spans_over_lines(compiled: re.Pattern[str], lines: list[str], taken: set[int], give_up: float) -> list[Span]:
@@ -131,12 +138,26 @@ def search_package(fn: Function, data: bytes | SourceIndex | None, pattern: str,
     run. It keeps the first _KEPT_MATCHES matches and counts the rest; when there are none, did_you_mean holds the
     code's words spelled like the ones searched for. `data` is the package's bytes or their SourceIndex.
     """
+    search, words = search_words(fn, data, pattern, regex=regex, files=files, match_case=match_case, context=context)
+    if not search.total:
+        search.did_you_mean = near_words(pattern, words)
+    return search
+
+
+def search_words(fn: Function, data: bytes | SourceIndex | None, pattern: str, *,  # noqa: PLR0913
+                 regex: bool = False, files: str | None = None, match_case: bool = False,
+                 context: int = CONTEXT_LINES, most: int = _KEPT_MATCHES) -> tuple[CodeSearch, list[str]]:
+    """
+    search_package() without its did_you_mean, and when nothing matched the words of the code it read, so a search
+    through many functions' code can look for the closest ones once, over them all. It keeps the first `most` matches
+    and counts the rest.
+    """
     spans_in = _finder(pattern, regex=regex, match_case=match_case)
     pkg = read_package(fn, _package_bytes(data))
     search = CodeSearch(fn, pattern, regex=regex, files=files, match_case=match_case)
     if data is None or not pkg.files:
         search.note = pkg.note or "The package holds no files."
-        return search
+        return search, []
     index = source_index(data)
     texts, search.skipped = _read_texts(index, _chosen_files(pkg, files))
     search.files_searched = len(texts)
@@ -146,9 +167,8 @@ def search_package(fn: Function, data: bytes | SourceIndex | None, pattern: str,
         if not spans:
             continue
         search.by_file[path] = len(spans)
-        kept = spans[: max(0, _KEPT_MATCHES - len(search.matches))]
-        search.matches += _with_context(path, text.splitlines(), kept, context, Scopes(path, text, index))
+        kept = spans[: max(0, most - len(search.matches))]
+        if kept:
+            search.matches += _with_context(path, text.splitlines(), kept, context, Scopes(path, text, index))
     search.files_matched, search.total = len(search.by_file), sum(search.by_file.values())
-    if not search.total:
-        search.did_you_mean = near_words(pattern, texts.values())
-    return search
+    return search, [] if search.total else name_words(texts.values())
