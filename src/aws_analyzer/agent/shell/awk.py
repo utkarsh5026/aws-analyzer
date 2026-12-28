@@ -17,6 +17,7 @@ from .reading import ShellError
 from .session import Meter, Output, Session
 
 _AWK = Flags(valued="Fv", longs={"field-separator": "F", "assign": "v"})
+_PATTERN = re.compile(r"/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])*)/")
 _TOKEN = re.compile(r"""
     (?P<space>(?:[ \t]|\\\n|\#[^\n]*)+)
   | (?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)
@@ -245,7 +246,7 @@ class _Program:
         while at < len(source):
             can_divide = bool(found) and (found[-1][0] in ("number", "name", "text") or found[-1][1] in (")", "]", "$"))
             if source[at] == "/" and not can_divide:
-                match = re.compile(r"/((?:\\.|\[[^\]]*\]|[^/\\\n])*)/").match(source, at)
+                match = _PATTERN.match(source, at)
                 if match is None:
                     raise ShellError("awk: a /pattern/ isn't closed")
                 found.append(("pattern", match[1].replace("\\/", "/")))

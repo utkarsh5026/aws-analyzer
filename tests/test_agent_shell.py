@@ -165,6 +165,13 @@ def test_a_place_read_in_part_says_so():
     assert sh("wc -l app.py", cut_short="only the newest lines were read").cut_short == ["only the newest lines were read"]
 
 
+def test_an_awk_pattern_that_isnt_closed_is_refused_at_once():
+    started = time.monotonic()
+    assert "isn't closed" in sh(f"awk '/{'[]' * 1500}' log.txt").problems[0]
+    assert time.monotonic() - started < 2
+    assert sh("awk '/[/]c [45]/' log.txt").lines == ["GET /c 404 3ms"]
+
+
 class Packages(ShellFolder):
     """
     /pkgs: a folder per function, two of which can't be read.
