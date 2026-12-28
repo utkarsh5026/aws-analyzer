@@ -4,7 +4,6 @@ LambdaView: the notebook UI, which renders what LambdaAnalyzer returns as cards 
 
 from __future__ import annotations
 
-import difflib
 import importlib.util
 import math
 import os
@@ -26,6 +25,8 @@ from .._kit.fmt import (
 from .._kit.charts import _Part, _Split
 from .._kit.dataview import _DataCommands
 from .._kit.jsontree import _JsonTree
+from .._kit.logfilter import holds_text
+from .._kit.names import close_names, did_you_mean
 from .._kit.render import _call
 from .._kit.text import _clip
 from .._kit.themes import _theme_name
@@ -225,11 +226,11 @@ def _lifecycle(message: str) -> bool:
 def _lines_found(events: list[LogEvent], phrase: str | None, words: WordSearch | None) -> list[LogEvent]:
     """
     The lines logs(search=...) keeps: each line that holds the words joined with AND, OR and NOT, else the plain
-    search's phrase, checked again here for log stores that only roughly apply filter patterns.
+    search's phrase, in any case, checked again here because a long phrase is sent to CloudWatch cut short.
     """
     if words is not None:
         return [event for event in events if words.matches([event.message])]
-    return [event for event in events if phrase in event.message] if phrase else events
+    return [event for event in events if holds_text(event.message, phrase)] if phrase else events
 
 
 _SEARCH_RUN_LINES = 3_000
@@ -310,7 +311,7 @@ class LambdaView(_DataCommands, _BaseView):
         lowered = message.lower()
         text = message.rstrip() + ("" if message.rstrip().endswith((".", "!", "?")) else ".")
         if code == "ResourceNotFoundException":
-            return (f"{text} Names are case-sensitive, and functions are regional (this is {self.core.region}): "
+            return (f"{text} Functions are regional (this is {self.core.region}): "
                     "functions() lists them, and functions(regions='all') looks in every region.")
         denied = code in ("AccessDeniedException", "AccessDenied", "UnauthorizedOperation") or "not authorized" in lowered
         if denied and "invokefunction" in lowered:
@@ -334,13 +335,12 @@ class LambdaView(_DataCommands, _BaseView):
         if qualifier and name in names:
             return _Hint(f"{name} has no alias or version {qualifier!r}. function_info({name!r}) lists its aliases "
                          "and versions.")
-        close = difflib.get_close_matches(name, names, n=3, cutoff=0.6)
-        hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
+        hint = did_you_mean(close_names(name, names))
         others = sorted(self.core._seen.get(name, set()) - {where})
         elsewhere = f" functions() found it in {', '.join(others)}: pass region='{others[0]}'." if others else ""
         return _Hint(
-            f"No function {name!r} in {where}.{hint}{elsewhere} Names are case-sensitive: functions() lists the ones "
-            f"in {where}, and functions(regions='all') looks in every region."
+            f"No function {name!r} in {where}.{hint}{elsewhere} functions() lists the ones in {where}, "
+            "and functions(regions='all') looks in every region."
         )
 
     @contextmanager
@@ -934,7 +934,7 @@ class LambdaView(_DataCommands, _BaseView):
         A function's newest runs, like a log viewer: a line each (status, start, run time, memory used, cold start,
         what failed) that opens to its log lines, for the runs holding its newest 50 lines of the last hour, with
         chips that keep the failed runs, errors or cold starts. search='KeyError' keeps the runs with that text,
-        whole, the words marked (case-sensitive; join words with AND, OR and NOT, 'KeyError OR Timeout', or pass a
+        whole, the words marked (in any case; join words with AND, OR and NOT, 'KeyError OR Timeout', or pass a
         CloudWatch Logs filter pattern), request_id= shows one run from start to end (from the last 24 hours), and
         since='24h' or '2026-10-01' looks further back. In Jupyter with ipywidgets, a search box sits over the
         report: typing keeps the runs read that hold the text, and Enter searches every line in CloudWatch.

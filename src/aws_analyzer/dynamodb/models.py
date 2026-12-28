@@ -13,6 +13,7 @@ from typing import Any, Iterable
 from .._kit.days import days_covered, last_days, over_days
 from .._kit.deps import _require
 from .._kit.fmt import Stat
+from .._kit.names import same_name
 
 from .helpers import _raw_bytes, dynamo_type, flatten_item, to_json
 
@@ -118,8 +119,9 @@ class TableInfo:
         )
 
     def index(self, name: str) -> IndexInfo:
+        real = same_name(name, [idx.name for idx in self.indexes])
         for idx in self.indexes:
-            if idx.name == name:
+            if idx.name == real:
                 return idx
         names = ", ".join(i.name for i in self.indexes) or "none"
         raise ValueError(f"Table {self.name} has no index {name!r} (indexes: {names})")

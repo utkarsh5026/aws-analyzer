@@ -488,11 +488,10 @@ class APIGatewayView(_DataCommands, _BaseView):
         """
         The calls a stage's access log recorded, newest first: when, the route, the status and error, how long each
         took and how much of it the backend took. status= keeps some ('5xx', '4xx', 'failed', 504); search= finds a
-        request ID or any text in the line. Needs the stage's access log.
+        request ID or any text in the line, in any case. Needs the stage's access log.
         """
         with self._progress(f"Reading {name}'s access log", unit="lines") as tick:
-            page = self.core.calls(name, stage=stage, since=since, pattern=f'"{search}"' if search else None,
-                                   progress=tick)
+            page = self.core.calls(name, stage=stage, since=since, search=search, progress=tick)
         blocks = self._calls_blocks(page, status=status, n=n)
         if page.note:
             self._show(blocks)

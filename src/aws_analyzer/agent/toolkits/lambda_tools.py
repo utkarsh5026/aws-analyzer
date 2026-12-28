@@ -17,7 +17,6 @@ overview()'s 'region:section' errors.
 
 from __future__ import annotations
 
-import difflib
 import json
 import re
 from collections import Counter
@@ -28,6 +27,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, human_money, human_size
+from ..._kit.names import close_names
 from ..._kit.text import _clip
 from ..answers import BigRead
 from ..budget import Budget, _Refused
@@ -36,11 +36,14 @@ from ..results import (
     shares_pct,
 )
 from .base import Toolkit
+from .lambda_search import (
+    AUTO_CONTEXT, SEARCH_SHOWS, lines_around, page_size, summarize_search, summarize_symbol,
+)
 
 if TYPE_CHECKING:
     from ...lambda_functions import (
-        CodeMap, CodePackage, CodeSearch, ErrorGroup, ErrorReport, Function, FunctionDetail, FunctionMetrics,
-        LambdaAnalyzer, LogPage, LogRun, Performance, SymbolReport, VersionDiff,
+        CodeMap, CodePackage, ErrorGroup, ErrorReport, Function, FunctionDetail, FunctionMetrics,
+        LambdaAnalyzer, LogPage, LogRun, Performance, VersionDiff,
     )
 
 TOOL_READS: dict[str, tuple[str, ...]] = {
@@ -385,25 +388,30 @@ def _jsonl(rows: list[dict[str, Any]]) -> bytes:
     return "".join(json.dumps(row, default=str) + "\n" for row in rows).encode()
 
 
-def summarize_runs(page: LogPage, *, runs: int = 6, lines: int = 30) -> dict[str, Any]:
+def summarize_runs(page: LogPage, *, search: str = "", runs: int = 6, lines: int = 30) -> dict[str, Any]:
     """
     function_logs()'s answer: the newest runs in a window (those matching the search, when there is one), each
     with its status, run time, memory, its last lines (secrets hidden) and, when it logged a traceback, the file
-    and line in the code it failed at (in_code).
+    and line in the code it failed at (in_code). When a search found more runs than it read whole, only those read are
+    counted, back to covered_from, and older_matches says how many places it left.
     """
-    found = page.runs
+    whole_from = page.whole_from
+    found = [run for run in page.runs if whole_from is None or run.start >= whole_from]
     statuses = dict(Counter(run.status for run in found))
     out: dict[str, Any] = {
         "function": page.function.name, "region": page.function.region, "window": _window(page.since, page.until),
-        "search": page.pattern, "runs_found": len(found), "statuses": statuses, "statuses_pct": shares_pct(statuses),
+        "search": search or None, "runs_found": len(found), "statuses": statuses, "statuses_pct": shares_pct(statuses),
         "runs": [],
-        "cut_short": page.truncated,
+        "cut_short": page.truncated or whole_from is not None,
     }
     for run in found[:runs]:
         out["runs"].append(_run_entry(run, lines))
     if len(found) > runs:
         out["more_runs"] = len(found) - runs
-    if page.truncated and page.covered_from:
+    if whole_from is not None:
+        out["covered_from"] = whole_from
+        out["older_matches"] = page.windows_found - page.windows_read
+    elif page.truncated and page.covered_from:
         out["covered_from"] = page.covered_from
     if not page.events and page.latest:
         out["newest_line_in_log_group"] = page.latest
@@ -562,9 +570,9 @@ def summarize_code(cmap: CodeMap) -> dict[str, Any]:
 
 _LISTED_FILES = 40
 
-_SEARCH_MATCHES = 100
-
 _SYMBOL_USES = 40
+
+_ALIKE_PATHS = 0.6
 
 _OUTLINE = "outline"
 
@@ -636,90 +644,6 @@ def summarize_source(pkg: CodePackage, *, lines: str = "") -> dict[str, Any]:
     out["lines"] = _numbered(text_lines, list(range(first, last + 1)), marked)
     if last < total:
         out["next"] = f"{last + 1}-{min(total, last + _MOST_LINES)}"
-    return out
-
-
-_MATCHES_WITH_CONTEXT = 12
-
-
-def _excerpts(matches: list[Any]) -> list[dict[str, Any]]:
-    """
-    A search's matches as the model reads them: one entry per file, in order, its matching lines marked and, when
-    there are at most _MATCHES_WITH_CONTEXT, the lines around them (overlapping context shown once). More matches
-    come as the matching lines alone, like grep -n, so a search that finds a lot stays small: the model reads around
-    the ones that matter with function_source.
-    """
-    with_context = len(matches) <= _MATCHES_WITH_CONTEXT
-    by_file: dict[str, tuple[dict[int, str], set[int]]] = {}
-    for match in matches:
-        texts, marked = by_file.setdefault(match.file, ({}, set()))
-        texts.update(dict(match.context) if with_context else {match.line: match.text})
-        marked.add(match.line)
-    excerpts = []
-    for path, (texts, marked) in by_file.items():
-        numbers = sorted(texts)
-        lines = [""] * numbers[-1]
-        for number, text in texts.items():
-            lines[number - 1] = text
-        excerpts.append({"file": path, "matches": len(marked), "lines": _numbered(lines, numbers, marked)})
-    return excerpts
-
-
-def summarize_search(search: CodeSearch) -> dict[str, Any]:
-    """
-    search_code()'s answer, like grep -rn: how many lines matched in how many of the files it read, then each file's
-    matching lines (marked, secrets hidden) with the lines around them, and the files it couldn't read.
-    """
-    fn = search.function
-    out: dict[str, Any] = {"function": fn.name, "region": fn.region, "search": search.pattern, "regex": search.regex,
-                           "files": search.files or "its own source files"}
-    if search.note:
-        out["note"] = search.note
-        return out
-    out.update(files_searched=search.files_searched, matching_lines=search.total, files_matched=search.files_matched,
-               matches=_excerpts(search.matches))
-    if search.truncated:
-        out["more_matches"] = search.total - len(search.matches)
-        out["cut_short"] = True
-    if search.skipped:
-        out["not_read"] = search.skipped[:10]
-    if not search.total and not search.files:
-        out["hint"] = ("Nothing in its own files: files='*' searches the libraries packed with it too, and "
-                       "regex=True with '(?i)' ignores case.")
-    return out
-
-
-def summarize_symbol(report: SymbolReport) -> dict[str, Any]:
-    """
-    find_symbol()'s answer, like a language server: where a Python name is defined (file, lines, signature,
-    decorators and the first line of its docstring) and the lines that call, import or refer to it, each with the
-    function it's in (secrets hidden).
-    """
-    fn = report.function
-    out: dict[str, Any] = {"function": fn.name, "region": fn.region, "name": report.name}
-    if report.note:
-        out["note"] = report.note
-        return out
-    out["definitions"] = []
-    for symbol in report.definitions:
-        entry: dict[str, Any] = {"name": symbol.name, "kind": symbol.kind, "file": symbol.file, "line": symbol.line,
-                                 "end_line": symbol.end_line, "signature": hide_secrets(symbol.signature)}
-        if symbol.decorators:
-            entry["decorators"] = symbol.decorators
-        if symbol.doc:
-            entry["doc"] = hide_secrets(_clip(symbol.doc, 200))
-        out["definitions"].append(entry)
-    out["uses"] = [{"file": use.file, "line": use.line, "kind": use.kind, "within": use.within,
-                    "text": hide_secrets(_clip(use.text, _LINE_CHARACTERS))} for use in report.uses]
-    out["total_uses"] = report.total_uses
-    if report.total_uses > len(report.uses):
-        out["more_uses"] = report.total_uses - len(report.uses)
-    out["python_files_read"] = report.files_read
-    if report.skipped:
-        out["not_read"] = report.skipped[:10]
-    if not report.definitions:
-        out["hint"] = ("No definition in its own Python files: it may come from a library or Python itself, or be "
-                       "spelled differently. search_code finds every line that mentions it.")
     return out
 
 
@@ -862,7 +786,10 @@ AWS Lambda
   error's in_code (the file and line its traceback names, the line that raised last), and function_source(function,
   file=..., lines='42') shows the lines around it; lines='150-300' reads any range. find_symbol says where a Python
   function, class or name is defined and every line that uses it, so you can follow a call into the function it
-  calls; search_code finds a text or a regular expression in every file (an error message, a table, a variable).
+  calls; search_code finds a text or a regular expression in every file (an error message, a table, a variable)
+  and says which function each match is in. Neither upper and lower case nor a small typo should stop you: when a
+  tool finds nothing and gives did_you_mean, close_names or close_files, search again with the one the user most
+  likely meant and say which one you read. If more than one fits, ask.
   Read the code before saying what caused an error, quote the line, and say what to change. function_code says what
   the code calls and where.
 - Search, then read only what the search points to. Every line you read stays in the conversation, so never page
@@ -907,7 +834,7 @@ AWS Lambda
     def find_functions(self, match: str = "", regions: str = "") -> dict[str, Any]:
         """
         Lists the Lambda functions in the account: name, region, runtime (and whether AWS still supports
-        it), memory, timeout, when each was last changed and its description. match: a name glob like 'etl-*'.
+        it), memory, timeout, when each was last changed and its description. match: part of a name, or a glob like 'etl-*'.
         regions: 'us-east-1,eu-west-1' or 'all'; empty for the default regions.
         """
         core = self.analyzer
@@ -924,7 +851,7 @@ AWS Lambda
         How every Lambda function did in a time window, from CloudWatch: calls, failed calls, throttles and
         the longest run against its timeout, sorted into failed, throttled, near_timeout and not_called. Fast and
         cheap: start here for "what failed", "what's slow" or "what's unused". since/until: ISO UTC times
-        ('2026-10-15T18:00Z') or relative ('24h', '7d'); until defaults to now. match: a name glob like 'etl-*'.
+        ('2026-10-15T18:00Z') or relative ('24h', '7d'); until defaults to now. match: part of a name, or a glob like 'etl-*'.
         regions: 'us-east-1,eu-west-1' or 'all'; empty for the default regions.
         """
         core = self.analyzer
@@ -970,14 +897,15 @@ AWS Lambda
         """
         One function's runs in a time window, newest first, from its logs: each run's status (ok, failed,
         timeout, logged an error), run time, memory, whether it was a cold start, and its last lines. search:
-        text the runs' lines must contain, such as a request ID, an order ID or 'KeyError' (case-sensitive).
+        text the runs' lines must contain, such as a request ID, an order ID or 'KeyError', in any case;
+        phrases can be joined with AND, OR and NOT ('timeout OR "timed out"').
         since/until: ISO UTC times or relative ('1h'); the window can't be longer than the log limit. region:
         empty for the default region.
         """
         core = self.analyzer
         start, end = self._log_window("function_logs", function, since, until, region or None)
         page = core.log_runs(function, since=start, until=end, search=search or None, region=region or None)
-        out = summarize_runs(page)
+        out = summarize_runs(page, search=search)
         statuses = out["statuses"]
         out["_summary"] = (f"{_plural(out['runs_found'], 'run')}"
                            + (f" ({', '.join(f'{n} {s}' for s, n in statuses.items())})" if statuses else ""))
@@ -1086,28 +1014,35 @@ AWS Lambda
         out["_next"] = [(self._next_for(pkg.function, "code", pkg.shown_file), "the whole file, in colour")]
         return out
 
-    def search_code(self, function: str, text: str, regex: bool = False, files: str = "",
+    def search_code(self, function: str, text: str, regex: bool = False, files: str = "",  # noqa: PLR0913
+                    show: str = "lines", context: int = AUTO_CONTEXT, match_case: bool = False, start: int = 1,
                     region: str = "") -> dict[str, Any]:
         """
-        Every line of one function's code that contains a text, like grep -rn across its files: each match with
-        its file and line number, and the lines around it when there are few matches (secrets hidden; nothing is
-        run). text: what to find, such as
-        a variable, an error message, a table name or an environment variable (case-sensitive). regex: true to
-        read text as a Python regular expression ('(?i)' first ignores case). files: empty for the function's own
-        source files, or globs, folders or paths separated by commas ('*.py', 'app/', 'requests/*') to search
-        those, the libraries packed with it too. Works for every runtime. region: empty for the default region.
+        Every place in one function's code that holds a text, in any case, like ripgrep across its files: each match
+        with its file, line number and the function or class it's in (`in`), and the lines around it when there are
+        few (secrets hidden; nothing is run). Works for every runtime. text: a variable, an error message, a table
+        name...; pasted over several lines, it matches whatever the indentation. regex: true to read text as a Python
+        regular expression, which can run over lines ('except.*:\\s+pass'). files: empty for the function's own
+        source files, or globs, folders or paths separated by commas ('*.py', 'app/', 'requests/*'; '*' for every
+        file, the libraries packed with it too). show: 'files' lists each file with its count and no lines: start
+        there when a word may be everywhere. context: how many lines to show around each match (0 to 20); -1 picks.
+        match_case: true to tell upper from lower case. start: the match to go on from, next_start in the answer
+        before. When nothing matches, did_you_mean holds the closest words in the code. region: empty for the default
+        region.
         """
-        core = self.analyzer
-        search = core.search_code(function, text, regex=regex, files=files or None, limit=_SEARCH_MATCHES,
-                                  region=region or None)
-        out = summarize_search(search)
+        if show not in SEARCH_SHOWS:
+            raise ValueError(f"show takes 'lines' or 'files', not {show!r}")
+        search = self.analyzer.search_code(function, text, regex=regex, files=files or None, match_case=match_case,
+                                           context=lines_around(context), start=start, limit=page_size(context),
+                                           region=region or None)
+        out = summarize_search(search, show=show, context=context)
         if search.note:
             out["_summary"] = _clip(search.note, 80)
         else:
-            out["_summary"] = (f"{_plural(search.total, 'line')} in {_plural(search.files_matched, 'file')} "
-                               f"of {search.files_searched:,}")
-        if search.matches:
-            out["_next"] = [(self._next_for(search.function, "code", search.matches[0].file),
+            out["_summary"] = (f"{_plural(search.total, 'place')} in "
+                               f"{_plural(search.files_matched, 'file')} of {search.files_searched:,}")
+        if search.by_file:
+            out["_next"] = [(self._next_for(search.function, "code", next(iter(search.by_file))),
                              "the first file it was found in, in colour")]
         return out
 
@@ -1116,7 +1051,7 @@ AWS Lambda
         Where a name is defined in one Python function's code and every line that uses it, like a language
         server's go to definition and find references: each definition's file, lines, signature and docstring, and
         each call, import or reference with the function it's in (read with Python's ast module; nothing is run).
-        name: a function, class, method or module-level name ('load_orders'), or a dotted one ('Orders.load',
+        name: a function, class, method or module-level name ('load_orders'), in any case, or a dotted one ('Orders.load',
         'store.load_orders') to pick one. Then read a definition with function_source(file=..., lines='17-60').
         For other runtimes, use search_code. region: empty for the default region.
         """
@@ -1176,7 +1111,7 @@ AWS Lambda
         function_source()'s answer when the package has no such file: the closest names, and its files.
         """
         files = _lambda_module().source_files(pkg)
-        close = difflib.get_close_matches(file, files, n=3)
+        close = close_names(file, files, cutoff=_ALIKE_PATHS)
         out: dict[str, Any] = {
             "function": pkg.function.name, "error": f"No file {file!r} in {pkg.function.name}'s package.",
             "close_files": close, "hint": "Use a path from files; the code may have changed since the error.",
@@ -1198,8 +1133,8 @@ AWS Lambda
             names = [f.name for f in core.list_functions(where)]
         except (ClientError, BotoCoreError):
             names = []
-        close = difflib.get_close_matches(name, names, n=3, cutoff=0.5)
-        return {"error": f"No function {name!r} in {where}. Names are case-sensitive.",
+        close = close_names(name, names)
+        return {"error": f"No function {name!r} in {where}.",
                 "close_names": close, "region": where,
                 "hint": "Use one of close_names, or find_functions to list them; the function may be in another "
                         "region."}

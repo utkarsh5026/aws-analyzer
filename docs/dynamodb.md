@@ -508,7 +508,7 @@ To scope it down, replace `table/*` with your tables, for example `arn:aws:dynam
 
 ??? question "“ResourceNotFoundException: table not found”"
 
-    Table names are case-sensitive, and tables are regional: the notebook's region may not be the table's. Use `DynamoDBView(DynamoDBAnalyzer(region="eu-west-1"))`.
+    Table names match in any case (the note lists the closest ones), and tables are regional: the notebook's region may not be the table's. Use `DynamoDBView(DynamoDBAnalyzer(region="eu-west-1"))`.
 
 ??? question "A query returns nothing, but the item exists"
 

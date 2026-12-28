@@ -216,3 +216,9 @@ def test_nothing_it_calls_changes_anything(core):
     core.warehouses()
     called = {name for client in (core.client, core._serverless(), core._cloudwatch()) for name, _ in client.calls}
     assert all(name.startswith(("describe_", "list_", "get_")) for name in called)
+
+
+def test_a_warehouse_in_another_case_is_found_and_a_typo_gets_the_closest(core):
+    assert core.warehouse("Cluster/ORDERS-DW").warehouse.name == "orders-dw"
+    with pytest.raises(_Hint, match="Did you mean 'orders-dw'"):
+        core.warehouse("ordrs-dw")

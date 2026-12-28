@@ -19,6 +19,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import hours_window
 from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
+from .._kit.names import close_names, did_you_mean
 from .analysis.formula import connections_allowed
 from .analysis.parsing import (
     parse_cluster, parse_event, parse_history, parse_instance, parse_maintenance, parse_query_load, parse_support, parse_waits,
@@ -320,19 +321,21 @@ class RDSAnalyzer(_BaseAnalyzer):
         AWS's own refusal when part of the list couldn't be read, since it may be there.
         """
         named = parse_database_ref(ref)
+        wanted = named.name.lower()
         found = self._described(errors)
         for kind in (named.kind,) if named.kind else DATABASE_KINDS:
             for database in found:
-                if database.kind == kind and database.name == named.name:
+                if database.kind == kind and database.name.lower() == wanted:
                     return database
         holding = (database for database in found if named.kind != CLUSTER
-                   and any(member.name == named.name for member in database.members))
+                   and any(member.name.lower() == wanted for member in database.members))
         cluster = next(holding, None)
         if cluster is not None:
             return cluster
         if errors:
             self._raise_refusal(errors)
-        raise _Hint(f"There's no RDS {named.kind or 'database'} called {named.name} in {self.region}.")
+        raise _Hint(f"There's no RDS {named.kind or 'database'} called {named.name} in {self.region}."
+                    f"{did_you_mean(close_names(named.name, [database.name for database in found]))}")
 
     def database(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None) -> DatabaseFacts:
         """

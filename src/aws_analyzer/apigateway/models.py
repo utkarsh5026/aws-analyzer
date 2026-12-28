@@ -11,6 +11,7 @@ from typing import Any
 
 from .._kit.days import days_covered
 from .._kit.deps import _require
+from .._kit.names import same_name
 
 from .helpers import ACCOUNT_RATE_LIMIT, AUTH_LABELS, DEFAULT_STAGE, KIND_LABELS, MAX_TIMEOUT_MS, PREFERRED_STAGES, service_action
 
@@ -244,7 +245,8 @@ class Api:
         else the one deployed last.
         """
         if name:
-            return next((s for s in self.stages if s.name == name), None)
+            real = same_name(name, [s.name for s in self.stages])
+            return next((s for s in self.stages if s.name == real), None)
         for wanted in PREFERRED_STAGES:
             found = next((s for s in self.stages if s.name == wanted), None)
             if found is not None:

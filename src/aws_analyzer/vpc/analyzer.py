@@ -6,7 +6,6 @@ to copy.
 
 from __future__ import annotations
 
-import difflib
 import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -17,6 +16,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import day_end
 from .._kit.errors import _error_code, _Hint
 from .._kit.fmt import _utcnow
+from .._kit.names import close_names
 
 from .analysis import (
     kind_counts, mark_own_interfaces, parse_endpoint, parse_flow_log, parse_interface, parse_internet_gateway, parse_nat_gateway,
@@ -200,7 +200,7 @@ class VPCAnalyzer(_BaseAnalyzer):
             raise _Hint(f"{len(matches)} VPCs are called {named.name!r}: name one by ID "
                         f"({', '.join(v.id for v in matches)}).")
         labels = [v.name for v in vpcs if v.name] + [v.id for v in vpcs]
-        close = difflib.get_close_matches(named.name, labels, n=3, cutoff=0.5)
+        close = close_names(named.name, labels)
         hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else " vpcs() lists them."
         raise _Hint(f"No VPC called {named.name!r} in {self.region}.{hint}")
 

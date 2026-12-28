@@ -6,7 +6,6 @@ Never prints, and never stops, deletes or changes anything in AWS.
 from __future__ import annotations
 
 import base64
-import difflib
 import os
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
@@ -17,6 +16,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import listed_window
 from .._kit.errors import _error_code, _error_name
 from .._kit.fmt import _utcnow
+from .._kit.names import close_names, did_you_mean, same_name
 
 from .prices import SAGEMAKER_PRICES
 from .helpers import _arn_name, lifecycle_idle
@@ -339,10 +339,10 @@ class SageMakerAnalyzer(_MachineReads, _JupyterReads, _FileReads, _EnvReads, _En
                 n["NotebookInstanceName"]
                 for n in self._paginate("list_notebook_instances", "NotebookInstances")
             ]
-        close = [
-            k for k in known if k.lower() == space.lower()
-        ] or difflib.get_close_matches(space, known, n=3)
-        hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
+        real = same_name(space, known)
+        if real not in (None, space):
+            return self.notebook(f"{domain_id}/{real}" if domain_id else real)
+        hint = did_you_mean(close_names(space, known))
         raise ValueError(
             f"No notebook instance or Studio space named {space!r} in {self.region}.{hint} "
             "running() lists what's running."

@@ -109,10 +109,10 @@ class _CallsTab:
     def _limit_ms(self: APIGatewayExplorer) -> int:
         return self.api.max_timeout_ms if self.api else 29_000
 
-    def _load_calls(self: APIGatewayExplorer, pattern: str | None = None) -> None:
+    def _load_calls(self: APIGatewayExplorer, search: str | None = None) -> None:
         """
         Reads the stage's access log for the time picked, in the background (the text searched for over the whole
-        time when `pattern` is given).
+        time when `search` is given).
         """
         api = self.api
         if api is None:
@@ -125,7 +125,7 @@ class _CallsTab:
         self._status(f"Reading {api.name}'s access log for the last {self._since_label()}…", busy=True, owner="calls")
         since, api_id = self._since, api.id
         self._later("calls", lambda: self.core.calls(api_id, stage=stage, since=since, limit=_CALLS_READ,
-                                                     pattern=pattern), self._got_calls, self._calls_failed)
+                                                     search=search), self._got_calls, self._calls_failed)
 
     def _calls_failed(self: APIGatewayExplorer, exc: BaseException) -> None:
         text = self._error_text(exc)
@@ -183,7 +183,7 @@ class _CallsTab:
         older than the lines read is found too.
         """
         text = self.call_query
-        self._load_calls(f'"{text}"' if text else None)
+        self._load_calls(text or None)
 
     def _draw_call_chips(self: APIGatewayExplorer) -> None:
         """

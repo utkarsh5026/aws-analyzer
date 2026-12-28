@@ -4,7 +4,6 @@ DynamoDBView: the notebook UI, which renders what DynamoDBAnalyzer returns as ca
 
 from __future__ import annotations
 
-import difflib
 from collections import Counter
 from dataclasses import replace
 from decimal import Decimal
@@ -16,6 +15,7 @@ from .._kit.blocks import _Cards, _Findings, _NamedCell, _Next, _Note, _Table, _
 from .._kit.deps import _require
 from .._kit.errors import _Hint, _error_name, _why
 from .._kit.fmt import _as_count, _as_int, _count, _fmt_dt, _plural, _share, human_age, human_money, human_size
+from .._kit.names import close_names
 from .._kit.render import _call
 from .._kit.text import _clip
 from .._kit.dataview import _DataCommands
@@ -207,7 +207,7 @@ class DynamoDBView(_DataCommands, _BaseView):
 
     def _not_found(self, command: str, args: tuple, kwargs: dict) -> str:
         """
-        Why a table wasn't found, with the closest names in the region ('Orders' -> 'orders').
+        Why a table wasn't found, with the closest names in the region ('ordrs' -> 'orders').
         """
         name = kwargs.get(
             "statement" if command == "sql" else "table", args[0] if args else ""
@@ -224,17 +224,15 @@ class DynamoDBView(_DataCommands, _BaseView):
             names = self.core.list_table_names()
         except (ClientError, BotoCoreError):
             names = []
-        close = [
-            n for n in names if n.lower() == str(name).lower()
-        ] or difflib.get_close_matches(str(name), names, n=3)
+        close = close_names(str(name), names)
         if close:
             return (
                 text
-                + f". Did you mean {' or '.join(map(repr, close))}? Names are case-sensitive."
+                + f". Did you mean {' or '.join(map(repr, close))}?"
             )
         return (
             text
-            + " (names are case-sensitive, and tables are regional). tables() lists every table in the region."
+            + " (tables are regional). tables() lists every table in the region."
         )
 
     def _read_cost(self, stats: ReadStats) -> str:

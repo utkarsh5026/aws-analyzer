@@ -134,8 +134,9 @@ from .analysis.package import (
     DOWNLOADS, PackageMarks, handler_file, is_secret_file, package_file_name, package_findings, package_marks,
     page_file_name, read_package,
 )
+from .analysis.code_search import search_package
 from .analysis.source import (
-    SOURCE_FILE_BYTES, SourceIndex, file_kinds, file_outline, find_symbol_in, read_sources, search_package,
+    SOURCE_FILE_BYTES, SourceIndex, file_kinds, file_outline, find_symbol_in, read_sources,
     source_files, source_index,
 )
 from .analysis.versions import diff_findings, diff_packages, diff_settings, version_before

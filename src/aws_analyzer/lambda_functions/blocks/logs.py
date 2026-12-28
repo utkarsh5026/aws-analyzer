@@ -125,7 +125,7 @@ def _runs_found(runs: list[LogRun], text: str) -> tuple[list[LogRun], list[str]]
     except SearchError:
         words = None
     if words is not None:
-        kept = [run for run in runs if words.matches((e.message for e in run.events), ignore_case=True)]
+        kept = [run for run in runs if words.matches(e.message for e in run.events)]
         return kept, words.wanted
     needle = text.lower()
     kept = [run for run in runs if any(needle in event.message.lower() for event in run.events)]

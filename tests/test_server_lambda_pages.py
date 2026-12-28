@@ -229,6 +229,21 @@ def test_the_code_search_finds_lines_and_says_what_it_cant_search(client):
     assert _get(client, "etl-nightly/code/search", q="  ").status_code == 400
 
 
+def test_the_code_search_ignores_case_until_asked_and_offers_close_words(client):
+    shouted = _get(client, "etl-nightly/code/search", q="CUSTOMER_ID").json()
+    assert shouted["total"] == 1 and not shouted["match_case"] and shouted["matches"][0]["within"] == "handler"
+    exact = _get(client, "etl-nightly/code/search", q="CUSTOMER_ID", match_case="true").json()
+    assert exact["match_case"] and exact["total"] == 0
+    typo = _get(client, "etl-nightly/code/search", q="custmer_id").json()
+    assert typo["total"] == 0 and "customer_id" in typo["did_you_mean"]
+
+
+def test_the_code_symbol_is_found_in_any_case_and_a_typo_gets_the_closest(client):
+    assert _get(client, "etl-nightly/code/symbol", symbol="Handler").json()["definitions"][0]["file"] == "app.py"
+    typo = _get(client, "etl-nightly/code/symbol", symbol="handlr").json()
+    assert not typo["definitions"] and typo["did_you_mean"][0] == "handler"
+
+
 def test_the_code_symbol_says_where_a_name_is_defined_and_used(client):
     page = _get(client, "etl-nightly/code/symbol", symbol="handler").json()
     assert [(each["file"], each["line"], each["kind"]) for each in page["definitions"]] == [("app.py", 1, "function")]

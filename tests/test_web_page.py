@@ -1974,11 +1974,23 @@ def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, s
     expect(page.locator(".aa-code-tree li")).to_have_count(3)
 
 
+def test_a_search_of_the_code_ignores_case_and_offers_the_word_a_typo_was_close_to(page, served):
+    _code_tab(page, served)
+    box = page.locator(".aa-code-search input[type='search']")
+    box.fill("orders_tabel")
+    box.press("Enter")
+    page.get_by_role("link", name="ORDERS_TABLE").click()
+    expect(page.locator(".aa-code-results-head")).to_contain_text("1 match in 1 file")
+    box.fill("orders_table")
+    box.press("Enter")
+    expect(page.locator(".aa-code-results-head")).to_contain_text("1 match in 1 file")
+
+
 def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served):
     _code_tab(page, served)
     page.fill(".aa-code-search input[type='search']", "environ")
     page.locator(".aa-code-search input[type='search']").press("Enter")
-    expect(page.locator(".aa-code-results-head")).to_contain_text("2 lines in 1 file")
+    expect(page.locator(".aa-code-results-head")).to_contain_text("2 matches in 1 file")
     page.locator(".aa-code-hit").nth(1).click()
     expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text("DB_PASSWORD")
     expect(page.locator(".aa-cm .aa-cm-target .aa-code-found").first).to_have_text("environ")

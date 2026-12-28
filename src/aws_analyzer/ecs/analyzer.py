@@ -17,6 +17,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import hours_window
 from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
+from .._kit.names import close_names, did_you_mean, same_name
 
 from .analysis.parsing import parse_definition, parse_service, parse_task
 from .helpers import ServiceRef, last_part, parse_service_ref
@@ -209,20 +210,48 @@ class ECSAnalyzer(_BaseAnalyzer):
         return [UsagePoint(moment, **{name: points.get(moment) for (name, _, _), points in zip(_USAGE, series)})
                 for moment in moments]
 
+    def _described(self, named: ServiceRef) -> EcsService | None:
+        """
+        A service as ECS describes it under exactly that name, or None when it or its cluster isn't there.
+        """
+        try:
+            answer = self.client.describe_services(cluster=named.cluster, services=[named.service])
+        except ClientError as exc:
+            if _error_code(exc) != "ClusterNotFoundException":
+                raise
+            return None
+        found = [parse_service(raw) for raw in answer["services"] if raw["status"] != "INACTIVE"]
+        return found[0] if found else None
+
+    def _find(self, named: ServiceRef) -> tuple[ServiceRef, EcsService]:
+        """
+        The service a name typed in any case means, by its real name; _Hint with the closest names when there's none.
+        """
+        found = self._described(named)
+        if found is not None:
+            return named, found
+        try:
+            known = {f"{each.cluster}/{each.service}": each for each in self.service_names()}
+        except (ClientError, BotoCoreError):
+            known = {}
+        typed = f"{named.cluster}/{named.service}"
+        real = known.get(same_name(typed, known) or "")
+        found = self._described(real) if real is not None and real != named else None
+        if found is not None:
+            return real, found
+        raise _Hint(f"There's no service called {named.service} in the cluster {named.cluster} in {self.region}."
+                    f"{did_you_mean(close_names(typed, known))}")
+
     def service(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None) -> ServiceFacts:
         """
         One service ('cluster/service' or its ARN) with its tasks, the ones that stopped lately, its task definition and
         its CPU and memory over the last `days`. Raises _Hint when there's no such service.
         """
-        named = parse_service_ref(ref)
-        answer = self.client.describe_services(cluster=named.cluster, services=[named.service])
-        found = [parse_service(raw) for raw in answer["services"] if raw["status"] != "INACTIVE"]
-        if not found:
-            raise _Hint(f"There's no service called {named.service} in the cluster {named.cluster} in {self.region}.")
+        named, found = self._find(parse_service_ref(ref))
         errors: dict[str, str] = {}
         stopped = self._try(errors, "stopped", lambda: self._tasks_of(
             named.cluster, serviceName=named.service, desiredStatus="STOPPED"), [])
-        facts = self._facts(found[0], stopped, errors)
+        facts = self._facts(found, stopped, errors)
         facts.tasks = self._try(facts.errors, "tasks", lambda: self._tasks_of(
             named.cluster, serviceName=named.service), [])
         self.add_usage([facts], days=days, until=until)

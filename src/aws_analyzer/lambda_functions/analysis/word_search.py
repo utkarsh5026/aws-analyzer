@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Iterable, Union
+from datetime import datetime
+from typing import Callable, Iterable, Union
 
 from ..models import LogEvent
+from ..._kit.logfilter import any_case_pattern, holds_text
 from .errors import _phrase
 from .logs import split_runs
 from .query import AllOf, AnyOf, Not
@@ -43,7 +45,7 @@ _NEEDS_QUOTES_RE = re.compile(r'[\s()]|^-')
 @dataclass
 class Phrase:
     """
-    Text a line must hold (exactly, in the case CloudWatch matches it).
+    Text a line must hold, in any case.
     """
 
     text: str
@@ -204,20 +206,12 @@ def _phrases_of(node: SearchNode, *, wanted: bool) -> list[str]:
 
 def _search_holds(node: SearchNode, texts: list[str]) -> bool:
     if isinstance(node, Phrase):
-        return any(node.text in text for text in texts)
+        return any(holds_text(text, node.text) for text in texts)
     if isinstance(node, Not):
         return not _search_holds(node.inner, texts)
     if isinstance(node, AllOf):
         return all(_search_holds(part, texts) for part in node.parts)
     return any(_search_holds(part, texts) for part in node.parts)
-
-
-def _folded(node: SearchNode) -> SearchNode:
-    if isinstance(node, Phrase):
-        return Phrase(node.text.lower())
-    if isinstance(node, Not):
-        return Not(_folded(node.inner))
-    return type(node)([_folded(part) for part in node.parts])
 
 
 def _quoted(text: str) -> str:
@@ -232,11 +226,6 @@ def _written(node: SearchNode, *, inside: bool = False) -> str:
     joiner = f" {AND} " if isinstance(node, AllOf) else f" {OR} "
     text = joiner.join(_written(part, inside=True) for part in node.parts)
     return f"({text})" if inside else text
-
-
-def _cloudwatch_term(text: str) -> str:
-    escaped = text.replace('"', '\\"')
-    return f'"{escaped}"'
 
 
 @dataclass
@@ -339,30 +328,25 @@ class WordSearch:
         """
         return list(dict.fromkeys(_phrases_of(self.tree, wanted=False)))
 
-    def matches(self, texts: Iterable[str], *, ignore_case: bool = False) -> bool:
+    def matches(self, texts: Iterable[str]) -> bool:
         """
-        Whether these texts (a run's lines) hold the search: each phrase is looked for in every text, so an AND can
-        hold over two lines. Case-sensitive, as CloudWatch is, unless ignore_case.
+        Whether these texts (a run's lines) hold the search, in any case: each phrase is looked for in every text, so
+        an AND can hold over two lines.
         """
-        if ignore_case:
-            return _search_holds(_folded(self.tree), [text.lower() for text in texts])
         return _search_holds(self.tree, list(texts))
 
     def mentions(self, text: str) -> bool:
         """
         Whether a line holds one of the phrases the search looks for.
         """
-        return any(phrase in text for phrase in self.wanted)
+        return any(holds_text(text, phrase) for phrase in self.wanted)
 
     def pattern(self) -> str | None:
         """
         The CloudWatch Logs filter pattern for the lines that may belong to a matching run: any of the wanted
-        phrases ('?"KeyError" ?"Timeout"'). None when it only leaves words out: every line is read then.
+        phrases, in any case. None when it only leaves words out: every line is read then.
         """
-        wanted = self.wanted
-        if len(wanted) == 1:
-            return _cloudwatch_term(wanted[0])
-        return " ".join(f"?{_cloudwatch_term(text)}" for text in wanted) or None
+        return any_case_pattern(self.wanted) or None
 
     def written(self) -> str:
         """
@@ -403,12 +387,17 @@ def word_search(text: str | None) -> WordSearch | None:
     return WordSearch(cleaned, _SearchParser(cleaned, tokens).search())
 
 
-def runs_matching(events: Iterable[LogEvent], search: WordSearch) -> list[LogEvent]:
+def runs_matching(events: Iterable[LogEvent], search: WordSearch,
+                  whole_from: datetime | None = None) -> list[LogEvent]:
     """
     The lines of the runs whose lines hold the search, oldest first, each line with a wanted phrase marked. When a
-    run holds it with no such line (`a OR NOT b`), no line is marked, so every run kept still shows.
+    run holds it with no such line (`a OR NOT b`), no line is marked, so every run kept still shows. A run that began
+    before `whole_from` may not have been read whole, so a search that leaves words out can't tell, and drops it.
     """
-    kept = [run for run in split_runs(events) if search.matches(event.message for event in run.events)]
+    runs = split_runs(events)
+    if whole_from is not None and search.left_out:
+        runs = [run for run in runs if run.start >= whole_from]
+    kept = [run for run in runs if search.matches(event.message for event in run.events)]
     lines = sorted((event for run in kept for event in run.events), key=lambda event: event.time)
     every_run_marked = all(any(search.mentions(event.message) for event in run.events) for run in kept)
     for event in lines:
@@ -416,12 +405,12 @@ def runs_matching(events: Iterable[LogEvent], search: WordSearch) -> list[LogEve
     return lines
 
 
-def search_hits(hits: list[LogEvent], search: str | None, words: WordSearch | None) -> list[LogEvent]:
+def line_test(search: str | None, words: WordSearch | None) -> Callable[[str], bool] | None:
     """
-    The lines a CloudWatch search found that do hold what was searched for (a wanted phrase, or the plain search's
-    phrase), checked again here for log stores that only roughly apply filter patterns.
+    Whether a line CloudWatch returned does hold what was searched for (a wanted phrase, or the plain search's phrase,
+    in any case), checked again here because a long phrase is sent to it cut short; None for a filter pattern.
     """
     if words is not None:
-        return [event for event in hits if words.mentions(event.message)]
+        return words.mentions
     phrase = _phrase(search)
-    return [event for event in hits if phrase in event.message] if phrase else hits
+    return (lambda message: holds_text(message, phrase)) if phrase else None

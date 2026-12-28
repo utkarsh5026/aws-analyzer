@@ -20,8 +20,6 @@ its last _RUN_LINES lines, each cut to _LINE_CHARS.
 
 from __future__ import annotations
 
-import difflib
-import fnmatch
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -29,6 +27,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, human_money
+from ..._kit.names import close_names, matches_name
 from ..._kit.text import _clip
 from ..budget import Budget
 from ..results import _window, _with_permissions, clamp_count, hide_secrets, model_findings, share_pct
@@ -312,17 +311,15 @@ def summarize_calls(page: CallPage, *, limit: int = _DEFAULT_CALLS, status: str 
     return out
 
 
-def _filter_pattern(search: str) -> str | None:
+def _asked_of_log(search: str) -> dict[str, str]:
     """
-    search= as a CloudWatch Logs filter pattern: text in double quotes, so a request ID or path matches as it is.
-    A pattern the model wrote itself ({ $.status = "504" }) is kept.
+    search= as calls() takes it: a filter pattern the model wrote itself ({ $.status = "504" }) as pattern=, anything
+    else, with or without quotes around it, as the text to find in any case.
     """
     text = str(search or "").strip()
-    if not text:
-        return None
-    if text.startswith(("{", '"')):
-        return text
-    return '"' + text.replace('"', '') + '"'
+    if text.startswith("{"):
+        return {"pattern": text}
+    return {"search": text.strip('"')}
 
 
 class APIGatewayToolkit(Toolkit):
@@ -420,7 +417,7 @@ Amazon API Gateway
         overview = core.overview(days=clamp_count(days, _DAYS, _MOST_DAYS))
         pattern = str(match or "").strip().lower()
         if pattern:
-            overview.apis = [a for a in overview.apis if fnmatch.fnmatch(a.name.lower(), pattern)]
+            overview.apis = [a for a in overview.apis if matches_name(a.name, pattern)]
         self._count_cloudwatch(overview.metrics_read)
         out = summarize_apis(overview, core.prices)
         failing = [r for r in out["apis"] if _errors_5xx(r)]
@@ -494,7 +491,7 @@ Amazon API Gateway
         """
         core = self.analyzer
         page = core.calls(api, stage=str(stage or "").strip() or None, since=since or "1h", until=until or None,
-                          limit=_LINES_READ, pattern=_filter_pattern(search))
+                          limit=_LINES_READ, **_asked_of_log(search))
         wanted = str(status or "").strip()
         out = summarize_calls(page, limit=clamp_count(limit, _DEFAULT_CALLS, _MOST_CALLS), status=wanted)
         out["region"] = core.region
@@ -519,5 +516,5 @@ Amazon API Gateway
         except (ClientError, BotoCoreError):
             names = []
         return {"error": f"No API {wanted!r} in {self.analyzer.region}. APIs are regional.",
-                "close_names": difflib.get_close_matches(wanted.split("/")[0], names, n=3, cutoff=0.5),
+                "close_names": close_names(wanted.split("/")[0], names),
                 "hint": "Use one of close_names, or find_apis to list them."}

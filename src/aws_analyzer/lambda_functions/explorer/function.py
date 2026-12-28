@@ -5,7 +5,6 @@ The picked function's header, Overview and Settings tabs.
 from __future__ import annotations
 
 import dataclasses
-import difflib
 import time
 from typing import Any
 
@@ -14,6 +13,7 @@ from botocore.exceptions import ClientError
 from ..._kit.blocks import _Cards, _Note, _Text, _Title
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _count, _plural, _total, _utcnow, human_money
+from ..._kit.names import close_names, did_you_mean, same_name
 from ..._kit.text import _clip, _esc
 from ..._kit.window import _class_if, _skeleton
 
@@ -214,7 +214,8 @@ class _FunctionTab:
         """
         wanted, _, region = parse_function_ref(name)
         listed = self.overview.functions if self.overview is not None else []
-        fn = next((f for f in listed if f.name == wanted and (region is None or f.region == region)), None)
+        real = same_name(wanted, [f.name for f in listed])
+        fn = next((f for f in listed if f.name == real and (region is None or f.region == region)), None)
         if fn is not None:
             self._open_function(fn, tab, search=search)
             return
@@ -223,14 +224,12 @@ class _FunctionTab:
 
         def failed(exc: BaseException) -> None:
             if isinstance(exc, ClientError) and _error_code(exc) == "ResourceNotFoundException":
-                close = difflib.get_close_matches(wanted, [f.name for f in listed], n=3, cutoff=0.6)
-                hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
+                hint = did_you_mean(close_names(wanted, [f.name for f in listed]))
                 if self.region == "all" and not region:
-                    self._status(f"No function {wanted!r} in any region listed.{hint} Names are case-sensitive.",
-                                 "warn")
+                    self._status(f"No function {wanted!r} in any region listed.{hint}", "warn")
                 else:
-                    self._status(f"No function {wanted!r} in {where or self.core.region}.{hint} Names are "
-                                 "case-sensitive; pick every region in the region field to look in all of them.",
+                    self._status(f"No function {wanted!r} in {where or self.core.region}.{hint} "
+                                 "Pick every region in the region field to look in all of them.",
                                  "warn")
             else:
                 self._status(self._error_text(exc), "warn")

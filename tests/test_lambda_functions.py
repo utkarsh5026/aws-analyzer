@@ -40,6 +40,7 @@ from aws_analyzer.lambda_functions.models import ApiWait, LoadBalancerWait
 from aws_analyzer.lambda_functions.explorer import code as code_tab, frame, functions as functions_tab, logs as logs_tab
 from aws_analyzer.lambda_functions.explorer import live as live_tab
 from aws_analyzer.lambda_functions.explorer import plain as plain_search
+from aws_analyzer._kit.logfilter import any_case_pattern
 from aws_analyzer._kit.focus import QueryDraft
 from aws_analyzer import set_assistant
 from aws_analyzer.lambda_functions.analysis import live as live_mod
@@ -1775,20 +1776,20 @@ def orders_page():
     )
 
 
-@pytest.mark.parametrize("text, written, pattern", [
-    ("KeyError OR Timeout", "KeyError OR Timeout", '?"KeyError" ?"Timeout"'),
-    ("PutItem -retrying", "PutItem AND NOT retrying", '"PutItem"'),
+@pytest.mark.parametrize("text, written, asked", [
+    ("KeyError OR Timeout", "KeyError OR Timeout", ["KeyError", "Timeout"]),
+    ("PutItem -retrying", "PutItem AND NOT retrying", ["PutItem"]),
     ("(AccessDenied OR Throttling) AND NOT retrying", "(AccessDenied OR Throttling) AND NOT retrying",
-     '?"AccessDenied" ?"Throttling"'),
-    ("Task timed out OR KeyError", '"Task timed out" OR KeyError', '?"Task timed out" ?"KeyError"'),
-    ('-"not authorized" PutItem', 'NOT "not authorized" AND PutItem', '"PutItem"'),
-    ('say "hi there" OR x', '(say AND "hi there") OR x', '?"say" ?"hi there" ?"x"'),
-    ("handler(event) OR x", '"handler(event)" OR x', '?"handler(event)" ?"x"'),
-    ("NOT retrying", "NOT retrying", None),
+     ["AccessDenied", "Throttling"]),
+    ("Task timed out OR KeyError", '"Task timed out" OR KeyError', ["Task timed out", "KeyError"]),
+    ('-"not authorized" PutItem', 'NOT "not authorized" AND PutItem', ["PutItem"]),
+    ('say "hi there" OR x', '(say AND "hi there") OR x', ["say", "hi there", "x"]),
+    ("handler(event) OR x", '"handler(event)" OR x', ["handler(event)", "x"]),
+    ("NOT retrying", "NOT retrying", []),
 ])
-def test_words_joined_with_and_or_not(text, written, pattern):
+def test_words_joined_with_and_or_not(text, written, asked):
     search = word_search(text)
-    assert search.written() == written and search.pattern() == pattern
+    assert search.written() == written and search.pattern() == (any_case_pattern(asked) or None)
 
 
 @pytest.mark.parametrize("text", ["KeyError", "No such file or directory", "?ERROR ?WARN", '{ $.level = "ERROR" }',
@@ -1814,7 +1815,7 @@ def test_a_search_holds_over_a_runs_lines():
     search = word_search("KeyError AND order-42 AND NOT retrying")
     assert search.matches(["KeyError: 'x'", "order-42 accepted"])
     assert not search.matches(["KeyError order-42", "retrying PutItem"])
-    assert not search.matches(["keyerror order-42"]) and search.matches(["keyerror order-42"], ignore_case=True)
+    assert search.matches(["keyerror ORDER-42"]) and not search.matches(["keyerror ORDER-42", "Retrying"])
     assert search.wanted == ["KeyError", "order-42"] and search.left_out == ["retrying"]
     assert search.mentions("a KeyError") and not search.mentions("retrying")
 
@@ -2425,12 +2426,59 @@ def test_search_package_finds_lines_like_grep():
     assert not everything.matches and "logo.png: a binary file" in everything.skipped
     regex = search_package(fn(), SOURCE, r'(?i)EVENT\["\w+"\]', regex=True)
     assert [m.text.strip() for m in regex.matches] == ['return event["customer_id"]']
-    assert len(search_package(fn(), SOURCE, "x", files="long.py").matches) == 500
+    assert len(search_package(fn(), SOURCE, "x", files="long.py").matches) == 700
     with pytest.raises(ValueError, match="repeats a group that repeats itself"):
         search_package(fn(), SOURCE, "(a+)+$", regex=True)
     with pytest.raises(ValueError, match="isn't a regular expression"):
         search_package(fn(), SOURCE, "(", regex=True)
     assert "container image" in search_package(fn(package_type="Image", runtime=None), None, "x").note
+
+
+MESSY = zipped({
+    "app.py": "import boto3\n\n\nclass Orders:\n    def save(self, order):\n        try:\n            self.table.put_item(\n"
+              "                Item=order,\n            )\n        except Exception:\n            pass\n\n\n"
+              "def handler(event, context):\n    return Orders().save(event['Customer_ID'])\n",
+    "web/index.ts": "export class Api {\n  async fetchOrder(id: string) {\n    return this.call(id);\n  }\n}\n",
+    "cmd/main.go": "package main\n\nfunc (s *Server) Handle(id string) error {\n\treturn s.load(id)\n}\n",
+})
+
+
+def test_search_package_ignores_case_unless_asked():
+    for text in ("customer_id", "CUSTOMER_ID", "Customer_ID"):
+        assert [(m.file, m.line) for m in search_package(fn(), MESSY, text).matches] == [("app.py", 15)]
+    assert not search_package(fn(), MESSY, "customer_id", match_case=True).total
+    assert search_package(fn(), MESSY, r"EXCEPT\s+exception", regex=True).total == 1
+    assert not search_package(fn(), MESSY, r"(?-i:EXCEPT)", regex=True).total
+    assert search_package(fn(), MESSY, "import", files="APP.PY").by_file == {"app.py": 1}
+
+
+def test_search_package_matches_over_several_lines():
+    swallowed = search_package(fn(), MESSY, r"except.*:\s+pass", regex=True)
+    assert [(m.line, m.end_line, m.within) for m in swallowed.matches] == [(10, 11, "Orders.save")]
+    pasted = search_package(fn(), MESSY, "self.table.put_item(\n  Item=order,\n)")
+    assert [(m.line, m.end_line) for m in pasted.matches] == [(7, 9)]
+    greedy = search_package(fn(), MESSY, r"(?s)class.*handler", regex=True)
+    assert [(m.line, m.end_line) for m in greedy.matches] == [(4, 14)]
+
+
+def test_search_package_says_which_function_each_match_is_in():
+    found = {m.file: m.within for m in search_package(fn(), MESSY, r"\(id\)", regex=True).matches}
+    assert found == {"cmd/main.go": "Handle", "web/index.ts": "fetchOrder"}
+    assert search_package(fn(), MESSY, "import boto3").matches[0].within == ""
+
+
+def test_search_package_offers_the_closest_words_for_a_typo():
+    typo = search_package(fn(), MESSY, "custmer_id")
+    assert not typo.total and typo.did_you_mean == ["Customer_ID"]
+    assert search_package(fn(), MESSY, "zzzzqqqq").did_you_mean == []
+
+
+def test_a_name_in_another_case_is_found_and_a_typo_only_suggested():
+    found = find_symbol_in(fn(), SOURCE, "LOAD_ORDERS")
+    assert found.name == "load_orders" and found.definitions[0].file == "store.py" and len(found.uses) == 2
+    assert find_symbol_in(fn(), SOURCE, "orders.SAVE").definitions[0].name == "Orders.save"
+    typo = find_symbol_in(fn(), SOURCE, "laod_orders")
+    assert not typo.definitions and typo.did_you_mean[0] == "load_orders"
 
 
 def test_find_symbol_in_finds_definitions_and_uses():
@@ -2670,7 +2718,7 @@ def test_log_runs_and_searches_that_bring_back_whole_runs(core):
     assert [run.request_id for run in page.runs] == [*reversed(ids), RID]  # newest first
     assert page.runs[-1].status == "failed" and page.runs[0].status == "ok" and not page.truncated
     found = core.log_runs("etl-nightly", since="1h", search="ORD-77")
-    assert [run.request_id for run in found.runs] == [ids[1]] and found.pattern == '"ORD-77"'
+    assert [run.request_id for run in found.runs] == [ids[1]] and found.pattern == any_case_pattern(["ORD-77"])
     run = found.runs[0]
     assert len(run.events) == 4 and [e.matched for e in run.events] == [False, True, False, False]
     assert run.report.duration == 51.0  # the whole run came back, not just the line that matched
@@ -3709,7 +3757,7 @@ def test_log_runs_searches_words_joined_with_and_or_not(core, ui, capsys):
     now = datetime.now(timezone.utc)
     ids = seed_runs(now)
     either = core.log_runs("etl-nightly", since="1h", search="ORD-77 OR KeyError")
-    assert [run.request_id for run in either.runs] == [ids[1], RID] and either.pattern == '?"ORD-77" ?"KeyError"'
+    assert [run.request_id for run in either.runs] == [ids[1], RID] and either.pattern == any_case_pattern(["ORD-77", "KeyError"])
     assert [e.message for e in either.runs[0].events if e.matched] == ["handling order ORD-77"]
     over_lines = core.log_runs("etl-nightly", since="1h", search="handling order AND ORD-77")
     assert [run.request_id for run in over_lines.runs] == [ids[1]]
