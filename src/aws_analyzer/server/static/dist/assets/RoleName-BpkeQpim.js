@@ -1,0 +1,1 @@
+import{Kf as e,Pi as t,fv as n,uv as r}from"./main-CPaRnPxX.js";n();function i({role:n}){return n?t(`a`,{href:e(n.split(`/`).at(-1)??n),children:t(`code`,{children:n})}):t(r,{children:`none`})}export{i as t};

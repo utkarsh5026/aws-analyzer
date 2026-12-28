@@ -1995,7 +1995,7 @@ def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served)
     expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text("DB_PASSWORD")
     expect(page.locator(".aa-cm .aa-cm-target .aa-code-found").first).to_have_text("environ")
     assert "q=environ" in _hash(page) and "line=19" in _hash(page)
-    page.get_by_role("link", name="Back to the files").click()
+    page.get_by_role("link", name="Clear the search").click()
     expect(page.locator(".aa-code-tree")).to_be_visible()
 
 

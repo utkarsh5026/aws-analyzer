@@ -14,6 +14,7 @@ import type { Attention, Catalog, Report, ResourceIndex, SignIn } from "./api/ty
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { type ChatLook, chatLookFrom } from "./lib/codeChat";
+import { type CodeLook, codeLookFrom } from "./lib/codeLook";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
 import { parseRoute } from "./lib/route";
@@ -43,6 +44,7 @@ const ASK_KEY = "aa-ask";
 const FOLDER_INFO_KEY = "aa-s3-info";
 const ASK_WIDTH_KEY = "aa-ask-width";
 const CODE_CHAT_KEY = "aa-code-chat";
+const CODE_LOOK_KEY = "aa-code-look";
 const PAGE_DESIGN_KEY = "aa-page-design";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
@@ -149,6 +151,18 @@ export const codeChat = signal<ChatLook>(chatLookFrom(kept(CODE_CHAT_KEY)));
 export function setCodeChat(changed: Partial<ChatLook>) {
   codeChat.value = { ...codeChat.value, ...changed };
   keep(CODE_CHAT_KEY, JSON.stringify(codeChat.value));
+}
+
+/** The code editor's theme, text size and side (kept). */
+export const codeLook = signal<CodeLook>(codeLookFrom(kept(CODE_LOOK_KEY)));
+
+/** A theme shown while it's only pointed at in the editor's command list, '' for none. */
+export const themePreview = signal("");
+
+/** Changes some of the code editor's look and remembers it. */
+export function setCodeLook(changed: Partial<CodeLook>) {
+  codeLook.value = { ...codeLook.value, ...changed };
+  keep(CODE_LOOK_KEY, JSON.stringify(codeLook.value));
 }
 
 /** The services' resources already read, by service key. */

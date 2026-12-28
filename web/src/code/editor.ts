@@ -85,6 +85,8 @@ export interface ViewerLook {
   needle: string;
   marks: LineMark[];
   wrap: boolean;
+  /** Names the file among all that are read, to come back to where the reader was in it; '' starts each at its top. */
+  place?: string;
 }
 
 /** What the viewer tells the page: a line number clicked, a name asked about, where the cursor is. */
@@ -118,6 +120,8 @@ export interface Viewer {
   reveal: (target: number | HTMLElement) => void;
   /** Leaves only the cursor of what's selected. */
   unselect: () => void;
+  /** Lays the lines out again after the size of the code changed. */
+  measure: () => void;
   destroy: () => void;
 }
 
@@ -141,7 +145,7 @@ const NOTE_KINDS = new Set(["warn", "info"]);
 const OUTLINE_PARSE_MS = 300;
 const TOP_MARGIN_PX = 8;
 const GUTTER_ORDER: LineMark["kind"][] = ["warn", "aws", "info"];
-const BLANK_LOOK: Omit<ViewerLook, "text" | "language" | "label" | "wrap"> = { line: 0, needle: "", marks: [] };
+const BLANK_LOOK: Look = { line: 0, needle: "", marks: [] };
 
 const loadedLanguages = new Map<string, Promise<LanguageSupport>>();
 
@@ -298,7 +302,12 @@ function markGutter(): Extension {
 }
 
 const PAGE_THEME = EditorView.theme({
-  "&": { backgroundColor: "var(--surface)", color: "var(--ink)", fontSize: ".8rem", height: "100%" },
+  "&": {
+    backgroundColor: "var(--surface)",
+    color: "var(--ink)",
+    fontSize: "var(--aa-code-size, .8rem)",
+    height: "100%",
+  },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.6" },
   ".cm-gutters": {
@@ -405,6 +414,20 @@ function foldLines(view: EditorView, lines: number[]): void {
 
 const REVEAL_MARGIN_PX = 18;
 
+/** Where the reader was in each file, by its look's `place`. */
+const placesLeft = new Map<string, { top: number; head: number }>();
+
+function leavePlace(view: EditorView, place: string | undefined): void {
+  if (place) placesLeft.set(place, { top: view.scrollDOM.scrollTop, head: view.state.selection.main.head });
+}
+
+/** Puts the reader back where they were in the file now shown, or at its top. */
+function returnTo(view: EditorView, place: string | undefined): void {
+  const { top, head } = (place && placesLeft.get(place)) || { top: 0, head: 0 };
+  view.dispatch({ selection: EditorSelection.cursor(Math.min(head, view.state.doc.length)) });
+  view.scrollDOM.scrollTop = top;
+}
+
 /** Scrolls as little as it takes to show an element that's in the code, its top first when it's taller than the view. */
 function revealElement(view: EditorView, element: HTMLElement): void {
   view.requestMeasure({
@@ -479,6 +502,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
   const show = async (next: ViewerLook) => {
     const nextSupport = next.language === shown.language ? null : await languageSupport(next.language);
     const effects: StateEffect<unknown>[] = [setLook.of({ line: next.line, needle: next.needle, marks: next.marks })];
+    if (next.place !== shown.place) leavePlace(view, shown.place);
     if (next.language !== shown.language) effects.push(languageSlot.reconfigure(nextSupport ?? []));
     if (next.wrap !== shown.wrap) effects.push(wrapSlot.reconfigure(next.wrap ? EditorView.lineWrapping : []));
     if (next.label !== shown.label) {
@@ -488,12 +512,13 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
     const isNewLine = isNewText || next.line !== shown.line;
     const changes = { from: 0, to: view.state.doc.length, insert: next.text };
     view.dispatch(isNewText ? { changes, effects } : { effects });
-    if (isNewText && !next.line) view.scrollDOM.scrollTop = 0;
+    if (isNewText && !next.line) returnTo(view, next.place);
     if (isNewLine) goToLine(view, next.line);
     shown = next;
   };
 
   view.dispatch({ effects: setLook.of({ line: look.line, needle: look.needle, marks: look.marks }) });
+  if (look.place && !look.line) returnTo(view, look.place);
   goToLine(view, look.line);
   return {
     show,
@@ -519,6 +544,10 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
       view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head) });
       forgetBrowserSelection(view.contentDOM);
     },
-    destroy: () => view.destroy(),
+    measure: () => view.requestMeasure(),
+    destroy: () => {
+      leavePlace(view, shown.place);
+      view.destroy();
+    },
   };
 }

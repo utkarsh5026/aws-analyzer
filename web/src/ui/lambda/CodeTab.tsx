@@ -6,7 +6,7 @@
  * fixing said under its line. A search across its own files (.../code/search, like grep -rn) lists the lines in place
  * of the tree and marks them in the file, and in a Python file Ctrl or Cmd and a click on a name, or F12, shows where
  * it's defined and used (.../code/symbol). Open in editor, or Ctrl P, shows the same files full window, with tabs, a
- * second file beside the first, an outline, a Go to box and the agent in the code (CodeEditor), which is also where a
+ * second file beside the first, other functions' code, an outline, a Go to box and the agent in the code (CodeEditor), which is also where a
  * question about lines selected here is asked (ask/useSelectionAsk). What it shows is in the address (file=,
  * line=, q=, symbol=, editor=, beside=), and the package is downloaded once by the server, so moving between files
  * reads nothing new from AWS.
@@ -36,6 +36,7 @@ import { type Cursor, StatusLine, useWrap } from "./CodeParts";
 import { SymbolBox, SymbolPanel } from "./CodeSymbol";
 import { CodeView } from "./CodeView";
 import { codeAddress, codeRoute, EDITOR_ON, go, marksAddress, REGEX_ON } from "./codeLinks";
+import { ThemeMenu } from "./EditorTheme";
 
 /** The agent's built-in command that walks through a function's code (agent/built_in_commands/lambda/). */
 const EXPLAIN_CODE = "explain-code";
@@ -203,6 +204,7 @@ function FileView({ name, args, page, marks }: FileViewProps) {
                 <Icon of={WrapText} />
                 Wrap
               </button>
+              <ThemeMenu class={CODE_TOOL} />
               <CopyButton text={page.source} label="Copy file" />
             </>
           ) : null}
@@ -259,7 +261,7 @@ function useGoToKey(name: string, args: Record<string, string>): void {
 
 /** The Code tab of `name`'s page; file=, line=, q=, symbol=, editor= and beside= in the address say what it shows. */
 export function CodeTab({ name, args }: { name: string; args: Record<string, string> }) {
-  const read = useRead<CodePage>(codeAddress(name, args.file ?? ""));
+  const read = useRead<CodePage>(codeAddress(name, args.fn ? "" : (args.file ?? "")));
   const last = useRef<CodePage | null>(null);
   if (read.data) last.current = read.data;
   const page = read.data ?? last.current;
