@@ -1,0 +1,1 @@
+import{$_ as e,Ci as t,Nf as n,Z_ as r}from"./main-BmW8qmOO.js";e();function i({role:e}){return e?t(`a`,{href:n(e.split(`/`).at(-1)??e),children:t(`code`,{children:e})}):t(r,{children:`none`})}export{i as t};

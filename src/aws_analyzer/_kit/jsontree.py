@@ -403,7 +403,7 @@ def _json_tree_css(root: str) -> str:
 
 _JSON_TREE_CSS = """\
 .{root} .jt{max-height:640px;overflow:auto;margin:2px 0 8px;padding:6px 10px 6px 24px;border:1px solid rgba(127,127,127,.3)}
-.{root} .jt{border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.6}
+.{root} .jt{border-radius:6px;font-family:"Cascadia Code",ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.6}
 .{root} .jt .jr,.{root} .jt summary{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:3px}
 .{root} .jt .jr:hover,.{root} .jt summary:hover{background:rgba(127,127,127,.1)}
 .{root} .jt summary{display:block;position:relative;list-style:none;cursor:pointer}

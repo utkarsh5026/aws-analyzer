@@ -59,7 +59,8 @@ from .analysis.vectors import (
     vector_memory,
 )
 from .analysis.cost import domain_monthly_cost, ocu_monthly_cost, serverless_minimum
-from .analysis.queries import build_filter, describe_filter, describe_vector_field, knn_query, query_python
+from .analysis.code import ClientSetup, client_setup, query_python
+from .analysis.queries import build_filter, describe_filter, describe_vector_field, knn_query
 from .analysis.findings import (
     collection_findings, domain_findings, index_findings, knn_findings, search_findings, store_findings,
     vector_findings,
@@ -126,6 +127,8 @@ __all__ = [
     "parse_location",
     "parse_mapping",
     "query_python",
+    "ClientSetup",
+    "client_setup",
     "read_settings",
     "score_meaning",
     "score_to_similarity",

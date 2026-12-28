@@ -29,7 +29,8 @@ from .models import (
 from .analysis.parsing import _BEST, _SPACE_NAMES, score_meaning, similarity_name, source_field, source_of
 from .analysis.vectors import domain_knn_memory, index_vector_memory, vector_count, vector_memory
 from .analysis.cost import _key_label, domain_monthly_cost, ocu_monthly_cost, serverless_minimum
-from .analysis.queries import describe_filter, describe_vector_field, knn_query, query_python
+from .analysis.code import ClientSetup, client_setup, query_python
+from .analysis.queries import describe_filter, describe_vector_field, knn_query
 from .analysis.findings import (
     _is_serverless, collection_findings, domain_findings, index_findings, knn_findings, search_findings,
     store_findings, vector_findings,
@@ -753,6 +754,9 @@ class OpenSearchView(_BaseView):
             ]))
         return blocks
 
+    def _client_setup(self, store: Any) -> ClientSetup:
+        return client_setup(store, self.core.region or "", uses_password=self.core.auth is not None)
+
     def _vector_blocks(self, store: Any, info: IndexInfo) -> list[Any]:
         rows = []
         for vf in info.vectors:
@@ -784,9 +788,7 @@ class OpenSearchView(_BaseView):
         vf = info.vectors[0]
         example = knn_query(vf, [0.0], 10, exclude=[v.path for v in info.vectors])
         blocks.append(_Text(
-            f"query_vector = ...  # {f'{vf.dimension:,}' if vf.dimension else 'the'} numbers from the model that "
-            "embedded the documents\n"
-            + query_python(example, info.name),
+            query_python(example, info.name, self._client_setup(store), dimension=vf.dimension),
             title="The k-NN query, to copy",
             code=True,
         ))
@@ -1002,7 +1004,7 @@ class OpenSearchView(_BaseView):
                 blocks.append(_Note(f"Document {result.like} itself wasn't among the nearest: other documents hold "
                                     "the same vector (repeats), or the search is approximate."))
         blocks.append(_Text(
-            "query_vector = ...  # the vector searched with\n" + query_python(result.query, result.index),
+            query_python(result.query, result.index, self._client_setup(store), dimension=vf.dimension),
             title="This search as Python (opensearch-py)",
             code=True,
             collapsed=True,

@@ -1,7 +1,7 @@
 /* The guides' look on top of Material for MkDocs.
 
    The idea: the site looks like the app it's about, in its White scheme (web/src/styles/base.css): white paper,
-   near-black ink for text, links and buttons, and Geist for everything but code, which is Geist Mono (mkdocs.yml's
+   near-black ink for text, links and buttons, and Geist for everything but code, which is Cascadia Code (mkdocs.yml's
    theme.font). Colour is for what it says: amber marks what a report wants you to notice, and the services keep
    their AWS icons.
 

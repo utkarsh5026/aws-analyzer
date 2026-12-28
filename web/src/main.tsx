@@ -15,7 +15,6 @@ import { applyTheme, catalog, loadError, signIn } from "./state";
 import { App } from "./ui/App";
 import "@fontsource-variable/cascadia-code";
 import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
 import "./styles/index.css";
 
 /** Whether the server is signed in to AWS; a check that fails stands in nobody's way. */

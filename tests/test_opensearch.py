@@ -5,8 +5,9 @@ import json
 import math
 import random
 import re
+import sys
 import threading
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import boto3
 import pytest
@@ -39,6 +40,7 @@ from aws_analyzer.opensearch import (
     VectorCheck,
     VectorField,
     build_filter,
+    client_setup,
     check_vectors,
     collection_findings,
     describe_filter,
@@ -540,6 +542,61 @@ def test_knn_query_shapes():
     code = query_python(body, "docs")
     assert "query_vector" in code and "[1, 0, 0, 0]" not in code
     compile(code, "<query>", "exec")
+
+
+class FakeOpenSearchPy(ModuleType):
+    """
+    opensearch-py as the copied script meets it: what it signs with, where it connects and what it asks.
+    """
+
+    RequestsHttpConnection = "requests"
+
+    def __init__(self):
+        super().__init__("opensearchpy")
+        self.made, self.asked = {}, {}
+
+    def AWSV4SignerAuth(self, credentials, region, service):
+        return credentials, region, service
+
+    def OpenSearch(self, **settings):
+        self.made = settings
+        return self
+
+    def search(self, **asked):
+        self.asked = asked
+        return {"hits": {"hits": [{"_score": 0.9, "_id": "doc-1"}]}}
+
+
+def run_copied(monkeypatch, code):
+    library = FakeOpenSearchPy()
+    monkeypatch.setitem(sys.modules, "opensearchpy", library)
+    exec(compile(code, "<script>", "exec"), {})
+    return library
+
+
+@pytest.mark.parametrize(("store", "service", "host"), [
+    (Domain("d", endpoint="d.eu-west-1.es.amazonaws.com"), "es", "d.eu-west-1.es.amazonaws.com"),
+    (Collection("c", endpoint="https://c1.eu-west-1.aoss.amazonaws.com"), "aoss", "c1.eu-west-1.aoss.amazonaws.com"),
+])
+def test_the_search_to_copy_runs_as_it_is(monkeypatch, capsys, store, service, host):
+    flt = {"bool": {"filter": [{"term": {"lang": "en"}}], "must_not": [{"term": {"draft": True}}]}}
+    body = knn_query(VectorField("embedding", 1024, engine="faiss"), [0.5] * 1024, 5, filter=flt, exclude=["embedding"])
+    code = query_python(body, "docs", client_setup(store, "eu-west-1"), dimension=1024)
+    library = run_copied(monkeypatch, code)
+    assert library.made["hosts"] == [{"host": host, "port": 443}]
+    assert library.made["http_auth"][1:] == ("eu-west-1", service)
+    body["query"]["knn"]["embedding"]["vector"] = [...]
+    assert library.asked == {"index": "docs", "body": body}
+    assert capsys.readouterr().out == "0.9 doc-1\n"
+    assert "# 1,024 numbers from the model" in code and max(map(len, code.splitlines())) <= 88
+
+
+def test_the_search_to_copy_for_your_own_opensearch_signs_nothing(monkeypatch):
+    own = Endpoint("http://localhost:9200")
+    library = run_copied(monkeypatch, query_python({"size": 1}, "docs", client_setup(own, "us-east-1")))
+    assert library.made == {"hosts": [{"host": "localhost", "port": 9200}], "use_ssl": False}
+    with_users = query_python({"size": 1}, "docs", client_setup(own, "", uses_password=True))
+    assert "http_auth=('<user>', '<password>')" in with_users and "boto3" not in with_users
 
 
 def test_network_access():

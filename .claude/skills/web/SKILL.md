@@ -96,8 +96,8 @@ commands that read them. What was decided, in order of how much it shapes the co
   theme (`--radius-*` in `styles/index.css`), rounder the bigger the box. **Things line up**: controls that share a row
   are one height (36px beside a time picker, set once in `styles/index.css`) on one centre line, and a page's panels,
   rules and tables share their left and right edges; measure it, a 2px slip doesn't show in a small picture. Tabular numbers, numbers
-  right-aligned in tables; monospace for every identifier,
-  ligatures off; code and commands to copy in Cascadia Code (`--code`), always in colour, never a bare `<pre>`: a
+  right-aligned in tables; every identifier, code and
+  command in Cascadia Code (`--mono`, ligatures off), code to copy always in colour, never a bare `<pre>`: a
   snippet of its own is `ui/CodeCard.tsx` (AWS's mark over an AWS CLI command), one inside another box
   `ui/Coloured.tsx`'s `<CodeText>`, a shell command coloured by the pure `lib/shell.ts`; a visible focus ring; short hover transitions, none under reduced motion. **Dark mode**: a green-black page
   (`#111816`), never pure black, with light ink as its accent; a Light / Dark / Auto switch in the

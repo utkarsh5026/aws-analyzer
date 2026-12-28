@@ -144,7 +144,9 @@ test("the same thing in Python, and recent places", () => {
   const plan = planOf([planned("b.csv", { source: "s3://other/x/b.csv" })]);
   const rows = rowsOf(plan, "copy", NO_CHOICES);
   expect(pythonFor(plan, rows, "upload")).toContain('s3.upload_file("b.csv", "lake", "raw/b.csv")');
-  expect(pythonFor(plan, rows, "copy")).toContain('s3.copy({"Bucket": "other", "Key": "x/b.csv"}');
+  expect(pythonFor(plan, rows, "copy")).toContain(
+    's3.copy(\n    {"Bucket": "other", "Key": "x/b.csv"},\n    "lake",\n',
+  );
   expect(headline(rows, "copy", "lake")).toBe("1 file to copy, 1.0 KB");
   const there = planOf([planned("b.csv", { source: "s3://lake/raw/b.csv", state: "same" })]);
   expect(headline(rowsOf(there, "copy", NO_CHOICES), "copy", "lake")).toContain("where they are now");

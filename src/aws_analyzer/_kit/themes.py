@@ -24,7 +24,7 @@ THEME_ENV = "AWS_ANALYZER_THEME"
 DEFAULT_THEME = "console"
 _DARK_PAGES = ('body[data-jp-theme-light="false"]', "body.vscode-dark", "body.vscode-high-contrast")
 _UNSET_PAGE = "body:not([data-jp-theme-light]):not(.vscode-light)"
-_MONO = '"SF Mono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace'
+_MONO = '"Cascadia Code","SF Mono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace'
 _SERIF = 'Charter,"Bitstream Charter","Iowan Old Style","Palatino Linotype",Georgia,serif'
 
 _LIGHT_TONES = ("--warn:#d97706;--bad:#dc2626;--ok:#059669;--info:#4f5bd5;"

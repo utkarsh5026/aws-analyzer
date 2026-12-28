@@ -39,7 +39,7 @@ The vectors-prod domain on demo data.
 { .muted }
 
 - **Overview** says how it stands in one sentence, then its numbers, its indexes, what to fix first with the command for each, how it's set up and what it costs.
-- **Indexes** shows each index's vector field, the memory it needs, the fields to filter on and a search to copy as Python.
+- **Indexes** shows each index's vector field, the memory it needs, the fields to filter on and a whole Python script to copy that searches it, with its imports and a signed client.
 - **Documents** looks at a sample and marks the documents with no vector, one that's all zeros, or a repeat of another's. *Without a vector* shows only those search never finds.
 - **Search** asks a question and ranks the documents nearest to it. *More like this* finds the ones nearest to a document instead.
 

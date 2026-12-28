@@ -1,11 +1,10 @@
 """
-Metadata filters (where=) as OpenSearch query DSL, and the k-NN query and Python to copy.
+Metadata filters (where=) as OpenSearch query DSL, and the k-NN query.
 """
 
 from __future__ import annotations
 
 import difflib
-import json
 from typing import Any, Iterable
 
 from ..models import IndexInfo, VectorField
@@ -178,30 +177,6 @@ def knn_query(
     if excluded:
         body["_source"] = {"excludes": excluded}
     return body
-
-
-def query_python(body: dict[str, Any], index: str) -> str:
-    """
-    A k-NN search body as opensearch-py code to copy, with the query vector as a variable.
-    """
-    import pprint
-
-    shown = json.loads(json.dumps(body))
-
-    def blank(node: Any) -> None:
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if key == "vector" and isinstance(value, list):
-                    node[key] = "__QUERY_VECTOR__"
-                else:
-                    blank(value)
-        elif isinstance(node, list):
-            for value in node:
-                blank(value)
-
-    blank(shown)
-    text = pprint.pformat(shown, indent=1, width=100, sort_dicts=False).replace("'__QUERY_VECTOR__'", "query_vector")
-    return f"body = {text}\nclient.search(index={index!r}, body=body)   # opensearch-py"
 
 
 def describe_vector_field(vf: VectorField) -> str:

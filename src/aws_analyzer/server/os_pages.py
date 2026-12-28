@@ -22,6 +22,7 @@ from .._kit.errors import _why
 from .._kit.fmt import _utcnow
 from ..opensearch.analysis.answers import index_answers, store_answers
 from ..opensearch.analysis.capacity import ServerlessCapacity, group_of, region_capacity
+from ..opensearch.analysis.code import client_setup, query_python
 from ..opensearch.analysis.cost import domain_monthly_cost
 from ..opensearch.analysis.filter_text import FilterField, filterable_fields
 from ..opensearch.analysis.findings import _is_serverless, index_findings, store_findings
@@ -31,7 +32,7 @@ from ..opensearch.analysis.overview import (
     store_verdict, vectors_line, warnings_inside,
 )
 from ..opensearch.analysis.parsing import _SPACE_NAMES, score_meaning
-from ..opensearch.analysis.queries import knn_query, query_python
+from ..opensearch.analysis.queries import knn_query
 from ..opensearch.analysis.refusals import explain_request
 from ..opensearch.analysis.vectors import domain_knn_memory, index_vector_memory, vector_count, vector_memory
 from ..opensearch.analysis.words import (
@@ -391,14 +392,14 @@ def _page_vector(info: IndexInfo, vf: VectorField) -> PageVector:
     )
 
 
-def _example_query(info: IndexInfo) -> str:
+def _example_query(info: IndexInfo, store: Store, region: str) -> str:
     if not info.vectors:
         return ""
     body = knn_query(info.vectors[0], [0.0], _EXAMPLE_HITS, exclude=[vf.path for vf in info.vectors])
-    return query_python(body, info.name)
+    return query_python(body, info.name, client_setup(store, region), dimension=info.vectors[0].dimension)
 
 
-def index_page(info: IndexInfo, read: StoreRead) -> IndexPage:
+def index_page(info: IndexInfo, read: StoreRead, region: str) -> IndexPage:
     """
     One index's page, from what was read (pure).
     """
@@ -409,7 +410,8 @@ def index_page(info: IndexInfo, read: StoreRead) -> IndexPage:
         shards="managed by Serverless" if _is_serverless(read.store) else _shards_label(info),
         vectors=[_page_vector(info, vf) for vf in info.vectors], filters=filterable_fields(info),
         findings=page_findings(found),
-        answers=page_answers(index_answers(read.store, info, knn_memory=read.knn_memory)), query=_example_query(info), mapping=info.mapping or {},
+        answers=page_answers(index_answers(read.store, info, knn_memory=read.knn_memory)),
+        query=_example_query(info, read.store, region), mapping=info.mapping or {},
         settings=[PageSetting(key, str(value)) for key, value in sorted((info.settings or {}).items())],
         notes=_read_notes(info.errors),
     )
@@ -451,7 +453,7 @@ class StorePages:
         read = self._read(core, name, refresh=refresh)
         known = read.report.indexes if read.report else []
         info = next((each for each in known if each.name == index), None)
-        return index_page(info or core.index(read.store, index), read)
+        return index_page(info or core.index(read.store, index), read, core.region or "")
 
     def _read(self, core: Any, name: str, *, refresh: bool) -> StoreRead:
         with self._locks[name]:

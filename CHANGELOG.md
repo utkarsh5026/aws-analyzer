@@ -63,6 +63,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🔎 **OpenSearch: a search to copy that runs as it is** ([#585](https://github.com/utkarsh5026/aws-analyzer/pull/585))
+  - The Python now has its imports, a client signed for that domain or collection, the query laid out and a line per result; only the query vector is left to fill in.
+  - In the browser it's in colour, with Copy.
+- 🎨 **All code in Cascadia Code** ([#585](https://github.com/utkarsh5026/aws-analyzer/pull/585))
+  - The browser, the agent's pages and the guide use one font for code, commands and names. In a notebook it's used when your computer has it.
 - 🤖 **Browser: Nim is relieved, not cheering, when it finds a cause** ([#584](https://github.com/utkarsh5026/aws-analyzer/pull/584))
   - At the end of an investigation it catches the bug in a jar and breathes out, once. A case you open again shows it holding the jar.
 
