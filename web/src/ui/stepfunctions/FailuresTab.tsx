@@ -458,12 +458,9 @@ function Body({ tab, days, cause }: { tab: Tab; days: DayWindow; cause: string }
 }
 
 /** The Failures tab of the state machine `page` is about, over its days. */
-export function FailuresTab(props: { page: MachinePage; args: Record<string, string>; readings: number }) {
-  const { page, args, readings } = props;
-  const base = failuresAddress(page.machine.name, page);
-  const read = useRead<Tab>(
-    page.machine.keeps_history ? (readings ? `${base}&refresh=true&n=${readings}` : base) : null,
-  );
+export function FailuresTab(props: { page: MachinePage; args: Record<string, string> }) {
+  const { page, args } = props;
+  const read = useRead<Tab>(page.machine.keeps_history ? failuresAddress(page.machine.name, page) : null);
   if (!page.machine.keeps_history) {
     return (
       <p class={QUIET}>

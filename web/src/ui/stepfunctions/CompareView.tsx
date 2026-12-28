@@ -187,17 +187,14 @@ function InputsTable({ inputs, other }: { inputs: InputDifference[]; other: Page
 
 interface CompareProps {
   ask: CompareAsk;
-  /** Counts the times it was asked to read afresh. */
-  readings?: number;
   onOther: (other: string) => void;
   onState: (name: string) => void;
   fixPlace: FixPlace;
 }
 
 /** The execution `ask` names beside another. */
-export function CompareView({ ask, readings = 0, onOther, onState, fixPlace }: CompareProps) {
-  const base = compareAddress(ask);
-  const read = useRead<ExecutionComparison>(readings ? `${base}&refresh=true&n=${readings}` : base);
+export function CompareView({ ask, onOther, onState, fixPlace }: CompareProps) {
+  const read = useRead<ExecutionComparison>(compareAddress(ask));
   const found = read.data;
   const { machine, other, days = USUAL_DAYS } = ask;
   return (

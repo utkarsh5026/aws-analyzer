@@ -43,6 +43,7 @@ import { CompareView } from "./CompareView";
 import { InputOutput, PartHead, RunningMark, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
+import { useAgreement, useStillRunning } from "./useUpToDate";
 import { WaterfallRows } from "./Waterfall";
 
 const FACTS = [
@@ -291,15 +292,19 @@ function Body({ view, graph, picks, asked, fixPlace }: BodyProps) {
 export function ExecutionInspector(props: {
   machine: string;
   address: string;
+  /** The execution as the list has it. */
+  listed: PageExecution;
   graph: FlowLayout;
   before: PageExecution | undefined;
   after: PageExecution | undefined;
   picks: Picks;
   fixPlace: FixPlace;
 }) {
-  const { address, graph, before, after, picks, fixPlace } = props;
+  const { address, listed, graph, before, after, picks, fixPlace } = props;
   const read = useRead<ExecutionView>(address);
   const view = read.data;
+  useStillRunning(address, view);
+  useAgreement(listed, view);
   const [replays, setReplays] = useState({ arn: "", count: 0 });
   const compareHref = view ? executionRoute(view.machine, view.execution.name, picks.days, { view: COMPARE_VIEW }) : "";
   const replayIt = (arn: string) => {

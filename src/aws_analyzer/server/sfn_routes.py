@@ -159,10 +159,21 @@ def _add_start_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[
         return answer
 
 
-def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+def _add_definition_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    A state machine's definition for the code editor (see sfn_definition.py).
+    """
+    @app.get(f"/api/{SERVICE}/definition/{{machine:path}}", dependencies=[Depends(check_token)])
+    def definition(machine: str) -> dict[str, Any]:
+        return _answer(lambda: _sfn_definition().read_definition(runner.core(SERVICE), machine))
+
+
+def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None],
+                          pages: _LazyPages) -> None:
     """
     A state machine's executions listed and inspected (see sfn_executions.py), and why they fail (see
-    sfn_failures.py), all from one ExecutionReads made the first time one is asked for.
+    sfn_failures.py), all from one ExecutionReads made the first time one is asked for. A start drops what it and `pages`
+    keep.
     """
     reads: list[Any] = []
 
@@ -175,17 +186,13 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     def execution_list(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().executions(machine, days=days, until=read_until(until), refresh=refresh))
 
-    @app.get(f"/api/{SERVICE}/definition/{{machine:path}}", dependencies=[Depends(check_token)])
-    def definition(machine: str) -> dict[str, Any]:
-        return _answer(lambda: _sfn_definition().read_definition(runner.core(SERVICE), machine))
-
     @app.get(f"/api/{SERVICE}/failures/{{machine:path}}", dependencies=[Depends(check_token)])
     def failure_cases(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().failures(machine, days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/why/{{machine:path}}", dependencies=[Depends(check_token)])
-    def why_failing(machine: str, days: int = 7, until: str = "") -> dict[str, Any]:
-        return _answer(lambda: kept_reads().why(machine, days=days, until=read_until(until)))
+    def why_failing(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().why(machine, days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
     def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
@@ -201,7 +208,11 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
         asked = _sfn_compare().PairAsked(ref, days=days, until=read_until(request.query_params.get("until", "")), **texts)
         return _answer(lambda: kept_reads().compare(machine, asked, refresh=refresh))
 
-    _add_start_routes(app, runner, check_token, started=lambda: kept_reads().forget_lists())
+    def forget_kept() -> None:
+        kept_reads().forget()
+        pages.get().forget()
+
+    _add_start_routes(app, runner, check_token, started=forget_kept)
 
 
 def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
@@ -234,4 +245,5 @@ def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
                                                      until=read_until(until), refresh=refresh))
         return _answer(lambda: pages.get().page(machine, days=days, until=read_until(until), refresh=refresh))
 
-    _add_execution_routes(app, runner, check_token)
+    _add_definition_route(app, runner, check_token)
+    _add_execution_routes(app, runner, check_token, pages)

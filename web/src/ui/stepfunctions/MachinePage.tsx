@@ -21,6 +21,7 @@ import { readAgo } from "../../lib/ago";
 import { DAY_LIMITS, DEFAULT_DAYS, daysOf, MOST_DAYS } from "../../lib/apiPage";
 import { type DayWindow, dayLimits, dayQuery, daysWords, lastDays } from "../../lib/dayWindow";
 import { EXECUTIONS_TAB } from "../../lib/executions";
+import { STEPFUNCTIONS_READS } from "../../lib/freshness";
 import { monthlyMoney } from "../../lib/functionList";
 import {
   BY_EXECUTION,
@@ -80,7 +81,7 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FULL_WINDOW, useFullScreen } from "../useFullScreen";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { WatchPageButton } from "../watch/WatchButton";
 import { DefinitionTab } from "./DefinitionTab";
 import type { FixPlace } from "./ExecutionInspector";
@@ -93,6 +94,7 @@ import { StartTab } from "./StartTab";
 import { StatePanel } from "./StatePanel";
 import { TimingsPanel } from "./TimingsPanel";
 import { useMachineActions } from "./useMachineActions";
+import { useUpToDate } from "./useUpToDate";
 import { Waterfall } from "./Waterfall";
 
 const PERCENT = 100;
@@ -471,7 +473,6 @@ function TabBody(props: {
   offered: Set<string>;
   colouring: Colouring;
   args: Record<string, string>;
-  readings: number;
 }) {
   const { tab, page, names, offered, colouring } = props;
   if (tab.key === EXECUTIONS_TAB) {
@@ -479,7 +480,6 @@ function TabBody(props: {
       <ExecutionsTab
         page={page}
         args={props.args}
-        readings={props.readings}
         offered={offered}
         pageFor={(action) => machinePageForAction(names, action, page)}
         labelFor={machineLabelFor}
@@ -488,7 +488,7 @@ function TabBody(props: {
   }
   if (tab.key === OVERVIEW_TAB)
     return <OverviewBody page={page} names={names} offered={offered} colouring={colouring} />;
-  if (tab.key === FAILURES_TAB) return <FailuresTab page={page} args={props.args} readings={props.readings} />;
+  if (tab.key === FAILURES_TAB) return <FailuresTab page={page} args={props.args} />;
   if (tab.key === START_TAB) return <StartTab page={page} args={props.args} />;
   return (
     <DefinitionTab
@@ -618,10 +618,10 @@ export function MachinePage({ service, route }: { service: Service; route: Route
   const name = route.name;
   const tab = machineTabOf(route.args);
   const days = daysOf(route.args);
-  const [readings, setReadings] = useState(0);
   const base = `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}?${new URLSearchParams(dayQuery(days))}`;
-  const read = useRead<Page>(readings ? `${base}&refresh=true&n=${readings}` : base);
+  const read = useRead<Page>(base);
   const page = read.data;
+  useUpToDate(page?.read_at, `${name} ${tab.key} ${base}`);
   const names = page ? [name, page.machine.name, page.machine.arn].filter(Boolean) : [name];
   const actions = useMachineActions(service, names, days);
   const colouring = useColouring(name, tab, days, route.args, page);
@@ -636,7 +636,7 @@ export function MachinePage({ service, route }: { service: Service; route: Route
           tab={tab}
           days={days}
           reading={read.reading}
-          onRead={() => setReadings(readings + 1)}
+          onRead={() => readAfresh(STEPFUNCTIONS_READS)}
         />
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
@@ -653,7 +653,6 @@ export function MachinePage({ service, route }: { service: Service; route: Route
             offered={actions.offered}
             colouring={colouring}
             args={route.args}
-            readings={readings}
           />
         ) : null}
       </div>

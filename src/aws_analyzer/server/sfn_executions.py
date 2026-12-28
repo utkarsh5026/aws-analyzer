@@ -36,11 +36,11 @@ from .runner import ReportRunner
 from .runs import run_json
 from .sfn_compare import ComparisonView, PairAsked, comparison_view, nothing_to_compare
 from .sfn_failures import FAILURES_READ, FailuresTab, failures_tab
-from .sfn_pages import PageExecution, PageMarks, execution_marks, page_execution
+from .sfn_pages import PageExecution, PageMarks, execution_marks, is_still_running, page_execution
 from .sfn_step_event import StepEvent, step_event
 
 SERVICE = "stepfunctions"
-KEPT = 60
+KEPT = 30
 LIST_MOST = 500
 MOST_DAYS = 90
 HISTORY_EVENTS = 5_000
@@ -215,15 +215,18 @@ class ExecutionReads:
             if kept is not None and not refresh and time.monotonic() - kept.read_at < KEPT:
                 return kept.value
             value = read()
-            self._kept[key] = _Kept(value, time.monotonic())
+            if not is_still_running(value):
+                self._kept[key] = _Kept(value, time.monotonic())
+            else:
+                self._kept.pop(key, None)
             return value
 
-    def forget_lists(self) -> None:
+    def forget(self) -> None:
         """
-        Drops the lists kept, so the next read has the execution just started.
+        Drops what's kept, so the next read has the execution just started.
         """
         with self._lock:
-            self._kept = {key: kept for key, kept in self._kept.items() if key[0] != "list"}
+            self._kept.clear()
 
     def executions(self, name: str, *, days: int = 7, until: date | None = None, refresh: bool = False) -> ExecutionsTab:
         """
@@ -253,11 +256,11 @@ class ExecutionReads:
 
         return self._kept_or_read(("failures", name, days, until), refresh, read)
 
-    def why(self, name: str, *, days: int = 7, until: date | None = None) -> PageAnswer:
+    def why(self, name: str, *, days: int = 7, until: date | None = None, refresh: bool = False) -> PageAnswer:
         """
         Why the state machine's executions fail, as Nim says it: the Failures tab's own read, kept for both.
         """
-        return self.failures(name, days=days, until=until).answers[0]
+        return self.failures(name, days=days, until=until, refresh=refresh).answers[0]
 
     def execution(self, machine: str, ref: str, *, started: str = "", refresh: bool = False) -> ExecutionView:
         """
@@ -286,7 +289,7 @@ class ExecutionReads:
         """
         if not asked.ref:
             raise ValueError("Name the execution: ?ref=<name or ARN>.")
-        listed = self.executions(machine, days=asked.days, until=asked.until).executions
+        listed = self.executions(machine, days=asked.days, until=asked.until, refresh=refresh).executions
         return self._kept_or_read(("compare", machine, asked), refresh,
                                   lambda: self._read_pair(machine, asked, listed))
 

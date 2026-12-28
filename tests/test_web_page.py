@@ -19,7 +19,7 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -4036,6 +4036,56 @@ def test_an_execution_whose_role_lacks_a_call_is_stopped_and_can_be_tried_anyway
     page.locator(".aa-try-anyway").click()
     expect(page.locator(".aa-sfn-started")).to_contain_text("ord-anyway", timeout=20_000)
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Succeeded", timeout=20_000)
+
+
+@pytest.fixture
+def moving_order(served) -> Iterator[Callable[[], None]]:
+    """
+    An execution of order-pipeline, ord-moving, that runs until the function given is called, then has succeeded.
+    """
+    states = SERVED_VIEWS["stepfunctions"].core._clients["stepfunctions"]
+    arn = states._start_execution(fake_stepfunctions.machine_arn("order-pipeline"), name="ord-moving")["executionArn"]
+    ended = states.finishing[arn][1]
+    states.finishing[arn] = (float("inf"), ended)
+
+    def finish() -> None:
+        states.finishing[arn] = (0.0, ended)
+        states._finish_due()
+
+    yield finish
+    states.finishing.pop(arn, None)
+    states.runs[:] = [run for run in states.runs if run.arn != arn]
+
+
+def test_read_again_reads_every_part_of_a_state_machine_and_it_stays_read(page, served, moving_order):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=executions&days=5&execution=ord-moving")
+    listed = page.locator(".aa-sfn-exec", has_text="ord-moving")
+    opened = page.locator(".aa-sfn-inspector")
+    expect(listed).to_contain_text("running", ignore_case=True, timeout=20_000)
+    expect(opened).to_contain_text("running", ignore_case=True)
+    moving_order()
+    page.get_by_role("button", name="Read again").click()
+    expect(listed).to_contain_text("succeeded", ignore_case=True, timeout=20_000)
+    expect(opened).to_contain_text("Succeeded")
+
+    page.locator(".aa-pagetabs a", has_text="Overview").click()
+    recent = page.locator(".aa-ov-columns a", has_text="ord-moving")
+    expect(recent).to_have_attribute("title", "succeeded", timeout=20_000)
+    page.goto(f"{served}/#/stepfunctions/machines")
+    expect(recent).to_have_count(0)
+    page.goto(f"{served}/#/stepfunctions/@machine/order-pipeline?tab=executions&days=5&execution=ord-moving")
+    expect(listed).to_contain_text("succeeded", ignore_case=True, timeout=20_000)
+
+
+def test_the_list_catches_up_with_an_execution_that_ended_before_it_was_opened(page, served, moving_order):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=executions&days=6&execution=ord-7f3a")
+    listed = page.locator(".aa-sfn-exec", has_text="ord-moving")
+    expect(listed).to_contain_text("running", ignore_case=True, timeout=20_000)
+    expect(page.locator(".aa-sfn-inspector")).to_contain_text("ord-7f3a")
+    moving_order()
+    listed.click()
+    expect(page.locator(".aa-sfn-inspector")).to_contain_text("Succeeded", timeout=20_000)
+    expect(listed).to_contain_text("succeeded", ignore_case=True, timeout=20_000)
 
 
 def test_a_sync_whose_role_cant_read_the_bucket_never_starts(page, served):
