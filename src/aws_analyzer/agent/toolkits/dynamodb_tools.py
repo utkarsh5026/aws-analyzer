@@ -23,13 +23,13 @@ table of up to _WHOLE_TABLE_BYTES, which costs about what a sample does and miss
 
 from __future__ import annotations
 
-import difflib
 from typing import TYPE_CHECKING, Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, human_money, human_size
+from ..._kit.names import close_names
 from ..budget import Budget
 from ..results import _with_permissions, clamp_count, model_findings, share_pct
 from .base import Toolkit
@@ -304,7 +304,7 @@ Amazon DynamoDB
         Lists the DynamoDB tables in the region: each one's keys, items and size (DynamoDB's estimate), billing
         (on-demand or provisioned), indexes, stream, TTL, point-in-time recovery and deletion protection, the units used
         and requests throttled in the last day, estimated monthly cost and its share of the total, and how many warnings
-        it has (the ones with warnings first). match: a name glob like 'prod-*'.
+        it has (the ones with warnings first). match: part of a name, or a glob like 'prod-*'.
         """
         core = self.analyzer
         reports = core.table_reports(match=str(match or "").strip() or None)
@@ -401,7 +401,6 @@ Amazon DynamoDB
             names = self.analyzer.list_table_names()
         except (ClientError, BotoCoreError):
             names = []
-        return {"error": f"No table {wanted!r} in {self.analyzer.region}. Tables are regional and names are "
-                         "case-sensitive.",
-                "close_names": difflib.get_close_matches(wanted, names, n=3, cutoff=0.5) if wanted else names[:5],
+        return {"error": f"No table {wanted!r} in {self.analyzer.region}. Tables are regional.",
+                "close_names": close_names(wanted, names) if wanted else names[:5],
                 "hint": "Use one of close_names, or find_tables to list them."}

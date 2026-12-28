@@ -316,10 +316,9 @@ from .toolkits.lambda_tools import (
     summarize_health,
     summarize_performance,
     summarize_runs,
-    summarize_search,
     summarize_source,
-    summarize_symbol,
 )
+from .toolkits.lambda_search import summarize_search, summarize_symbol
 from .workspace.charts import CHART_THEME, CHARTS_FOLDER, Chart, chart_of, image_kind, read_spec
 from .workspace.sandboxes import PYODIDE_VERSION, LocalSandbox
 from .toolkits.python_tools import PythonToolkit, summarize_run, summarize_workspace

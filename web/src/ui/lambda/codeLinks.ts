@@ -1,14 +1,15 @@
 /**
  * The Code tab's addresses: the server's (its package and one file, a search, a name, the lines worth marking) and
- * the tab's own, whose options say what it shows (file=, line=, q=, regex=, symbol=, and editor= with beside= for the
+ * the tab's own, whose options say what it shows (file=, line=, q=, regex=, case=, symbol=, and editor= with beside= for the
  * full-window editor and its second file), so back, reload and a link come back to the same place.
  */
 
 import { CODE_TAB, functionPage, LAMBDA } from "../../lib/pages";
 
 export const REGEX_ON = "1";
+export const CASE_ON = "1";
 export const EDITOR_ON = "1";
-const CODE_OPTIONS = ["file", "line", "q", "regex", "symbol", "editor", "beside"];
+const CODE_OPTIONS = ["file", "line", "q", "regex", "case", "symbol", "editor", "beside"];
 
 function encoded(name: string): string {
   return encodeURIComponent(name);
@@ -24,9 +25,13 @@ export function codeAddress(name: string, file: string): string {
   return `${functionAddress(name)}/code${query}`;
 }
 
-/** The lines of its own code that hold `pattern`. */
-export function searchAddress(name: string, pattern: string, regex: boolean): string {
-  const query = new URLSearchParams({ q: pattern, regex: regex ? "true" : "false" });
+/** The lines of its own code that hold the address's search (q=, regex=, case=), in any case unless case= is on. */
+export function searchAddress(name: string, args: Record<string, string>): string {
+  const query = new URLSearchParams({
+    q: args.q ?? "",
+    regex: String(args.regex === REGEX_ON),
+    match_case: String(args.case === CASE_ON),
+  });
   return `${functionAddress(name)}/code/search?${query}`;
 }
 

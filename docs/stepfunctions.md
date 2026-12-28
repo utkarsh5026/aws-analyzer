@@ -421,7 +421,7 @@ Everything in the notebook is read-only (the browser page's [Start tab](app/step
 
 ??? question "“No state machine named …”"
 
-    Names are case-sensitive and state machines are regional. The note lists the closest names; `overview()` lists them all. Use `StepFunctionsView(StepFunctionsAnalyzer(region="eu-west-1"))` for another region.
+    Names match in any case, and state machines are regional. The note lists the closest names; `overview()` lists them all. Use `StepFunctionsView(StepFunctionsAnalyzer(region="eu-west-1"))` for another region.
 
 ??? question "“… is an Express workflow with logging off”"
 

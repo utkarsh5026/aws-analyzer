@@ -40,6 +40,7 @@ def parse_warehouse_ref(text: str) -> WarehouseRef:
         if found:
             return WarehouseRef(kind, found["name"])
     kind, _, name = text.rpartition("/")
+    kind = kind.lower()
     if not name or (kind and kind not in WAREHOUSE_KINDS):
         raise ValueError("Name a warehouse as 'cluster/<name>' or 'serverless/<name>', like 'cluster/orders-dw'.")
     return WarehouseRef(kind, name)

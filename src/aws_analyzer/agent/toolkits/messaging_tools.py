@@ -19,12 +19,12 @@ _LISTED queues, topics, rules or hops.
 
 from __future__ import annotations
 
-import fnmatch
 import re
 from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from ..._kit.errors import _Hint
 from ..._kit.fmt import _plural
+from ..._kit.names import matches_name
 from ..budget import Budget
 from ..results import _money, clamp_count, hide_secrets, model_findings, share_pct
 from .base import Toolkit
@@ -290,7 +290,7 @@ def summarize_messaging(overview: Overview, prices: dict[str, float], *, match: 
            "totals": _totals(overview), "estimated_monthly_cost": _money(_monthly(overview, prices)),
            "cost_covers": "SQS requests and SNS publishes and deliveries, not EventBridge's events"}
     for kind, found in rows.items():
-        picked = [r for r in found if not pattern or fnmatch.fnmatch(r["name"].lower(), pattern)]
+        picked = [r for r in found if matches_name(r["name"], pattern)]
         out[kind] = picked[:_LISTED]
         if len(picked) > _LISTED:
             out[f"more_{kind}"] = f"{len(picked) - _LISTED:,} more not listed: narrow with match='prefix-*'"
@@ -580,7 +580,7 @@ SQS, SNS and EventBridge
         Every SQS queue, SNS topic and EventBridge rule in the region, the ones with warnings first: messages waiting
         and how old the oldest is, who reads each queue, deliveries that failed, what each rule matches and where it
         sends, the messages in dead-letter queues, the estimated monthly cost, the region's findings and the commands
-        that let in the senders a policy keeps out. match: a name glob like 'orders-*' for the lists (the totals and
+        that let in the senders a policy keeps out. match: part of a name, or a glob like 'orders-*' for the lists (the totals and
         findings stay the region's). days: 1 to 90.
         """
         core = self.analyzer

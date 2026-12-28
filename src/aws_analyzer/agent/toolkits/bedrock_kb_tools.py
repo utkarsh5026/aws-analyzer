@@ -33,7 +33,6 @@ _SECTION_PERMISSIONS maps a section the analyzer couldn't read to the permission
 from __future__ import annotations
 
 import difflib
-import fnmatch
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -42,6 +41,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from ..._bedrock.estimates import generation_cost, query_cost
 from ..._kit.errors import _error_code, _error_name
 from ..._kit.fmt import _plural, human_money, human_size
+from ..._kit.names import close_names, matches_name
 from ..._kit.text import _clip
 from ..budget import Budget, _Refused
 from ..results import _with_permissions, hide_secrets, shares_pct
@@ -539,11 +539,11 @@ Amazon Bedrock Knowledge Bases
         """
         Lists the Bedrock knowledge bases in the region: name, ID, status, vector store, embedding model, estimated
         cost a month while idle, each data source's last sync, and how many warnings each has (the ones with warnings
-        first). match: a name glob like 'support-*'.
+        first). match: part of a name, or a glob like 'support-*'.
         """
         core = self.analyzer
         listed = core.list_knowledge_bases(details=False)
-        picked = [info for info in listed if not match or fnmatch.fnmatch(info.name.lower(), match.lower())]
+        picked = [info for info in listed if matches_name(info.name, match)]
         described = self._describe_all(picked[:_DESCRIBED_KBS])
         infos = [described.get(info.id, info) for info in picked]
         out = summarize_knowledge_bases(infos, region=core.region, described=set(described), prices=core.prices)
@@ -826,5 +826,5 @@ Amazon Bedrock Knowledge Bases
             names = []
         return {"error": f"No knowledge base or data source {wanted or '(the one asked for)'!r} in "
                          f"{self.analyzer.region}. Knowledge bases are regional.",
-                "close_names": difflib.get_close_matches(wanted, names, n=3, cutoff=0.5) if wanted else names[:5],
+                "close_names": close_names(wanted, names) if wanted else names[:5],
                 "hint": "Use one of close_names, or find_knowledge_bases to list them."}

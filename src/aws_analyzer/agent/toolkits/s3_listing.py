@@ -12,16 +12,20 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from ..._kit.fmt import _plural, human_money, human_size
+from ..._kit.names import close_names, same_name
 from ..answers import BigRead
 from ..budget import Budget
 from .s3_saving import SavePlan, plan_saves
 
 if TYPE_CHECKING:
-    from ...s3 import ObjectInfo
+    from ...s3 import BucketMetrics, ObjectInfo
 
 _KEYS_PER_REQUEST = 1000
 _REQUESTS_PER_PRICE = 1000
+_DEEPEST_LOOK = 6
 
 
 def listing_read(tool: str, uri: str, budget: Budget, *, held: int | None, price: float) -> BigRead:
@@ -104,6 +108,23 @@ class KeyListing:
             yield obj
 
 
+def _metrics_read(metrics: BucketMetrics) -> int:
+    """
+    How many CloudWatch metrics bucket_metrics() read: one per storage type it found, and the object count.
+    """
+    return len(metrics.size_by_storage_type) + (metrics.object_count is not None)
+
+
+def _try_folders(bucket: str, parent: str, names: list[str]) -> dict[str, Any]:
+    """
+    The close_folders part of an empty listing's answer, {} without any.
+    """
+    if not names:
+        return {}
+    return {"close_folders": [f"s3://{bucket}/{parent}{name}/" for name in names],
+            "hint": "Nothing is under that prefix as written: use one of close_folders."}
+
+
 class _AsksFirst:
     """
     The part of the S3 toolkit that asks before a big read: its listings go through a KeyListing, which asks past
@@ -116,6 +137,34 @@ class _AsksFirst:
     will_ask: Callable[[str], bool]
     ask_user: Callable[[BigRead], str]
     _stop_listing: Callable[[str, str], bool]
+
+    def _close_folders(self, location: str, *, is_empty: bool) -> dict[str, Any]:
+        """
+        What to try when a location holds nothing (`is_empty`): the real folders spelled like it, in any case, found by
+        listing one level at a time down to the first name that isn't there. S3 itself tells Incoming/ from incoming/,
+        so an empty answer may only mean a prefix typed in another case.
+        """
+        bucket, _, prefix = str(location).strip().removeprefix("s3://").partition("/")
+        if not is_empty or not prefix.strip("/"):
+            return {}
+        reached = ""
+        for name in prefix.strip("/").split("/")[:_DEEPEST_LOOK]:
+            folders = self._folder_names(f"s3://{bucket}/{reached}")
+            real = same_name(name, folders)
+            if real is None:
+                return _try_folders(bucket, reached, close_names(name, folders))
+            reached += f"{real}/"
+        return _try_folders(bucket, "", [reached.rstrip("/")]) if reached != f"{prefix.strip('/')}/" else {}
+
+    def _folder_names(self, uri: str) -> list[str]:
+        """
+        The names of the folders directly under a location; [] when it can't be listed.
+        """
+        try:
+            listing = self.analyzer.ls(uri, limit=_KEYS_PER_REQUEST)
+        except (ClientError, BotoCoreError):
+            return []
+        return [folder.rstrip("/").rsplit("/", 1)[-1] for folder in listing.folders]
 
     def _matching(self, tool: str, location: str,
                   keep: Callable[[ObjectInfo], bool]) -> tuple[list[ObjectInfo], int, bool]:

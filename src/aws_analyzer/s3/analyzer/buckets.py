@@ -4,7 +4,6 @@ S3Analyzer's reads about buckets.
 
 from __future__ import annotations
 
-import fnmatch
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -14,6 +13,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _utcnow
+from ..._kit.names import matches_name
 
 from ..helpers import parse_s3_uri, s3_uri
 from ..models import BucketConfig, BucketInfo, BucketMetrics, BucketReport
@@ -288,12 +288,12 @@ class _BucketReads:
     ) -> list[BucketReport]:
         """
         Settings (and CloudWatch size unless metrics=False) for every bucket, checked in parallel.
-        match: only buckets whose name matches this glob, e.g. 'sagemaker-*'.
+        match: only buckets whose name matches this glob ('sagemaker-*') or holds this word, in any case.
         """
         buckets = [
             b
             for b in self.list_buckets()
-            if match is None or fnmatch.fnmatchcase(b.name, match)
+            if matches_name(b.name, match)
         ]
         for region in {b.region for b in buckets if b.region}:
             self._s3_in(

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import base64
 import difflib
-import fnmatch
 import hashlib
 import io
 import json
@@ -28,6 +27,7 @@ from .._kit.analyzer import _BaseAnalyzer
 from .._kit.days import day_end
 from .._kit.errors import _Hint, _error_code
 from .._kit.fmt import _as_int, _utcnow, human_size, parse_size, parse_time
+from .._kit.names import matches_name, same_name
 
 from .prices import LAMBDA_PRICES
 from .activity import _ActivityReads
@@ -35,6 +35,7 @@ from .invoke import _InvokeRuns
 from .fate_reads import _FateReads
 from .caller_reads import _CallerReads
 from .detail_reads import _DetailReads
+from .named_reads import _NamedReads
 from .network_reads import _NetworkReads
 from .suggestion_reads import _SuggestionReads
 from .clients import client_makers
@@ -53,29 +54,26 @@ from .analysis.overview import Overview
 from .analysis.errors import ERROR_PATTERN, _filter_pattern, classify_error, group_errors, request_id_of
 from .analysis.logs import LogPage, LogRun, SearchReach, hit_windows, split_runs
 from .analysis.runs import RunTable, run_table
-from .analysis.word_search import runs_matching, search_hits, word_search
+from .analysis.word_search import runs_matching, line_test, word_search
 from .analysis.package import DOWNLOADS, _DOWNLOADS_MARK, package_file_name, page_file_name, read_package
-from .analysis.source import find_symbol_in, read_sources, search_package
+from .analysis.code_search import CONTEXT_LINES, search_package
+from .analysis.source import find_symbol_in, read_sources
 from .analysis.versions import diff_packages, nothing_before, version_before
 from .analysis.codemap.model import CodeMap
 from .analysis.codemap.mapping import map_package
-
 
 # Error codes from a region the account hasn't turned on (opt-in regions): skipped, not reported as a failure.
 _NOT_ENABLED = {"UnrecognizedClientException", "InvalidClientTokenId", "AuthFailure", "OptInRequired",
                 "InvalidSignatureException"}
 
 _PACKAGES_KEPT = 2
-
 _KEPT_PACKAGE_BYTES = 50 * MB
 
 
 _SEARCH_HITS = SearchReach().hits  # log_runs(search=...) reads at most this many matching lines (the newest)...
-
 _SEARCH_WINDOWS = SearchReach().runs  # ...and the whole runs around the newest this many of them (a read each)
 
 _LOG_READERS = 4
-
 _METRICS_PER_CALL = 500
 
 
@@ -92,7 +90,6 @@ def _read_section(call: Callable[[], Any]) -> tuple[Any, str]:
 
 
 _FIRST_SLICE_MS = 60_000
-
 _SLICE_GROWTH = 4
 
 
@@ -193,8 +190,8 @@ def _qualifier(arn: str | None) -> str:
 
 
 class LambdaAnalyzer(
-    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NetworkReads, _PerformanceReads, _SuggestionReads,
-    _RunReads, _InvokeRuns, _BaseAnalyzer,
+    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NamedReads, _NetworkReads, _PerformanceReads,
+    _SuggestionReads, _RunReads, _InvokeRuns, _BaseAnalyzer,
 ):
     """
     Pure-logic Lambda analysis: every method returns data and nothing is printed. Every method only reads, but
@@ -300,6 +297,7 @@ class LambdaAnalyzer(
         in, else the analyzer's.
         """
         name, qualifier, found = parse_function_ref(ref)
+        name = same_name(name, self._seen) or name
         if region:
             return name, qualifier, region
         if found:
@@ -313,21 +311,22 @@ class LambdaAnalyzer(
 
     def list_functions(self, region: str | None = None, *, match: str | None = None) -> list[Function]:
         """
-        Every function in the region (its $LATEST configuration), or those whose name matches the glob.
+        Every function in the region (its $LATEST configuration), or those whose name matches the glob, or
+        holds the word, in any case.
         """
         where = region or self.region
         found = [parse_function(c, where) for c in _pages(self._service("lambda", region), "list_functions",
                                                           "Functions")]
-        return [f for f in found if match is None or fnmatch.fnmatchcase(f.name, match)]
+        return [f for f in found if matches_name(f.name, match)]
 
     def function(self, ref: str, *, region: str | None = None) -> Function:
         """
         One function's configuration, tags, reserved concurrency and the link to its code (GetFunction).
         """
         name, qualifier, where = self.locate(ref, region)
-        resp = self._service("lambda", where).get_function(
-            FunctionName=name, **({"Qualifier": qualifier} if qualifier else {})
-        )
+        client = self._service("lambda", where)
+        params = {"FunctionName": name, **({"Qualifier": qualifier} if qualifier else {})}
+        resp = self._as_named(params, where, lambda named: client.get_function(**named))
         fn = parse_function(resp.get("Configuration") or {}, where)
         fn.tags = dict(resp.get("Tags") or {})
         fn.reserved_concurrency = (resp.get("Concurrency") or {}).get("ReservedConcurrentExecutions")
@@ -343,7 +342,9 @@ class LambdaAnalyzer(
         isn't one of them.
         """
         name, _, where = self.locate(ref, region)
-        found = _pages(self._service("lambda", where), "list_versions_by_function", "Versions", FunctionName=name)
+        client = self._service("lambda", where)
+        found = self._as_named({"FunctionName": name}, where,
+                               lambda named: _pages(client, "list_versions_by_function", "Versions", **named))
         return [parse_version(v) for v in found if v.get("Version") != "$LATEST"]
 
     def event_sources(self, region: str | None = None, *, function: str | None = None) -> dict[str, list[Trigger]]:
@@ -748,6 +749,7 @@ class LambdaAnalyzer(
             raise ValueError(f"days= must be between 1 and 455; got {days}")
         name, qualifier, where = self.locate(ref, region)
         fn = self.function(ref, region=where)  # a missing function raises ResourceNotFoundException here
+        name = fn.name
         detail = FunctionDetail(fn)
         first_reads = self._detail_sections(fn, name, qualifier, where)
         steps = 1 + len(first_reads) + _TRIGGER_READS + bool(metrics)
@@ -824,9 +826,10 @@ class LambdaAnalyzer(
         stream: str | None = None,
         progress: Callable[..., None] | None = None,
         reached: Callable[[datetime], None] | None = None,
+        keep: Callable[[str], bool] | None = None,
     ) -> tuple[list[LogEvent], bool, datetime | None]:
         """
-        The newest `limit` events from start to end that match the filter pattern, oldest first; whether reading
+        The newest `limit` events from start to end that match the filter pattern (and `keep`), oldest first; whether reading
         stopped at the limit, and then how far back it reached. Reads backwards in growing slices (a minute, then
         4, 16, ...), so the newest events are the ones kept. A log group's slices are read _LOG_READERS at a time,
         newest first, so a search over days takes a fraction of the time one slice after another would; a stream's
@@ -842,7 +845,7 @@ class LambdaAnalyzer(
         low, high = _to_ms(start), _to_ms(end)
 
         def read(window: tuple[int, int], budget: int | None, stop: threading.Event | None = None) -> _LogSlice:
-            return self._read_slice(client, {**params, "startTime": window[0], "endTime": window[1]}, start,
+            return self._read_slice(client, {**params, "startTime": window[0], "endTime": window[1]}, keep,
                                     budget, stop)
 
         readers = 1 if stream or self.max_workers <= 1 else _LOG_READERS
@@ -855,7 +858,8 @@ class LambdaAnalyzer(
 
     @staticmethod
     def _read_slice(
-        client: Any, params: dict[str, Any], start: datetime, budget: int | None, stop: threading.Event | None
+        client: Any, params: dict[str, Any], keep: Callable[[str], bool] | None, budget: int | None,
+        stop: threading.Event | None,
     ) -> _LogSlice:
         """
         One slice of a log read, page by page, until CloudWatch has no more, `budget` events are in, or `stop` is
@@ -867,7 +871,9 @@ class LambdaAnalyzer(
             resp = client.filter_log_events(**params)  # read-only: FilterLogEvents only reads log events
             for e in resp.get("events") or []:
                 message = e.get("message") or ""
-                moment = _from_ms(e.get("timestamp")) or start
+                if keep is not None and not keep(message):
+                    continue
+                moment = _from_ms(e.get("timestamp") or params["startTime"])
                 events.append(LogEvent(moment, message, e.get("logStreamName") or "", request_id_of(message)))
             token = resp.get("nextToken")
             if not token or (budget is not None and len(events) >= budget):
@@ -1096,11 +1102,10 @@ class LambdaAnalyzer(
             return page
         page = LogPage(fn, fn.log_group, start, end, pattern=pattern)
         try:
-            hits, page.truncated, page.covered_from = self._filter(
-                fn.log_group, fn.region, start, end, pattern, reach.hits, progress=progress, reached=reached)
-            found = search_hits(hits, search, words)
-            page.windows_found = len(hit_windows(found, self._run_pad(fn)))
-            page.windows_read = min(page.windows_found, reach.runs)
+            found, page.truncated, page.covered_from = self._filter(
+                fn.log_group, fn.region, start, end, pattern, reach.hits, progress=progress, reached=reached,
+                keep=line_test(search, words))
+            page.read_windows(hit_windows(found, self._run_pad(fn)), reach.runs)
             page.events = self._around(fn, found, limit, most=reach.runs)
         except ClientError as exc:
             page.errors["logs"] = _error_code(exc)
@@ -1109,7 +1114,7 @@ class LambdaAnalyzer(
             page.errors["logs"] = type(exc).__name__
             return page
         if words is not None:
-            page.events = runs_matching(page.events, words)
+            page.events = runs_matching(page.events, words, whole_from=page.whole_from)
         if not page.events:
             page.latest = self._latest(fn.log_group, fn.region)
         return page
@@ -1348,18 +1353,22 @@ class LambdaAnalyzer(
         return read_sources(fn, self._package(fn, max_size), files=files)
 
     def search_code(
-        self, ref: str, pattern: str, *, regex: bool = False, files: str | None = None, limit: int = 50,
-        max_size: Any = "50MB", region: str | None = None,
+        self, ref: str, pattern: str, *, regex: bool = False, files: str | None = None, match_case: bool = False,
+        context: int = CONTEXT_LINES, start: int = 1, limit: int = 50, max_size: Any = "50MB",
+        region: str | None = None,
     ) -> CodeSearch:
         """
         The lines of a function's code that contain `pattern`, or match it as a regular expression with regex=True,
         across its package's own source files (or the files files= names, libraries too), like grep -rn (see
-        search_package()): the first `limit` matches, and how many there are in all. Downloads the package like
-        code(); nothing in it is run, and secrets files aren't read.
+        search_package()): in any case unless match_case=True, each with the function it's in and `context` lines
+        around it. Gives `limit` matches from match number `start` on, and how many there are in all and in each file.
+        Downloads the package like code(); nothing in it is run, and secrets files aren't read.
         """
         fn = self.function(ref, region=region)
-        search = search_package(fn, self._package(fn, max_size), pattern, regex=regex, files=files)
-        search.matches = search.matches[:limit]
+        search = search_package(fn, self._package(fn, max_size), pattern, regex=regex, files=files,
+                                match_case=match_case, context=context)
+        search.start = max(1, int(start))
+        search.matches = search.matches[search.start - 1:][:limit]
         return search
 
     def find_symbol(

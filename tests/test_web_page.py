@@ -687,6 +687,72 @@ def test_an_execution_can_be_watched_walking_its_graph(page, served):
     expect(page.locator(".aa-player-button")).to_have_text("Play again")
 
 
+FLOW_GRAPH = "#/stepfunctions/@machine/order-pipeline"
+
+
+def _drag(page, box: dict, dx: int, dy: int) -> None:
+    """
+    Drags with the mouse from the middle of a box.
+    """
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx / 2, y + dy / 2)
+    page.mouse.move(x + dx, y + dy)
+    page.mouse.up()
+
+
+def test_a_state_machines_graph_is_dragged_from_a_state_without_picking_it(page, served):
+    _open(page, served, FLOW_GRAPH)
+    state = page.locator(".aa-sfn-box", has_text="LoadOrders").last
+    state.scroll_into_view_if_needed()
+    before = state.bounding_box()
+    _drag(page, before, 60, 40)
+    after = state.bounding_box()
+    assert (round(after["x"] - before["x"]), round(after["y"] - before["y"])) == (60, 40)
+    expect(page.locator(".aa-sfn-state")).to_have_count(0)
+    state.click()
+    expect(page.locator(".aa-sfn-state")).to_contain_text("LoadOrders")
+
+
+def test_a_state_machines_graph_takes_the_whole_window_with_its_state_beside_it(page, served):
+    _open(page, served, FLOW_GRAPH)
+    page.locator(".aa-sfn-zoom").get_by_role("button", name="Full screen").click()
+    part = page.locator(".aa-sfn-flow")
+    window = page.viewport_size
+    _wait_until(page, "document.querySelector('.aa-sfn-flow').matches(':popover-open')")
+    assert part.bounding_box() == {"x": 0, "y": 0, "width": window["width"], "height": window["height"]}
+    state = page.locator(".aa-sfn-box", has_text="LoadOrders").last
+    before = state.bounding_box()
+    page.mouse.move(before["x"] + before["width"] / 2, before["y"] + before["height"] / 2)
+    fitted = page.locator(".aa-sfn-zoom span").inner_text()
+    page.mouse.wheel(0, -100)
+    expect(page.locator(".aa-sfn-zoom span")).not_to_have_text(fitted)
+    after = state.bounding_box()
+    assert after["width"] > before["width"]
+    assert abs((after["x"] + after["width"] / 2) - (before["x"] + before["width"] / 2)) < 4
+    state.click()
+    expect(part.locator(".aa-sfn-state")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-full-window")).to_have_count(0)
+    expect(part.locator(".aa-sfn-state")).to_be_visible()
+
+
+def test_an_executions_path_goes_full_screen_with_its_replay_and_the_step_picked(page, served):
+    _open(page, served, "#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline")
+    page.locator(".aa-sfn-path").get_by_role("button", name="Full screen").click()
+    full = page.locator(".aa-full-window")
+    window = page.viewport_size
+    assert full.bounding_box() == {"x": 0, "y": 0, "width": window["width"], "height": window["height"]}
+    full.locator(".aa-sfn-box", has_text="ChargeCard").last.click()
+    expect(full.locator(".aa-sfn-beside")).to_contain_text("3 tries")
+    full.locator(".aa-player-button").click()
+    expect(full.locator(".aa-rp-token")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(full).to_have_count(0)
+    expect(page.locator(".aa-rp-token")).to_have_count(1)
+
+
 def test_a_call_makes_its_trip_and_a_504_leaves_the_backend_working(page, served):
     _open(page, served, "#/apigateway/@api/orders-api?tab=calls")
     expect(page.locator(".aa-trip-station")).to_have_count(4)
@@ -1908,11 +1974,23 @@ def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, s
     expect(page.locator(".aa-code-tree li")).to_have_count(3)
 
 
+def test_a_search_of_the_code_ignores_case_and_offers_the_word_a_typo_was_close_to(page, served):
+    _code_tab(page, served)
+    box = page.locator(".aa-code-search input[type='search']")
+    box.fill("orders_tabel")
+    box.press("Enter")
+    page.get_by_role("link", name="ORDERS_TABLE").click()
+    expect(page.locator(".aa-code-results-head")).to_contain_text("1 match in 1 file")
+    box.fill("orders_table")
+    box.press("Enter")
+    expect(page.locator(".aa-code-results-head")).to_contain_text("1 match in 1 file")
+
+
 def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served):
     _code_tab(page, served)
     page.fill(".aa-code-search input[type='search']", "environ")
     page.locator(".aa-code-search input[type='search']").press("Enter")
-    expect(page.locator(".aa-code-results-head")).to_contain_text("2 lines in 1 file")
+    expect(page.locator(".aa-code-results-head")).to_contain_text("2 matches in 1 file")
     page.locator(".aa-code-hit").nth(1).click()
     expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text("DB_PASSWORD")
     expect(page.locator(".aa-cm .aa-cm-target .aa-code-found").first).to_have_text("environ")

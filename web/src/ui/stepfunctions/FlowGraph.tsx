@@ -21,7 +21,9 @@ import {
   Database,
   LayoutGrid,
   Mail,
-  Maximize,
+  Maximize2,
+  Minimize2,
+  Scan,
   Settings,
   Shield,
   Split,
@@ -30,11 +32,13 @@ import {
   ZoomOut,
 } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { FlowEdge, FlowLayout, FlowNode, PageMarks, StateLine, StateMark } from "../../api/stepfunctions";
-import { arrowed, clampZoom, fitZoom, MARK_WORDS, neighbours, roundedPath } from "../../lib/machinePage";
+import { arrowed, MARK_WORDS, neighbours, roundedPath } from "../../lib/machinePage";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
+import type { FullScreen } from "../useFullScreen";
+import { useGraphDrag, useGraphView, useWheelZoom } from "./useGraphView";
 
 const VIEW_HEIGHT = 560;
 const ZOOM_STEP = 1.25;
@@ -47,6 +51,11 @@ const LABEL_CHAR_WIDTH = 5.9;
 const ICON_SIZE = 30;
 const CONTAINER_ICON_SIZE = 24;
 const FADED = 0.28;
+const FRAME = [
+  "aa-sfn-graph tw:relative tw:overflow-hidden tw:rounded-xl tw:border tw:border-line tw:bg-paper tw:select-none",
+  "tw:cursor-grab tw:[&.aa-dragging]:cursor-grabbing tw:[&.aa-dragging_.aa-sfn-box]:cursor-grabbing",
+  "tw:focus-visible:outline-2 tw:focus-visible:outline-focus tw:[touch-action:none]",
+].join(" ");
 
 const ICONS: Record<string, LucideIcon> = {
   compute: Cpu,
@@ -393,62 +402,6 @@ function ArrowLabel({ edge, isTaken, isFaded }: { edge: FlowEdge; isTaken: boole
   );
 }
 
-interface View {
-  zoom: number;
-  x: number;
-  y: number;
-}
-
-function centred(layout: FlowLayout, zoom: number, width: number, height: number): View {
-  return { zoom, x: (width - layout.width * zoom) / 2, y: Math.max(12, (height - layout.height * zoom) / 2) };
-}
-
-function useView(layout: FlowLayout, frame: { current: HTMLDivElement | null }) {
-  const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
-  const fitView = () => {
-    const box = frame.current?.getBoundingClientRect();
-    if (!box) return;
-    setView(centred(layout, fitZoom(layout, box.width, box.height), box.width, box.height));
-  };
-  useLayoutEffect(fitView, [layout]);
-  const zoomBy = (factor: number) => {
-    const box = frame.current?.getBoundingClientRect();
-    const middleX = (box?.width ?? 0) / 2;
-    const middleY = (box?.height ?? 0) / 2;
-    setView((now) => {
-      const zoom = clampZoom(now.zoom * factor);
-      const scale = zoom / now.zoom;
-      return { zoom, x: middleX - (middleX - now.x) * scale, y: middleY - (middleY - now.y) * scale };
-    });
-  };
-  return { view, setView, fitView, zoomBy };
-}
-
-const HELD_ELSEWHERE = ".aa-sfn-box, .aa-sfn-zoom";
-
-function useDrag(setView: (change: (now: View) => View) => void) {
-  const from = useRef<{ x: number; y: number } | null>(null);
-  return {
-    onPointerDown: (event: PointerEvent) => {
-      const isOnBackground = !(event.target as Element).closest(HELD_ELSEWHERE);
-      if (event.button !== 0 || !isOnBackground) return;
-      from.current = { x: event.clientX, y: event.clientY };
-      (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    },
-    onPointerMove: (event: PointerEvent) => {
-      const start = from.current;
-      if (!start) return;
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
-      from.current = { x: event.clientX, y: event.clientY };
-      setView((now) => ({ ...now, x: now.x + dx, y: now.y + dy }));
-    },
-    onPointerUp: () => {
-      from.current = null;
-    },
-  };
-}
-
 const PAN_KEYS: Record<string, [number, number]> = {
   ArrowLeft: [PAN_STEP, 0],
   ArrowRight: [-PAN_STEP, 0],
@@ -456,9 +409,16 @@ const PAN_KEYS: Record<string, [number, number]> = {
   ArrowDown: [0, -PAN_STEP],
 };
 
-function Controls({ zoom, onZoom, onFit }: { zoom: number; onZoom: (factor: number) => void; onFit: () => void }) {
+interface ControlsProps {
+  zoom: number;
+  onZoom: (factor: number) => void;
+  onFit: () => void;
+  full: FullScreen;
+}
+
+function Controls({ zoom, onZoom, onFit, full }: ControlsProps) {
   return (
-    <div class="aa-sfn-zoom tw:absolute tw:top-2.5 tw:right-2.5 tw:flex tw:items-center tw:gap-1 tw:bg-paper tw:border tw:border-line tw:rounded-lg tw:p-0.5 tw:shadow-sm">
+    <div class="aa-sfn-zoom tw:absolute tw:top-2.5 tw:right-2.5 tw:flex tw:items-center tw:gap-1 tw:bg-paper tw:border tw:border-line tw:rounded-lg tw:p-0.5 tw:shadow-sm tw:cursor-default">
       <button type="button" class={GHOST} aria-label="Zoom out" title="Zoom out" onClick={() => onZoom(1 / ZOOM_STEP)}>
         <Icon of={ZoomOut} alone />
       </button>
@@ -468,10 +428,29 @@ function Controls({ zoom, onZoom, onFit }: { zoom: number; onZoom: (factor: numb
       <button type="button" class={GHOST} aria-label="Zoom in" title="Zoom in" onClick={() => onZoom(ZOOM_STEP)}>
         <Icon of={ZoomIn} alone />
       </button>
-      <button type="button" class={GHOST} aria-label="Fit the graph" title="Fit the graph" onClick={onFit}>
-        <Icon of={Maximize} alone />
+      <button type="button" class={GHOST} aria-label="Fit the graph" title="Fit the graph (0)" onClick={onFit}>
+        <Icon of={Scan} alone />
+      </button>
+      <button
+        type="button"
+        class={GHOST}
+        aria-pressed={full.isFull}
+        title={full.isFull ? "Back to the page (Esc)" : "Show it over the whole window (F)"}
+        onClick={full.toggle}
+      >
+        <Icon of={full.isFull ? Minimize2 : Maximize2} />
+        {full.isFull ? "Close full screen" : "Full screen"}
       </button>
     </div>
+  );
+}
+
+/** How to move it, said over the graph while it has the whole window. */
+function MovingHint() {
+  return (
+    <p class="tw:absolute tw:bottom-2.5 tw:left-3 tw:m-0 tw:py-0.5 tw:px-2 tw:rounded-md tw:bg-paper tw:text-[.76rem] tw:text-muted tw:pointer-events-none">
+      Drag to move, scroll to zoom, Esc to close
+    </p>
   );
 }
 
@@ -483,37 +462,30 @@ export interface FlowGraphProps {
   label: string;
   /** The frame's height in CSS; by default as tall as the graph, up to VIEW_HEIGHT. */
   height?: string | undefined;
+  /** The part of the page round the graph that takes the whole window; while it has, the graph fills its parent. */
+  full: FullScreen;
   /** What's laid over the graph in its own coordinates (a replay's tokens), given how far it's zoomed. */
   over?: (zoom: number) => ComponentChildren;
 }
 
 /** The graph, sized to fit its frame first, with its zoom in the corner. */
-export function FlowGraph({ layout, marks, picked, onPick, label, height, over }: FlowGraphProps) {
+export function FlowGraph({ layout, marks, picked, onPick, label, height, full, over }: FlowGraphProps) {
   const frame = useRef<HTMLDivElement | null>(null);
-  const { view, setView, fitView, zoomBy } = useView(layout, frame);
-  const drag = useDrag(setView);
+  const { view, refit, moveBy, zoomBy } = useGraphView(layout, frame, full.isFull);
+  const { isDragging, handlers } = useGraphDrag(moveBy);
+  useWheelZoom(frame, full.isFull, zoomBy);
   const [pointed, setPointed] = useState("");
   const near = pointed ? neighbours(layout, pointed) : null;
   const taken = new Set((marks?.taken ?? []).map(([source, target]) => `${source}→${target}`));
-  useEffect(() => {
-    const element = frame.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      event.preventDefault();
-      zoomBy(event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [layout]);
   const onKeyDown = (event: KeyboardEvent) => {
     const pan = PAN_KEYS[event.key];
     if (pan) {
       event.preventDefault();
-      setView((now) => ({ ...now, x: now.x + pan[0], y: now.y + pan[1] }));
+      moveBy(...pan);
     } else if (event.key === "+" || event.key === "=") zoomBy(ZOOM_STEP);
     else if (event.key === "-") zoomBy(1 / ZOOM_STEP);
-    else if (event.key === "0") fitView();
+    else if (event.key === "0") refit();
+    else if (event.key === "f" && !(event.ctrlKey || event.metaKey || event.altKey)) full.toggle();
   };
   const isLit = (edge: FlowEdge) => pointed !== "" && (edge.source === pointed || edge.target === pointed);
   const containers = layout.nodes.filter((node) => node.inner.length > 0).sort((a, b) => a.depth - b.depth);
@@ -529,9 +501,9 @@ export function FlowGraph({ layout, marks, picked, onPick, label, height, over }
   return (
     <div
       ref={frame}
-      class="aa-sfn-graph tw:relative tw:overflow-hidden tw:rounded-xl tw:border tw:border-line tw:bg-paper tw:cursor-grab tw:active:cursor-grabbing tw:select-none tw:focus-visible:outline-2 tw:focus-visible:outline-focus tw:[touch-action:none]"
+      class={`${FRAME} ${isDragging ? "aa-dragging" : ""}`}
       style={{
-        height: height ?? `${Math.min(VIEW_HEIGHT, Math.max(320, layout.height + 48))}px`,
+        height: full.isFull ? "100%" : (height ?? `${Math.min(VIEW_HEIGHT, Math.max(320, layout.height + 48))}px`),
         backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)",
         backgroundSize: `${18 * view.zoom}px ${18 * view.zoom}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,
@@ -539,9 +511,9 @@ export function FlowGraph({ layout, marks, picked, onPick, label, height, over }
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the frame takes the arrow keys and + and - that move and zoom it.
       tabIndex={0}
       role="application"
-      aria-label={`${label}. Arrow keys move it, plus and minus zoom, 0 fits it; Tab reaches each state.`}
+      aria-label={`${label}. Arrow keys move it, plus and minus zoom, 0 fits it, F shows it full screen; Tab reaches each state.`}
       onKeyDown={onKeyDown}
-      {...drag}
+      {...handlers}
     >
       <svg class="tw:block tw:w-full tw:h-full">
         <title>{label}</title>
@@ -583,7 +555,8 @@ export function FlowGraph({ layout, marks, picked, onPick, label, height, over }
           {over(view.zoom)}
         </div>
       ) : null}
-      <Controls zoom={view.zoom} onZoom={zoomBy} onFit={fitView} />
+      {full.isFull ? <MovingHint /> : null}
+      <Controls zoom={view.zoom} onZoom={zoomBy} onFit={refit} full={full} />
     </div>
   );
 }

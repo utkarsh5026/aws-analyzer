@@ -263,7 +263,7 @@ There's no `sqs:ReceiveMessage`: nothing here reads, sends, moves or deletes a m
 
 ??? question "“No queue named …”"
 
-    Names are case-sensitive and queues are regional. The note lists the closest names; `overview()` lists them all. Use `MessagingView(MessagingAnalyzer(region="eu-west-1"))` for another region.
+    Names match in any case, and queues are regional. The note lists the closest names; `overview()` lists them all. Use `MessagingView(MessagingAnalyzer(region="eu-west-1"))` for another region.
 
 ??? question "A topic's deliveries fail but every subscriber says “yes”"
 

@@ -320,7 +320,7 @@ The runs that hold the newest 50 lines of the last hour, newest first, like a lo
 
 ```python
 ui.logs("orders-etl")
-ui.logs("orders-etl", search="KeyError")                  # the runs with that text (case-sensitive), whole
+ui.logs("orders-etl", search="KeyError")                  # the runs with that text, in any case, whole
 ui.logs("orders-etl", search="KeyError OR Timeout")       # words joined with AND, OR and NOT, line by line
 ui.logs("orders-etl", search='?ERROR ?WARN')              # or any CloudWatch Logs filter pattern
 ui.logs("orders-etl", request_id="c0ffee00-1d2e-4f3a-9b8c-7d6e5f4a3b2c")   # one run, start to end
@@ -692,7 +692,7 @@ lam.log_events("orders-etl", since="1h", pattern='"KeyError"').to_df()
 runs = lam.log_runs("orders-etl", since="24h").runs   # LogRun per call: .status, .duration, .cold, .events
 lam.log_runs("orders-etl", search="ORD-1042").runs     # the runs with a line that has it, each one whole
 lam.code("orders-etl").files                      # CodeFile: path, size, compressed
-lam.search_code("orders-etl", "customer_id")      # CodeSearch: every line that has it, like grep -rn
+lam.search_code("orders-etl", "customer_id")      # CodeSearch: every place that has it, in any case
 lam.find_symbol("orders-etl", "load_orders")      # SymbolReport: where it's defined and every line that uses it
 cmap = lam.code_map("orders-etl")                 # CodeMap: .steps, .aws, .env, .event, .imports, .functions
 cmap.to_df()                                      # one row per AWS call: service, operation, permission, where

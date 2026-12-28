@@ -27,7 +27,6 @@ for anyone who has it.
 
 from __future__ import annotations
 
-import difflib
 import fnmatch
 import heapq
 import json
@@ -40,11 +39,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, _utcnow, human_money, human_size, parse_time
+from ..._kit.names import close_names, matches_name
 from ..._kit.text import _clip
 from ..budget import Budget
 from ..results import _iso, _plain, _window, _with_permissions, hide_secrets, share_pct
 from .base import Toolkit
-from .s3_listing import _AsksFirst, listing_read
+from .s3_listing import _metrics_read, _AsksFirst, listing_read
 from .s3_saving import DEFAULT_FILES, SAVE_READS, read_files, summarize_saved
 from .lambda_tools import _lambda_module
 
@@ -1003,7 +1003,8 @@ class S3Toolkit(_AsksFirst, Toolkit):
     def instructions(self, budget: Budget) -> str:
         text = f"""\
 Amazon S3
-- Locations are 's3://bucket/prefix' (or 'bucket/prefix'). Keys and prefixes are case-sensitive.
+- Locations are 's3://bucket/prefix' (or 'bucket/prefix'). S3 tells upper from lower case: when nothing is there,
+  use the close_folders or close_keys the tool gives, and say which one you read.
 - list_folder reads one level and is fast. find_files and folder_summary read every key under a location, up to
   {budget.s3_keys:,} keys: give them the narrowest prefix you can (a date's folder rather than the whole bucket).
 {_contents_rule(self.read_files)}
@@ -1065,7 +1066,7 @@ S3 and Lambda together
         metrics and sorts the biggest first (two reads per bucket: slower when there are many).
         """
         core = self.analyzer
-        buckets = [b for b in core.list_buckets() if not match or fnmatch.fnmatchcase(b.name, match)]
+        buckets = [b for b in core.list_buckets() if matches_name(b.name, match)]
         metrics: dict[str, BucketMetrics] | None = None
         errors: dict[str, str] = {}
         if sizes:
@@ -1123,8 +1124,9 @@ S3 and Lambda together
         """
         listing = self.analyzer.ls(location, limit=1000)
         out = summarize_listing(listing)
+        out.update(self._close_folders(location, is_empty=not (listing.folders or listing.objects)))
         out["_summary"] = (f"{_plural(len(listing.folders), 'folder')}, {_plural(len(listing.objects), 'file')}"
-                           + (" (more not listed)" if listing.truncated else ""))
+                           f"{' (more not listed)' if listing.truncated else ''}")
         out["_next"] = [(self._view_call("ls", listing.uri), "the same folder as a report")]
         return out
 
@@ -1133,7 +1135,7 @@ S3 and Lambda together
         """
         The files under a location (every level below it) that match a filter: how many, their total size,
         when the oldest and newest were written, and the newest `limit` of them. match: a glob on the file name,
-        or on the whole key when it has a '/' ('*.csv', 'orders_2026-10-1*'). since/until: only files last
+        or the whole key when it has a '/' ('*.csv'), in any case. since/until: only files last
         written in that window, as ISO UTC times ('2026-10-15T18:00Z') or relative ('24h', '7d'). min_size /
         max_size: '10MB', '1GB'. Reads the keys one listing page at a time, up to the budget's limit.
         """
@@ -1146,6 +1148,7 @@ S3 and Lambda together
         out = summarize_found(s3.s3_uri(bucket, prefix), found, scanned=scanned, cut_short=more, start=start,
                               end=end, limit=max(1, min(int(limit or 30), 200)),
                               filters={"match": match, "min_size": min_size, "max_size": max_size})
+        out.update(self._close_folders(location, is_empty=not scanned))
         if more and scanned < self.budget.s3_keys:
             out["note"] = (f"Stopped after {scanned:,} keys, in key order: the user picked the smaller listing, so "
                            "the counts cover those only.")
@@ -1171,9 +1174,9 @@ S3 and Lambda together
                                                  prices=core.prices)
         summary.truncated = summary.truncated or listing.cut_short
         out = summarize_prefix(summary, core.prices)
+        out.update(self._close_folders(location, is_empty=not summary.object_count))
         out["_summary"] = (f"{_plural(summary.object_count, 'file')}, {out['total_size']}, about "
-                           f"{human_money(summary.monthly_cost)}/month" + (", cut short" if summary.truncated
-                                                                           else ""))
+                           f"{human_money(summary.monthly_cost)}/month{', cut short' if summary.truncated else ''}")
         out["_next"] = [(self._view_call("summary", summary.uri), "the same as a dashboard"),
                         (self._view_call("tree", summary.uri), "its folders' sizes as a tree")]
         return out
@@ -1473,8 +1476,8 @@ S3 and Lambda together
                 names = [b.name for b in core.list_buckets(with_region=False)]
             except (ClientError, BotoCoreError):
                 names = []
-            return {"error": f"No bucket named {bucket!r} (that this account can see). Names are case-sensitive.",
-                    "close_names": difflib.get_close_matches(bucket, names, n=3, cutoff=0.5),
+            return {"error": f"No bucket named {bucket!r} (that this account can see).",
+                    "close_names": close_names(bucket, names),
                     "hint": "Use one of close_names, or find_buckets to list them."}
         if code in ("404", "NoSuchKey", "NotFound") and getattr(exc, "operation_name", "") == "HeadObject":
             try:
@@ -1485,15 +1488,7 @@ S3 and Lambda together
                 return {"error": f"s3://{bucket}/{key} is a folder, not a file.",
                         "hint": "list_folder or find_files show what's in it."}
             names = [o.key for o in listing.objects] if listing is not None else []
-            return {"error": f"No file at s3://{bucket}/{key}. Keys are case-sensitive.",
-                    "close_keys": difflib.get_close_matches(key, names, n=3, cutoff=0.6),
+            return {"error": f"No file at s3://{bucket}/{key} (S3 tells A.csv from a.csv).",
+                    "close_keys": close_names(key, names, cutoff=0.6),
                     "hint": "Use one of close_keys, or list_folder / find_files to see what's there."}
         return None
-
-
-def _metrics_read(metrics: BucketMetrics) -> int:
-    """
-    How many CloudWatch metrics bucket_metrics() read: one per storage type it found, and the object count.
-    """
-    return len(metrics.size_by_storage_type) + (metrics.object_count is not None)
-

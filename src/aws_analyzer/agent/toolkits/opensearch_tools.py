@@ -23,13 +23,13 @@ fields of an index; check_vectors reads at most _MOST_CHECKED documents.
 
 from __future__ import annotations
 
-import difflib
 from typing import TYPE_CHECKING, Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, human_money, human_size
+from ..._kit.names import close_names, did_you_mean
 from ..budget import Budget
 from ..results import _with_permissions, clamp_count, hide_secrets, model_findings, share_pct
 from .base import Toolkit
@@ -348,7 +348,7 @@ OpenSearch
         Lists the OpenSearch Service domains and Serverless collections in the region: a domain's engine and
         version, status, nodes, storage, network, encryption and estimated monthly cost; a collection's type
         (vector search or not), status, network access and standby replicas; the OCUs Serverless bills even when
-        idle and what it used in the last day; and every finding (the ones with warnings first). match: a name glob
+        idle and what it used in the last day; and every finding (the ones with warnings first). match: part of a name, or a glob
         like 'vectors-*'.
         """
         core = self.analyzer
@@ -386,7 +386,7 @@ OpenSearch
         core = self.analyzer
         target, name = self._location(index)
         store = core.resolve(target)
-        info = core.index(store, name)
+        info = self._found(store, name, lambda: core.index(store, name))
         knn = self._knn(store, info)
         out = summarize_index(store, info, knn)
         out["region"] = core.region
@@ -419,7 +419,8 @@ OpenSearch
         """
         core = self.analyzer
         target, name = self._location(index)
-        sample = core.sample(target, name, n=1, check=clamp_count(documents, _DEFAULT_CHECKED, _MOST_CHECKED))
+        checked = clamp_count(documents, _DEFAULT_CHECKED, _MOST_CHECKED)
+        sample = self._found(target, name, lambda: core.sample(target, name, n=1, check=checked))
         out = summarize_vectors(sample)
         out["region"] = core.region
         problems = sum(f["level"] == "warn" for f in out["findings"])
@@ -438,6 +439,18 @@ OpenSearch
                              "its indexes.")
         return target, name
 
+    def _found(self, store: Any, index: str, read: Callable[[], Any]) -> Any:
+        """
+        What a read of an index gives; for an index that isn't there, ValueError with the closest names.
+        """
+        try:
+            return read()
+        except _os_module().OpenSearchError as exc:
+            if exc.kind != "index_not_found_exception":
+                raise
+            close = close_names(index, [info.name for info in self.analyzer.cat_indices(store)])
+            raise ValueError(f"There's no index {index!r} there.{did_you_mean(close)}") from exc
+
     def not_found(self, exc: ClientError, arguments: dict[str, Any]) -> dict[str, Any] | None:
         """
         A tool's answer when a domain or collection isn't there: the closest domain names.
@@ -450,5 +463,5 @@ OpenSearch
         except (ClientError, BotoCoreError):
             names = []
         return {"error": f"No domain or collection {wanted!r} in {self.analyzer.region}. They're regional.",
-                "close_names": difflib.get_close_matches(wanted, names, n=3, cutoff=0.5),
+                "close_names": close_names(wanted, names),
                 "hint": "Use one of close_names, or find_vector_stores to list them."}
