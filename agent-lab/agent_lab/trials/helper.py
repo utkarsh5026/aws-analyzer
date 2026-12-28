@@ -18,7 +18,7 @@ from aws_analyzer.agent.llm import answer_cost, explain_model_error
 from aws_analyzer.agent.toolkits.base import Toolkit
 
 _TRIES = 2
-_LEFT_OUT = frozenset({"python", "mcp", "pages", "files", "investigators"})
+_LEFT_OUT = frozenset({"python", "mcp", "pages", "files", "shell", "investigators"})
 
 
 class TrialProblem(RuntimeError):
@@ -107,14 +107,16 @@ def agent_like(agent: AgentAnalyzer) -> AgentAnalyzer:
     """
     Another agent that answers as this one does (its model, settings, notes, budget and toolkits), with a conversation
     and AWS clients of its own, so trials run side by side and never show up in yours. It never stops to ask before a
-    big read, keeps no memory or chats, and leaves out what isn't about the account's own data (_LEFT_OUT).
+    big read, keeps no memory or chats, and leaves out what isn't about the account's own data (_LEFT_OUT), but for a
+    shell of its own when this one has it.
     """
     twin = AgentAnalyzer(
         agent.session, region=agent.region, timezone=agent.timezone, regions=agent.regions, notes=agent.notes,
         budget=agent.budget, max_tokens=agent.max_tokens, temperature=agent.temperature,
         toolkits=[_of_its_own(kit) for kit in agent.toolkits if kit.name not in _LEFT_OUT], chat_model=agent._chat(),
         plan=agent.plan, findings=agent.findings, follow_ups=False, verify=agent.verify, runbooks=False, mcp=False,
-        pages=False, files=False, interrupt_on=False, remember_model=False)
+        pages=False, files=False, shell=any(kit.name == "shell" for kit in agent.toolkits),
+        interrupt_on=False, remember_model=False)
     for setting in _MODEL_SETTINGS:
         setattr(twin, setting, getattr(agent, setting))
     twin._save_pending = False
