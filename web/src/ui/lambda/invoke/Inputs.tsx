@@ -8,7 +8,7 @@ import { Check, CircleAlert, Pencil, Play, Plus, ShieldCheck, Upload, X } from "
 import { useRef, useState } from "preact/hooks";
 import type { InvokeCall, InvokeSetup } from "../../../api/invoke";
 import { byteWords, checkEvent, eventFileProblem, eventFileText, formatEvent } from "../../../lib/invoke";
-import { callTone, isUnanswered } from "../../../lib/invokeCalls";
+import { callTone, isUnanswered, onceAClick } from "../../../lib/invokeCalls";
 import {
   type Inputs,
   type InvokeInput,
@@ -330,7 +330,7 @@ function RunSide(props: InputsProps & { onSubmit: () => void; isStopped: boolean
           </option>
         ))}
       </select>
-      <button type="button" class={GO} disabled={!isOpenReady || props.isStopped} onClick={props.onSubmit}>
+      <button type="button" class={GO} disabled={!isOpenReady || props.isStopped} onClick={onceAClick(props.onSubmit)}>
         <Icon of={Play} size={14} />
         <span class="tw:truncate">{running.dryRun ? "Check" : `Invoke with ${input.name}`}</span>
       </button>
@@ -340,7 +340,7 @@ function RunSide(props: InputsProps & { onSubmit: () => void; isStopped: boolean
           class={`${BUTTON} aa-iv-all tw:justify-center`}
           disabled={!areAllReady || props.isStopped}
           title={areAllReady ? "" : "One of the inputs isn't JSON yet"}
-          onClick={() => props.onSend(inputs.list)}
+          onClick={onceAClick(() => props.onSend(inputs.list))}
         >
           {`Invoke all ${inputs.list.length} inputs`}
         </button>

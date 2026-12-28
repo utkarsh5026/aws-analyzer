@@ -310,10 +310,10 @@ Below them, what happened to the failed events (lost, kept in a dead-letter queu
 Run the function with several events side by side, and watch every call as it happens.
 { .gist }
 
-![orders-etl's Invoke tab in the browser: three events in tabs, Order 42, Order 43 and No customer, over an editor holding the open one, with the buttons Invoke with No customer and Invoke all 3 inputs beside it; under them, 3 running, 1 answered, and in red No customer: Failed with KeyError: 'customer_id'; then a line per call with a bar on one clock, the failed one red, and beside them every call's log lines as one stream, each with the name of its event](../images/browser-invoke-light.webp#only-light){ width="984" height="800" loading=lazy }
-![orders-etl's Invoke tab in the browser: three events in tabs, Order 42, Order 43 and No customer, over an editor holding the open one, with the buttons Invoke with No customer and Invoke all 3 inputs beside it; under them, 3 running, 1 answered, and in red No customer: Failed with KeyError: 'customer_id'; then a line per call with a bar on one clock, the failed one red, and beside them every call's log lines as one stream, each with the name of its event](../images/browser-invoke-dark.webp#only-dark){ width="984" height="800" loading=lazy }
+![orders-etl's Invoke tab in the browser: three events in tabs, Order 42, Order 43 and No customer, over an editor holding the open one, with the buttons Invoke with No customer and Invoke all 3 inputs beside it; under them, 2 of 4 calls failed, and in red No customer: Failed with KeyError: 'customer_id'; then a line per call with a bar on one clock, the failed ones red, and beside them every call's log lines as one stream, each with the name of its event](../images/browser-invoke-light.webp#only-light){ width="1280" height="1160" loading=lazy }
+![orders-etl's Invoke tab in the browser: three events in tabs, Order 42, Order 43 and No customer, over an editor holding the open one, with the buttons Invoke with No customer and Invoke all 3 inputs beside it; under them, 2 of 4 calls failed, and in red No customer: Failed with KeyError: 'customer_id'; then a line per call with a bar on one clock, the failed ones red, and beside them every call's log lines as one stream, each with the name of its event](../images/browser-invoke-dark.webp#only-dark){ width="1280" height="1160" loading=lazy }
 
-Three events, four calls: one failed, three still running.
+Three events, four calls: both sent without a customer failed.
 { .muted }
 
 1. **Write an event, or start from one.** The buttons over the editor fill in an event its own runs logged, one shaped like what calls the function, or a sample. *Upload .json* takes a file.

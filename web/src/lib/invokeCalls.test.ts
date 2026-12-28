@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { CallsLook, InvokeCall, InvokePage } from "../api/invoke";
 import type { RunInfo } from "../api/types";
-import { afterLook, barOf, clockOf, isGuess, NO_CALLS, oneStream, shownCall, standing, tookMs } from "./invokeCalls";
+import {
+  afterLook,
+  barOf,
+  clockOf,
+  isGuess,
+  NO_CALLS,
+  onceAClick,
+  oneStream,
+  shownCall,
+  standing,
+  tookMs,
+} from "./invokeCalls";
 
 const T0 = Date.parse("2026-12-05T14:00:00Z");
 
@@ -118,5 +129,19 @@ describe("the logs", () => {
     expect(shownCall(calls, null)).toBeNull();
     expect(shownCall(calls, 2)?.number).toBe(2);
     expect(shownCall(calls, 9)).toBeNull();
+  });
+});
+
+describe("a click that sends", () => {
+  it("counts once when it's doubled, and works from the keyboard", () => {
+    let sent = 0;
+    const click = onceAClick(() => {
+      sent += 1;
+    });
+    click({ detail: 1 });
+    click({ detail: 2 });
+    expect(sent).toBe(1);
+    click({ detail: 0 });
+    expect(sent).toBe(2);
   });
 });

@@ -16,6 +16,7 @@ import {
   clockOf,
   isGuess,
   isUnanswered,
+  onceAClick,
   oneStream,
   runOf,
   secondsWords,
@@ -335,7 +336,7 @@ function CallFoot({
         <Icon of={Pencil} size={12} />
         Edit its input
       </button>
-      <button type="button" class={`${GHOST} aa-iv-again`} onClick={() => actions.onAgain(call)}>
+      <button type="button" class={`${GHOST} aa-iv-again`} onClick={onceAClick(() => actions.onAgain(call))}>
         <Icon of={Play} size={12} />
         Invoke again
       </button>

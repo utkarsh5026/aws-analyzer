@@ -204,3 +204,10 @@ export function shownCall(calls: InvokeCall[], picked: number | null): InvokeCal
   if (picked === null) return calls.length === 1 ? (calls[0] ?? null) : null;
   return calls.find((call) => call.number === picked) ?? null;
 }
+
+/** Runs `send` for a click, but not for the second one of a double click: each call runs the function for real. */
+export function onceAClick(send: () => void): (event: Pick<MouseEvent, "detail">) => void {
+  return (event) => {
+    if (event.detail <= 1) send();
+  };
+}

@@ -3586,7 +3586,7 @@ def test_several_inputs_run_side_by_side_and_each_call_keeps_what_it_was_sent(pa
     page.locator(".aa-iv-name").press("Enter")
     expect(tabs).to_have_text([re.compile("Order 42"), re.compile("No customer")])
 
-    page.get_by_role("button", name="Invoke all 2 inputs").click()
+    page.get_by_role("button", name="Invoke all 2 inputs").dblclick()
     monitor = page.locator(".aa-iv-monitor")
     expect(monitor.locator("h2")).to_have_text("2 running")
     expect(page.locator(".aa-iv-together")).to_have_attribute("aria-pressed", "true")

@@ -219,7 +219,7 @@ def _type_a_token(page: Any) -> None:
 
 def _invoke_three(page: Any) -> None:
     """
-    Three named events on the Invoke tab: the one without a customer sent first, then all three, two still running.
+    Three named events on the Invoke tab: the one without a customer sent first, then all three beside it.
     """
     editor = page.locator(".aa-iv-editor .cm-content")
     orders = {"Order 42": '{\n  "order_id": 42,\n  "customer_id": "c-1007"\n}',
