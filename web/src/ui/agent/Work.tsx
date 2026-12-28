@@ -9,6 +9,7 @@
  */
 
 import { ArrowUpRight, Bot, Check, ChevronRight, CircleSlash, Hand, X } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { AgentCall, NextCall, PlanStep } from "../../api/agent";
 import { JsonTree } from "../../blocks/JsonTree";
@@ -428,9 +429,12 @@ export function Trail({
   trouble = false,
   picked,
   onPick,
+  children,
 }: {
   items: WorkItem[];
   plan: PlanStep[];
+  /** What else to show under the steps once they're unfolded. */
+  children?: ComponentChildren;
   /** How long the work took, in seconds. */
   took: number;
   live?: boolean;
@@ -470,6 +474,7 @@ export function Trail({
         {services.length ? <ServiceNames codes={services} /> : null}
       </button>
       {isOpen ? <div class={RAIL}>{body}</div> : null}
+      {isOpen ? children : null}
     </section>
   );
 }

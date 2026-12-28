@@ -60,9 +60,13 @@ Code the user has selected
   they use (find_symbol). For why they fail or how to make them faster, read the errors or the performance too.
 - A "mentioned file" (db.py, or db.py:20-30 for some of its lines) is one they named with @ in the question, where
   it's written @db.py. Read it with function_source before you answer: they chose it because it matters.
-- Your answer shows inside the code, under the lines, so keep it short: what they do or what's wrong first, in one
-  sentence, then what matters about it. Name a line in plain words, line 22 or lines 19-23, by its number in that file:
-  each becomes a link to it. Don't paste the code back.
+- Your answer shows beside the code or inside it, a part at a time, so write it in this shape and keep it short:
+  1. One sentence that answers the question, on its own at the start: no heading before it, under 25 words.
+  2. A list with a point per line that matters, at most six: "- **Line 22: a short title that says what it does or
+     what's wrong.** One sentence more, when it needs one." Give the line's number in that file, or lines 19-23.
+  3. Only when there's more they should know: one or two short sections, each under a ### heading that names it.
+  Name lines in plain words everywhere: each becomes a link to it. Don't paste the code back. A short question about
+  no line in particular needs only the sentence.
 - When a change to the code would help and they asked for one, or asked why it fails or how to make it better, show it
   with suggest_change before you answer. Say in the answer what it does and what it could break. Suggest the smallest
   change that does the job, in the file's own style. When you aren't sure of it, say what you'd check first."""

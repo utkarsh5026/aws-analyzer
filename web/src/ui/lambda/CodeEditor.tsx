@@ -7,8 +7,8 @@
  * panel, then the editor. The server downloaded the package once; the only read besides is the last 24 hours of errors,
  * to mark the lines that failed.
  *
- * The agent is in the code (ask/): select lines for the toolbar under them, Ctrl K for a card under them, Ctrl I for
- * the panel beside the code. Esc closes what's open there first.
+ * The agent is in the editor (ask/): select lines for the toolbar under them, Ctrl K to ask about them, Ctrl I for the
+ * chat, which is a panel beside the code, a tab of its own or notes in the code. Esc closes it first.
  */
 
 import { Code2, Columns2, Files, FileText, ListTree, Search, TriangleAlert, WrapText, X } from "lucide-preact";
@@ -18,16 +18,19 @@ import type { ErrorsPage } from "../../api/errors";
 import { CopyButton } from "../../blocks/actions";
 import type { Viewer } from "../../code/editor";
 import type { OutlineItem } from "../../code/outline";
-import { type CodeLines, type FailingLine, failingLines } from "../../lib/codeAsk";
+import { type CodeLines, type FailingLine, failingLines, placeOf } from "../../lib/codeAsk";
 import { filesWarned, findFiles, marksIn, readGoTo, withoutTab, withTab } from "../../lib/codeEditor";
 import { languageOf } from "../../lib/codeTree";
+import { codeChat, setCodeChat } from "../../state";
 import { AgentMark } from "../agent/parts";
 import { Icon } from "../Icon";
 import { B_NOTE, PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
 import { AskPanel } from "./ask/AskPanel";
+import { AskTab } from "./ask/AskTab";
 import { AssistedFile } from "./ask/AssistedFile";
+import { ChatTools } from "./ask/ChatTools";
 import { type CodeAsk, useCodeAsk } from "./ask/useCodeAsk";
 import { FileTree } from "./CodeFiles";
 import { type Cursor, MarkList, StatusLine, useWrap } from "./CodeParts";
@@ -123,6 +126,10 @@ const CE_TAB = [
   "tw:[&_a]:pr-1.5 tw:[&_a]:pb-2 tw:[&_a]:pl-3 tw:[&_a]:text-muted tw:[&_a]:[font:.8rem_var(--mono)]",
   "tw:[&_a]:no-underline tw:[&.aa-on]:bg-surface tw:[&.aa-on]:[box-shadow:inset_0_2px_0_var(--accent)]",
   "tw:[&.aa-on_a]:text-ink tw:[&.aa-on_a]:font-semibold",
+].join(" ");
+const CE_CHAT = [
+  "tw:py-2 tw:pl-3 tw:pr-2 tw:border-0 tw:[background:none] tw:text-muted tw:cursor-pointer",
+  "tw:[font:.82rem_var(--sans)] tw:[.aa-on_&]:text-ink tw:[.aa-on_&]:font-semibold",
 ].join(" ");
 const CE_TABTOOL = [
   "aa-ce-tabtool tw:inline-flex tw:items-center tw:justify-center tw:w-5.5 tw:h-5.5 tw:border-0",
@@ -269,7 +276,27 @@ function OutlineList({ items, onLine }: { items: OutlineItem[]; onLine: (line: n
   );
 }
 
+/** The chat's tab among the files' and, while it's in front, where to move it and how it looks. */
+function ChatTab({ ask, isOn, onOpen }: { ask: CodeAsk; isOn: boolean; onOpen: () => void }) {
+  return (
+    <>
+      <span class={`${CE_TAB} aa-ce-chat${isOn ? " aa-on" : ""}`}>
+        <button type="button" class={CE_CHAT} aria-current={isOn ? "true" : undefined} onClick={onOpen}>
+          Ask
+        </button>
+      </span>
+      {isOn ? (
+        <span class="tw:flex tw:flex-1 tw:items-center tw:pr-2">
+          <ChatTools ask={ask} />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 interface PaneProps {
+  name: string;
+  isMain: boolean;
   page: CodePage | null;
   file: string;
   error: string;
@@ -283,6 +310,7 @@ interface PaneProps {
   onName: (name: string) => void;
   onCursor: (cursor: Cursor) => void;
   onViewer: (viewer: Viewer | null) => void;
+  onUnselect: () => void;
 }
 
 const NONE_FAILING: FailingLine[] = [];
@@ -347,7 +375,12 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const isPython = (page.function.runtime ?? "").startsWith(PYTHON);
   const errors = useRead<ErrorsPage>(errorsAddress(name));
   const causes = errors.data?.causes ?? NO_CAUSES;
-  const ask = useCodeAsk(name, file, page.files);
+  const ask = useCodeAsk(name, file, page.files, { file, first: cursor.line, last: cursor.line });
+  const { isWhole } = codeChat.value;
+  const isTab = ask.isOpen && ask.place === "tab";
+  const isWholeTab = isTab && isWhole;
+  const [isChatInFront, setChatInFront] = useState(true);
+  const isCodeCovered = isWholeTab && isChatInFront;
   useLockedPage();
 
   const close = () => go(codeRoute(name, args, { editor: "", beside: "", symbol: "" }));
@@ -375,6 +408,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   };
 
   const goTo = (lines: CodeLines) => {
+    setChatInFront(false);
     if (lines.file === file) viewer.current?.reveal(lines.first);
     else if (lines.file === beside) setBesideLine(lines.first);
     else go(codeRoute(name, args, { file: lines.file, line: String(lines.first), symbol: "" }));
@@ -382,14 +416,23 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const unselect = () => {
     viewer.current?.unselect();
     ask.select(null);
+    ask.dropLines();
   };
+  useEffect(() => setChatInFront(true), [isTab, isWhole, ask.focusTimes, Boolean(ask.conversation.asking)]);
+  useEffect(() => {
+    const noted = ask.isOpen && ask.place === "code" ? ask.shownLines?.file : undefined;
+    if (noted && noted !== file && noted !== beside) goTo(ask.shownLines as CodeLines);
+  }, [ask.isOpen, ask.place, ask.shownLines && placeOf(ask.shownLines)]);
   useEffect(() => {
     const changed = ask.change?.file;
+    if (changed) setCodeChat({ isWhole: false });
     if (changed && changed !== file && changed !== beside) {
       go(codeRoute(name, args, { file: changed, line: "", symbol: "" }));
     }
   }, [ask.change]);
   useEffect(() => ask.select(null), [file]);
+
+  const chat = { ask, name, file, source: page.source ?? "", onGo: goTo, onUnselect: unselect };
 
   useLayoutEffect(() => {
     if (!isAsking) frame.current?.focus();
@@ -398,18 +441,17 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   onEscape.current = () => {
     if (isAsking) setAsking(false);
     else if (ask.change) ask.showChange(null);
-    else if (ask.card) ask.close();
-    else if (ask.isPanelOpen) ask.showPanel(false);
+    else if (ask.isOpen) ask.close();
     else if (args.symbol) go(codeRoute(name, args, { symbol: "" }));
     else close();
   };
   const onShortcut = useRef<(event: KeyboardEvent) => boolean>(() => false);
   onShortcut.current = (event) => {
     if (isWithCtrl(event, GO_TO_KEY)) setAsking(true);
-    else if (isWithCtrl(event, PANEL_KEY)) ask.showPanel(!ask.isPanelOpen);
+    else if (isWithCtrl(event, PANEL_KEY)) ask.toggle();
     else if (isWithCtrl(event, ASK_KEY) && page.source !== null) {
-      if (ask.isPanelOpen) frame.current?.querySelector<HTMLElement>(".aa-ask-panel textarea")?.focus();
-      else ask.open(ask.selected ?? { file, first: cursor.line, last: cursor.line }, true);
+      const atCursor = { file, first: cursor.line, last: cursor.line };
+      ask.open(ask.selected ?? (ask.isOpen ? null : atCursor));
     } else return false;
     return true;
   };
@@ -444,7 +486,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
         </button>
         <span class={CE_TOOLS}>
           {page.source !== null ? (
-            <button type="button" aria-pressed={ask.isPanelOpen} onClick={() => ask.showPanel(!ask.isPanelOpen)}>
+            <button type="button" aria-pressed={ask.isOpen} onClick={ask.toggle}>
               <AgentMark size={18} />
               Ask <kbd>Ctrl I</kbd>
             </button>
@@ -497,12 +539,13 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
           <section class={CE_PANE} aria-label={file}>
             <div class={CE_TABS} role="tablist" aria-label="Open files">
               {tabs.map((tab) => (
-                <span key={tab} class={`${CE_TAB}${tab === file ? " aa-on" : ""}`}>
+                <span key={tab} class={`${CE_TAB}${tab === file && !isCodeCovered ? " aa-on" : ""}`}>
                   <a
                     role="tab"
-                    aria-selected={tab === file}
+                    aria-selected={tab === file && !isCodeCovered}
                     href={codeRoute(name, args, { file: tab, line: "", symbol: "" })}
                     title={tab}
+                    onClick={() => setChatInFront(false)}
                   >
                     {baseName(tab)}
                     {warned.has(tab) ? (
@@ -530,22 +573,34 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                   </button>
                 </span>
               ))}
+              {isWholeTab ? <ChatTab ask={ask} isOn={isCodeCovered} onOpen={() => setChatInFront(true)} /> : null}
             </div>
-            <FilePane
-              page={page}
-              file={file}
-              error=""
-              line={line}
-              marks={shownMarks}
-              causes={causes}
-              ask={ask}
-              onGo={goTo}
-              wrap={wrap}
-              onLine={toLine}
-              onName={isPython ? askName : () => undefined}
-              onCursor={setCursor}
-              onViewer={keptViewer}
-            />
+            <div class="tw:relative tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[minmax(0,1fr)] tw:min-h-0">
+              <div
+                class="tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[minmax(0,1fr)] tw:min-h-0"
+                inert={isCodeCovered}
+              >
+                <FilePane
+                  name={name}
+                  isMain
+                  page={page}
+                  file={file}
+                  error=""
+                  line={line}
+                  marks={shownMarks}
+                  causes={causes}
+                  ask={ask}
+                  onGo={goTo}
+                  wrap={wrap}
+                  onLine={toLine}
+                  onName={isPython ? askName : () => undefined}
+                  onCursor={setCursor}
+                  onViewer={keptViewer}
+                  onUnselect={unselect}
+                />
+              </div>
+              {isCodeCovered ? <div class="tw:absolute tw:inset-0 tw:z-3">{<AskTab {...chat} />}</div> : null}
+            </div>
           </section>
           {beside ? (
             <section class={`${CE_PANE} ${CE_BESIDE}`} aria-label={`${beside}, beside`}>
@@ -568,6 +623,8 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                 </span>
               </div>
               <FilePane
+                name={name}
+                isMain={false}
                 page={besideRead.data}
                 file={beside}
                 error={besideRead.error}
@@ -581,19 +638,19 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                 onName={isPython ? askName : () => undefined}
                 onCursor={() => undefined}
                 onViewer={() => undefined}
+                onUnselect={unselect}
               />
             </section>
           ) : null}
-          {ask.isPanelOpen ? (
-            <AskPanel
-              ask={ask}
-              name={name}
-              file={file}
-              fileLines={page.source ? page.source.split("\n").length : 0}
-              onGo={goTo}
-              onUnselect={unselect}
-            />
+          {isTab && !isWhole ? (
+            <section class={`${CE_PANE} ${CE_BESIDE}`} aria-label="The chat, beside">
+              <div class={CE_TABS}>
+                <ChatTab ask={ask} isOn onOpen={() => undefined} />
+              </div>
+              <AskTab {...chat} />
+            </section>
           ) : null}
+          {ask.isOpen && ask.place === "side" ? <AskPanel {...chat} /> : null}
         </main>
       </div>
       <StatusLine

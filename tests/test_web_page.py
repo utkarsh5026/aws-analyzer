@@ -2065,35 +2065,121 @@ def _select_lines(viewer, first: str, last: str) -> None:
     page.mouse.up()
 
 
-def test_lines_selected_in_the_editor_are_asked_about_where_they_are(page, served):
+ANSWERED_WITHIN_MS = 30_000
+
+
+def _ask_in_editor(page, served, question: str):
+    """
+    Opens the full-window editor, selects orders-etl's loop and asks one of the toolbar's questions about it.
+    """
     _code_tab(page, served)
     page.get_by_role("link", name="Open in editor").click()
     editor = page.locator(".aa-code-editor")
     expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
     _select_lines(editor, "for row in rows", "table.put_item")
-    page.locator(".aa-ask-bar").get_by_role("button", name="Make faster").click()
+    page.locator(".aa-ask-bar").get_by_role("button", name=question).click()
+    return editor
 
-    card = editor.locator(".aa-ask-card")
-    expect(card).to_contain_text("etl.py 20\u201322")
-    card.get_by_role("button", name="Show the change in the code").click(timeout=30_000)
+
+def test_lines_selected_in_the_editor_are_asked_about_in_a_quiet_panel(page, served):
+    editor = _ask_in_editor(page, served, "Make faster")
+    panel = editor.locator(".aa-ask-panel")
+    expect(panel.locator(".aa-ask-question")).to_contain_text("20\u201322")
+    expect(panel.locator(".aa-ask-headline")).to_contain_text("in batches of up to 25", timeout=ANSWERED_WITHIN_MS)
+    points = panel.locator(".aa-ask-point")
+    expect(points).to_have_count(2)
+    expect(panel.locator(".aa-ask-detail")).to_have_count(1)
+    points.nth(1).click()
+    expect(panel.locator(".aa-ask-detail")).to_have_count(2)
+    expect(editor.locator(".aa-cm-cited")).to_have_count(1)
+
+    panel.get_by_role("button", name="Show the change").click()
     expect(editor.locator(".aa-cm-added")).to_contain_text("batch_writer()")
     expect(editor.locator(".aa-change-bar")).to_contain_text("Suggested, not applied.")
     expect(editor.locator(".aa-cm-removed")).to_have_count(4)
-
     page.keyboard.press("Escape")
     expect(editor.locator(".aa-cm-added")).to_have_count(0)
-    page.keyboard.press("Escape")
-    expect(card).to_have_count(0)
-    editor.locator(".aa-cm-pill-answered").click()
-    expect(card).to_contain_text("Make this faster")
-    page.keyboard.press("Control+i")
-    expect(editor.locator(".aa-ask-panel")).to_contain_text("batch_writer()")
-    editor.locator(".aa-ask-panel .aa-line-link").first.hover()
+
+    panel.locator(".aa-ask-next", has_text="Explain this").click()
+    expect(panel.locator(".aa-ask-headline")).to_contain_text("twice", timeout=ANSWERED_WITHIN_MS)
+    expect(panel.locator(".aa-ask-earlier").last).to_contain_text("in batches of up to 25")
+    panel.locator(".aa-ask-fold", has_text="Worth knowing").locator("summary").click()
+    panel.locator(".aa-line-link").first.hover()
     expect(editor.locator(".aa-cm-cited")).to_have_count(1)
+
     page.keyboard.press("Escape")
-    expect(editor.locator(".aa-ask-panel")).to_have_count(0)
+    expect(panel).to_have_count(0)
+    editor.locator(".aa-cm-pill-answered").click()
+    expect(panel.locator(".aa-ask-headline")).to_contain_text("twice")
+    page.keyboard.press("Control+i")
+    expect(panel).to_have_count(0)
     page.keyboard.press("Escape")
     expect(editor).to_have_count(0)
+
+
+def test_the_editors_chat_moves_to_a_tab_and_into_the_code_with_its_answer(page, served):
+    editor = _ask_in_editor(page, served, "Explain")
+    expect(editor.locator(".aa-ask-headline")).to_contain_text("twice", timeout=ANSWERED_WITHIN_MS)
+
+    editor.get_by_role("button", name="Editor tab").click()
+    expect(editor.locator(".aa-ask-panel")).to_have_count(0)
+    tab = editor.locator(".aa-ask-tab")
+    expect(tab.locator(".aa-ask-headline")).to_contain_text("twice")
+    expect(tab.locator(".aa-ask-detail")).to_have_count(4)
+    editor.get_by_role("button", name="Give it the whole editor").click()
+    expect(tab.locator(".aa-ask-questions")).to_contain_text("Explain this")
+    expect(tab.locator(".aa-ask-code-line").first).to_contain_text("with connect(")
+    tab.locator(".aa-ask-point").nth(2).click()
+    expect(tab).to_have_count(0)
+    expect(editor.locator(".aa-cm-cited")).to_contain_text("db.insert")
+    editor.locator(".aa-ce-chat button").click()
+
+    editor.get_by_role("button", name="In the code").click()
+    expect(editor.locator(".aa-ask-head-card .aa-ask-headline")).to_contain_text("twice")
+    notes = editor.locator(".aa-ask-note")
+    expect(notes).to_have_count(4)
+    expect(editor.locator(".aa-ask-steps")).to_contain_text("Point 1 of 4")
+    assert page.evaluate("String(getSelection())") == ""
+    editor.get_by_role("button", name="Next point").click()
+    expect(notes.nth(1)).to_have_class(re.compile("aa-on"))
+    expect(editor.locator(".aa-cm-cited")).to_contain_text("for row in rows")
+    page.keyboard.press("Escape")
+    expect(notes).to_have_count(0)
+
+
+def test_a_follow_up_can_leave_the_lines_out(page, served):
+    editor = _ask_in_editor(page, served, "Explain")
+    panel = editor.locator(".aa-ask-panel")
+    expect(panel.locator(".aa-ask-headline")).to_contain_text("twice", timeout=ANSWERED_WITHIN_MS)
+    box = panel.locator(".aa-ask-box")
+    expect(box).to_contain_text("20\u201322")
+    box.get_by_role("button", name="Ask without these lines").click()
+    expect(box).not_to_contain_text("20\u201322")
+    expect(panel.locator(".aa-ask-headline")).to_contain_text("twice")
+
+    editor.get_by_role("button", name="In the code").click()
+    box = editor.locator(".aa-ask-foot-card textarea")
+    box.fill("What does this function do?")
+    box.press("Enter")
+    expect(editor.locator(".aa-ask-card").first).to_contain_text("What does this function do?")
+
+
+def test_the_editors_chat_stays_where_it_was_put_and_as_big(page, served):
+    editor = _ask_in_editor(page, served, "Explain")
+    panel = editor.locator(".aa-ask-panel")
+    expect(panel).to_be_visible()
+    before = panel.bounding_box()["width"]
+    panel.get_by_role("separator", name="Drag to resize the chat").press("ArrowLeft")
+    assert panel.bounding_box()["width"] == before + 24
+    panel.get_by_role("button", name="Text size: small").click()
+    editor.get_by_role("button", name="In the code").click()
+    page.reload()
+    editor = page.locator(".aa-code-editor")
+    expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    page.keyboard.press("Control+i")
+    card = editor.locator(".aa-ask-card").first
+    expect(card.get_by_role("button", name="In the code")).to_have_attribute("aria-pressed", "true")
+    expect(card.get_by_role("button", name="Text size: medium")).to_be_visible()
 
 
 def test_ctrl_k_in_the_editor_asks_about_the_cursors_line_and_not_the_finder(page, served):
@@ -2101,9 +2187,12 @@ def test_ctrl_k_in_the_editor_asks_about_the_cursors_line_and_not_the_finder(pag
     page.get_by_role("link", name="Open in editor").click()
     page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
     page.keyboard.press("Control+k")
-    expect(page.locator(".aa-ask-card")).to_contain_text("etl.py 2")
-    expect(page.locator(".aa-ask-card textarea")).to_be_focused(timeout=20_000)
+    panel = page.locator(".aa-ask-panel")
+    expect(panel).to_contain_text("Ask about line 2")
+    expect(panel.locator("textarea")).to_be_focused(timeout=20_000)
     expect(page.locator(".aa-finder")).to_have_count(0)
+    panel.get_by_role("button", name="In the code").click()
+    expect(page.locator(".aa-ask-foot-card")).to_contain_text("Ask about line 2")
 
 
 def test_a_file_named_with_an_at_sign_goes_with_the_question(page, served):
@@ -2111,24 +2200,23 @@ def test_a_file_named_with_an_at_sign_goes_with_the_question(page, served):
     page.get_by_role("link", name="Open in editor").click()
     page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
     page.keyboard.press("Control+k")
-    card = page.locator(".aa-ask-card")
-    box = card.locator("textarea")
+    panel = page.locator(".aa-ask-panel")
+    box = panel.locator("textarea")
     expect(box).to_be_focused(timeout=20_000)
 
     box.press_sequentially("Explain this with @d")
-    files = card.get_by_role("listbox", name="The function's files")
+    files = panel.get_by_role("listbox", name="The function's files")
     expect(files.get_by_role("option").first).to_contain_text("db.py")
     page.keyboard.press("Escape")
     expect(files).to_have_count(0)
-    expect(card).to_be_visible()
+    expect(panel).to_be_visible()
     box.press_sequentially("b")
     page.keyboard.press("Enter")
     expect(box).to_have_value("Explain this with @db.py ")
-    expect(card).to_contain_text("Goes with")
+    expect(panel).to_contain_text("Goes with")
 
     page.keyboard.press("Enter")
-    page.keyboard.press("Control+i")
-    expect(page.locator(".aa-ask-panel-body")).to_contain_text("@db.py", timeout=30_000)
+    expect(page.locator(".aa-ask-question")).to_contain_text("@db.py", timeout=ANSWERED_WITHIN_MS)
 
 
 def test_a_selection_on_the_code_tab_is_asked_about_in_the_editor(page, served):
@@ -2136,7 +2224,7 @@ def test_a_selection_on_the_code_tab_is_asked_about_in_the_editor(page, served):
     expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()
     _select_lines(page.locator(".aa-code-tab"), "for row in rows", "table.put_item")
     page.locator(".aa-ask-bar").get_by_role("button", name="Explain").click()
-    expect(page.locator(".aa-code-editor .aa-ask-card")).to_contain_text("Explain this")
+    expect(page.locator(".aa-code-editor .aa-ask-panel")).to_contain_text("Explain this")
     assert "editor=1" in _hash(page)
 
 

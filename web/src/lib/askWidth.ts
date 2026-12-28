@@ -17,11 +17,6 @@ export function clampAskWidth(width: number, windowWidth: number): number {
   return Math.round(Math.min(widest, Math.max(NARROWEST, width)));
 }
 
-/** The width when the drawer's left edge is at `pointerX` and its right edge at `rightEdge`. */
-export function widthAt(pointerX: number, rightEdge: number, windowWidth: number): number {
-  return clampAskWidth(rightEdge - pointerX, windowWidth);
-}
-
 /** A width read back from the browser's storage: null when none was kept, or it isn't a width. */
 export function askWidthFrom(text: string | null): number | null {
   const width = Number(text);

@@ -245,7 +245,7 @@ function tellsSelection(handlers: AssistHandlers): Extension {
   return [
     EditorView.domEventObservers({
       mousedown: (event, view) => {
-        if ((event.target as HTMLElement).closest?.(".aa-cm-host-part, .aa-cm-pill")) return;
+        if ((event.target as HTMLElement).closest?.(".aa-cm-host-part, .aa-cm-note-part, .aa-cm-pill")) return;
         isHeld = true;
         const letGo = () => {
           isHeld = false;
@@ -340,7 +340,7 @@ const tint = (colour: string, share: number) => `color-mix(in srgb, var(--${colo
 
 const ASSIST_THEME = EditorView.theme({
   ".aa-cm-picked, .aa-cm-picked.cm-activeLine": { backgroundColor: tint("accent", 13) },
-  ".aa-cm-cited, .aa-cm-cited.cm-activeLine": { backgroundColor: tint("accent", 27) },
+  ".aa-cm-cited, .aa-cm-cited.cm-activeLine": { backgroundColor: "var(--line-lit)" },
   ".aa-cm-removed, .aa-cm-removed.cm-activeLine": { backgroundColor: tint("bad", 13) },
   "&.aa-cm-quiet .cm-selectionLayer": { opacity: "0" },
   ".aa-cm-guided": {
@@ -356,6 +356,16 @@ const ASSIST_THEME = EditorView.theme({
     boxSizing: "border-box",
     padding: "6px 14px 10px 8px",
     font: "400 .9rem/1.6 var(--sans)",
+    whiteSpace: "normal",
+    cursor: "default",
+  },
+  ".aa-cm-note-part": {
+    position: "sticky",
+    left: "var(--aa-cm-gutter, 0px)",
+    width: "var(--aa-cm-room, 100%)",
+    boxSizing: "border-box",
+    display: "flow-root",
+    paddingRight: "14px",
     whiteSpace: "normal",
     cursor: "default",
   },

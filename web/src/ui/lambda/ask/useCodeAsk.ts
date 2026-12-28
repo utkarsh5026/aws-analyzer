@@ -1,28 +1,33 @@
 /**
- * Asking the agent about code, held once for the whole editor: the lines selected, the card open under some lines, the
- * side panel, the suggested change drawn in the code and the lines an answer points at. The conversation is the
- * function's newest session, the one its page's Ask drawer shows, so an answer is there, in the panel and in the card
- * alike. The agent isn't loaded until there's a session to show or something is asked.
+ * Asking the agent about code, held once for the whole editor: the lines selected, where the chat is (beside the code,
+ * a tab, or written into the code: lib/codeChat.ts) and whether it's open, the question shown, the suggested change
+ * drawn in the code and the lines an answer points at. The conversation is the function's newest session, the one its
+ * page's Ask drawer shows, so moving the chat never starts another. The agent isn't loaded until there's a session to
+ * show or something is asked.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { sessions } from "../../../agentSessions";
-import type { CodeChange } from "../../../api/agent";
+import type { AgentTurn, CodeChange } from "../../../api/agent";
 import type { PageFile } from "../../../api/code";
+import { turnKey } from "../../../lib/agent";
 import { aboutThing } from "../../../lib/agentSessions";
 import { type PageFocus, pageFocus } from "../../../lib/askFocus";
-import { type CodeLines, focusOnCode, isSameLines } from "../../../lib/codeAsk";
+import { type CodeLines, focusOnCode, isSameLines, linesOfTurn, placeOf } from "../../../lib/codeAsk";
+import type { ChatPlace } from "../../../lib/codeChat";
 import { type MentionedFile, mentionsIn } from "../../../lib/mentions";
 import { LAMBDA } from "../../../lib/pages";
-import { currentRoute } from "../../../state";
+import { codeChat, currentRoute, setCodeChat } from "../../../state";
 import { askedOf, useSessionAbout } from "../../agent/AskDrawer";
 import { type Conversation, useConversation } from "../../agent/useConversation";
 
-/** A question to ask as the editor opens: one asked from the Code tab, or '' to open the card and let it be typed. */
+/** A question to ask as the editor opens: one asked from the Code tab, or '' to open the chat and let it be typed. */
 interface Pending {
-  lines: CodeLines;
+  lines: CodeLines | null;
   question: string;
 }
+
+const NEWEST = "";
 
 let pending: Pending | null = null;
 
@@ -48,14 +53,27 @@ export interface CodeAsk {
   /** The lines selected in the code; null for none. */
   selected: CodeLines | null;
   select: (lines: CodeLines | null) => void;
-  /** The lines whose card is open under them. */
-  card: CodeLines | null;
-  /** Whether the open card is for a new question though its lines have an answer. */
-  isNew: boolean;
-  open: (lines: CodeLines, isNew: boolean) => void;
+  place: ChatPlace;
+  /** Moves the open chat, with the same question shown. */
+  moveTo: (place: ChatPlace) => void;
+  isOpen: boolean;
+  /** Opens the chat to type in, about `lines` (null: about what it was about). */
+  open: (lines: CodeLines | null) => void;
   close: () => void;
-  isPanelOpen: boolean;
-  showPanel: (isOpen: boolean) => void;
+  toggle: () => void;
+  /** Counts the times the box should take the typing. */
+  focusTimes: number;
+  /** The lines a new question is being written about, before it's asked. */
+  draft: CodeLines | null;
+  /** The answer shown in full; null while the newest question is still being asked or answered. */
+  shown: AgentTurn | null;
+  show: (turn: AgentTurn) => void;
+  /** The lines the chat is on: the draft's, or the shown question's. */
+  shownLines: CodeLines | null;
+  /** The lines the next question goes with. */
+  lines: CodeLines | null;
+  /** Leaves them out of it. */
+  dropLines: () => void;
   /** What the question being answered was asked about. */
   askedAbout: CodeLines | null;
   /** The files it names with @. */
@@ -65,8 +83,12 @@ export interface CodeAsk {
   ask: (question: string, lines: CodeLines | null) => void;
   change: CodeChange | null;
   showChange: (change: CodeChange | null) => void;
+  /** The lines pointed at in an answer, lit while they are. */
   cited: CodeLines | null;
   cite: (lines: CodeLines | null) => void;
+  /** The lines of the point that's open, lit until another is. */
+  lit: CodeLines | null;
+  light: (lines: CodeLines | null) => void;
 }
 
 function useFocus(name: string): PageFocus {
@@ -77,7 +99,32 @@ function useFocus(name: string): PageFocus {
   }, [name, JSON.stringify(route)]);
 }
 
-export function useCodeAsk(name: string, file: string, files: PageFile[]): CodeAsk {
+/** The lines selected, and whether the ones the next question would go with were left out of it. */
+function useSelected() {
+  const [selected, setSelected] = useState<CodeLines | null>(null);
+  const [isDropped, setDropped] = useState(false);
+  const select = useCallback((lines: CodeLines | null) => {
+    setSelected((now) => (isSameLines(now, lines) ? now : lines));
+    if (lines) setDropped(false);
+  }, []);
+  return { selected, select, isDropped, setDropped };
+}
+
+/** What an answer lights in the code, and the change it draws there. */
+function useMarked() {
+  const [change, showChange] = useState<CodeChange | null>(null);
+  const [cited, cite] = useState<CodeLines | null>(null);
+  const [lit, light] = useState<CodeLines | null>(null);
+  const clear = useCallback(() => {
+    showChange(null);
+    cite(null);
+    light(null);
+  }, []);
+  return { change, showChange, cited, cite, lit, light, clear };
+}
+
+/** The asking about `file` of the function `name`; `here` is the cursor's line, for a chat with nothing else to be on. */
+export function useCodeAsk(name: string, file: string, files: PageFile[], here: CodeLines): CodeAsk {
   const focus = useFocus(name);
   const about = aboutThing(LAMBDA, name);
   const [session, setSession] = useSessionAbout(about);
@@ -89,58 +136,78 @@ export function useCodeAsk(name: string, file: string, files: PageFile[]): CodeA
     (line) => setSession(line.id),
     isKnown && (isWanted || session !== ""),
   );
-  const [selected, setSelected] = useState<CodeLines | null>(null);
-  const [card, setCard] = useState<CodeLines | null>(null);
-  const [isNew, setNew] = useState(false);
-  const [isPanelOpen, setPanelOpen] = useState(false);
+  const { asking, turns, unanswered } = conversation;
+  const { selected, select, isDropped, setDropped } = useSelected();
+  const { clear, ...marked } = useMarked();
+  const [isOpen, setOpen] = useState(false);
+  const [draft, setDraft] = useState<CodeLines | null>(null);
+  const [current, setCurrent] = useState(NEWEST);
+  const [focusTimes, setFocusTimes] = useState(0);
   const [askedAbout, setAskedAbout] = useState<CodeLines | null>(null);
   const [askedWith, setAskedWith] = useState<MentionedFile[]>([]);
-  const [change, setChange] = useState<CodeChange | null>(null);
-  const [cited, setCited] = useState<CodeLines | null>(null);
   const waiting = useRef<Pending | null>(null);
+  const { place } = codeChat.value;
 
   const hasModel = Boolean(conversation.setup?.model.ready);
-  const canAsk = hasModel && !conversation.asking && !conversation.isOpening;
+  const canAsk = hasModel && !asking && !conversation.isOpening;
+  const picked = turns.find((turn) => turnKey(turn) === current);
+  const shown = picked ?? (asking || unanswered ? null : (turns.at(-1) ?? null));
+  const turnLines = shown ? linesOfTurn(shown) : asking || unanswered ? askedAbout : null;
+  const shownLines = draft ?? turnLines;
 
-  const open = useCallback((lines: CodeLines, isAsking: boolean) => {
+  const open = (lines: CodeLines | null) => {
     setWanted(true);
-    setCard(lines);
-    setNew(isAsking);
-    setChange(null);
-    setCited(null);
-  }, []);
-  const showPanel = useCallback((isOpen: boolean) => {
-    if (isOpen) {
-      setWanted(true);
-      setCard(null);
+    setOpen(true);
+    if (lines) {
+      setDraft(isSameLines(lines, turnLines) ? null : lines);
+      setDropped(false);
+      clear();
+    } else if (place === "code" && !shownLines && !turns.length) {
+      setDraft(selected ?? here);
     }
-    setPanelOpen(isOpen);
-    setCited(null);
-  }, []);
+    setFocusTimes((times) => times + 1);
+  };
+  const close = () => {
+    setOpen(false);
+    setDraft(null);
+    clear();
+  };
+  const show = (turn: AgentTurn) => {
+    setOpen(true);
+    setDraft(null);
+    setDropped(false);
+    setCurrent(turnKey(turn));
+    clear();
+  };
+  const moveTo = (to: ChatPlace) => {
+    setCodeChat({ place: to });
+    marked.cite(null);
+    marked.light(null);
+    if (to === "code" && !shownLines && !turns.length) setDraft(selected ?? here);
+  };
   const ask = (question: string, lines: CodeLines | null) => {
     setWanted(true);
-    setChange(null);
-    if (lines && !isPanelOpen) open(lines, false);
+    setOpen(true);
     if (!canAsk) {
-      if (lines && !conversation.asking) waiting.current = { lines, question };
+      if (!asking) waiting.current = { lines, question };
+      setDraft(lines);
       return;
     }
+    clear();
+    setDraft(null);
+    setCurrent(NEWEST);
     const mentions = mentionsIn(question, files);
     setAskedAbout(lines);
     setAskedWith(mentions);
     const asked = askedOf(focusOnCode(focus, file, lines, mentions));
     void conversation.ask(question, { service: LAMBDA, target: name }, asked);
   };
-  const select = useCallback((lines: CodeLines | null) => {
-    setSelected((now) => (isSameLines(now, lines) ? now : lines));
-    if (lines) setCard((now) => (now && !isSameLines(now, lines) ? null : now));
-  }, []);
 
   useEffect(() => {
     const asked = takePending();
     if (!asked) return;
     if (asked.question) ask(asked.question, asked.lines);
-    else open(asked.lines, true);
+    else open(asked.lines);
   }, []);
   useEffect(() => {
     const asked = waiting.current;
@@ -148,31 +215,38 @@ export function useCodeAsk(name: string, file: string, files: PageFile[]): CodeA
     waiting.current = null;
     ask(asked.question, asked.lines);
   }, [canAsk]);
+  useEffect(() => setCurrent(NEWEST), [session]);
+  useEffect(() => marked.light(null), [current, turns.length, shownLines && placeOf(shownLines)]);
 
   return {
+    ...marked,
     conversation,
     session,
     canAsk,
     hasModel,
-    startAgain: () => setSession(""),
+    startAgain: () => {
+      setSession("");
+      setDraft(place === "code" ? (shownLines ?? selected ?? here) : null);
+      clear();
+    },
     selected,
     select,
-    card,
-    isNew,
+    place,
+    moveTo,
+    isOpen,
     open,
-    close: () => {
-      setCard(null);
-      setCited(null);
-    },
-    isPanelOpen,
-    showPanel,
+    close,
+    toggle: () => (isOpen ? close() : open(null)),
+    focusTimes,
+    draft,
+    shown: draft ? null : shown,
+    show,
+    shownLines,
+    lines: isDropped ? null : (selected ?? shownLines),
+    dropLines: () => setDropped(true),
     askedAbout,
     askedWith,
     files,
     ask,
-    change,
-    showChange: setChange,
-    cited,
-    cite: setCited,
   };
 }

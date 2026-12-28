@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askWidthFrom, clampAskWidth, NARROWEST, PAGE_KEPT, widthAt } from "./askWidth";
+import { askWidthFrom, clampAskWidth, NARROWEST, PAGE_KEPT } from "./askWidth";
 
 describe("the Ask drawer's width", () => {
   it("keeps a width within the window", () => {
@@ -11,11 +11,6 @@ describe("the Ask drawer's width", () => {
 
   it("never goes under the narrowest, even in a small window", () => {
     expect(clampAskWidth(900, 600)).toBe(NARROWEST);
-  });
-
-  it("reads the width from where the edge is dragged to", () => {
-    expect(widthAt(1000, 1600, 1600)).toBe(600);
-    expect(widthAt(1590, 1600, 1600)).toBe(NARROWEST);
   });
 
   it("reads a kept width back, or none", () => {

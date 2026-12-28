@@ -13,6 +13,7 @@ import { VERSION } from "./api/client";
 import type { Attention, Catalog, Report, ResourceIndex, SignIn } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
+import { type ChatLook, chatLookFrom } from "./lib/codeChat";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
 import { parseRoute } from "./lib/route";
@@ -41,6 +42,7 @@ const SIDE_PLACE_KEY = "aa-side-place";
 const ASK_KEY = "aa-ask";
 const FOLDER_INFO_KEY = "aa-s3-info";
 const ASK_WIDTH_KEY = "aa-ask-width";
+const CODE_CHAT_KEY = "aa-code-chat";
 const PAGE_DESIGN_KEY = "aa-page-design";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
@@ -138,6 +140,15 @@ export const askWidth = signal<number | null>(askWidthFrom(kept(ASK_WIDTH_KEY)))
 export function setAskWidth(width: number | null) {
   askWidth.value = width;
   keep(ASK_WIDTH_KEY, width === null ? "" : String(width));
+}
+
+/** Where the code editor's chat is, how wide and how big its text (kept). */
+export const codeChat = signal<ChatLook>(chatLookFrom(kept(CODE_CHAT_KEY)));
+
+/** Changes some of the editor's chat's look and remembers it. */
+export function setCodeChat(changed: Partial<ChatLook>) {
+  codeChat.value = { ...codeChat.value, ...changed };
+  keep(CODE_CHAT_KEY, JSON.stringify(codeChat.value));
 }
 
 /** The services' resources already read, by service key. */

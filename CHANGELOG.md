@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: put the code chat where you want it, and read it at a glance**
+  - Beside the code, as an editor tab, or written into the code with each point under its line. The three buttons at its top move the same conversation.
+  - Answers open with one sentence, then a line per point; the rest stays folded until you click it.
+  - Drag the side panel's edge to resize it, and `Aa` makes the text bigger.
 - 🤖 **Agent: searches every function's code at once** ([#583](https://github.com/utkarsh5026/aws-analyzer/pull/583))
   - Ask *Which functions use the customers table?* or *Does any other function have this bug?*: one search reads them all and says which it couldn't.
   - It finds every function that defines or uses a Python name too, and names the ones that run the very same code.
@@ -20,7 +24,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The commands are aws-analyzer's own and only read: no program starts, nothing is written, and secrets are hidden first.
   - `AgentView(shell=False)` leaves it out.
 - 🤖 **Browser: ask the agent about code, in the code** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))
-  - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question. The answer opens under the lines.
+  - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question.
   - Type `@` to pick another file of the function to go with the question; `@db.py:20-30` names some of its lines.
   - A change it suggests is drawn in the file, old lines in red and new ones in green, for you to copy. Nothing is applied. Lines that failed in the last 24 hours are marked in the code; click one to ask why.
 - ⚡ **Browser: find your way in the code editor** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))

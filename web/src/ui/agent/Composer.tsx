@@ -27,6 +27,8 @@ const BOX = [
   "tw:focus-within:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--accent)_12%,transparent)]",
   "tw:[&.aa-large]:rounded-xl tw:[&.aa-large]:p-2.5 tw:[&.aa-large]:pl-4",
   "tw:[&:not(.aa-large)]:rounded-xl tw:[&:not(.aa-large)]:py-2 tw:[&:not(.aa-large)]:pr-2 tw:[&:not(.aa-large)]:pl-4",
+  "tw:[&.aa-compact:is(html_*)]:py-1 tw:[&.aa-compact:is(html_*)]:pr-1 tw:[&.aa-compact:is(html_*)]:pl-2.5",
+  "tw:[&.aa-compact:is(html_*)]:rounded-[10px] tw:[&.aa-compact]:gap-2",
 ].join(" ");
 const AREA = [
   "aa-ag-input tw:flex-1 tw:min-w-0 tw:resize-none tw:border-0 tw:[background:none] tw:py-1.5 tw:px-0",
@@ -34,18 +36,20 @@ const AREA = [
   "tw:[&:is(html_*)]:[font-family:var(--sans)] tw:[&:is(html_*)]:text-[.98rem]",
   "tw:[.aa-large_&]:text-[1.05rem] tw:[.aa-large_&]:min-h-12 tw:max-h-[40vh]",
   "tw:placeholder:text-muted tw:placeholder:opacity-80",
+  "tw:[.aa-compact_&:is(html_*)]:text-[13.5px] tw:[.aa-compact_&]:py-1",
 ].join(" ");
 const SEND = [
   "aa-ag-send tw:grid tw:place-items-center tw:flex-none tw:rounded-lg tw:border-0 tw:cursor-pointer",
   "tw:bg-accent tw:text-surface tw:[transition:transform_.12s_ease,background-color_.12s_ease,opacity_.12s]",
   "tw:hover:bg-accent-deep tw:active:scale-95 tw:disabled:opacity-35 tw:disabled:cursor-default",
   "tw:disabled:active:scale-100 tw:[.aa-large_&]:w-10 tw:[.aa-large_&]:h-10 tw:w-9 tw:h-9",
-  "tw:[&.aa-stop]:bg-ink tw:motion-reduce:[transition:none]",
+  "tw:[.aa-compact_&]:w-7 tw:[.aa-compact_&]:h-7 tw:[&.aa-stop]:bg-ink tw:motion-reduce:[transition:none]",
 ].join(" ");
 const FIELD = "aa-ag-field tw:relative tw:flex tw:flex-1 tw:min-w-0";
 const GHOST = [
   "aa-ag-ghost tw:absolute tw:inset-x-0 tw:top-0 tw:py-1.5 tw:pointer-events-none tw:truncate tw:text-muted",
   "tw:leading-[1.5] tw:text-[.98rem] tw:[.aa-large_&]:text-[1.05rem]",
+  "tw:[.aa-compact_&]:text-[13.5px] tw:[.aa-compact_&]:py-1",
 ].join(" ");
 const KEY = [
   "aa-ag-key tw:inline-block tw:ml-2 tw:py-0 tw:px-1.5 tw:rounded tw:border tw:border-solid tw:border-line-2",
@@ -203,6 +207,8 @@ export function Composer({
   onActive,
   model,
   files = NO_FILES,
+  compact = false,
+  lead,
 }: {
   busy: boolean;
   disabled?: boolean;
@@ -225,6 +231,10 @@ export function Composer({
   model?: ComponentChildren;
   /** The files an @ can name; none leaves @ an ordinary character. */
   files?: PageFile[];
+  /** One low line, for a box in a narrow place (the code editor's chat); no hint about the grey question's keys. */
+  compact?: boolean;
+  /** What stands before the words typed: the lines asked about. */
+  lead?: ComponentChildren;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(0);
@@ -310,13 +320,14 @@ export function Composer({
       : undefined;
   const box = (
     <form
-      class={`${BOX}${large ? " aa-large" : ""}`}
+      class={`${BOX}${large ? " aa-large" : ""}${compact ? " aa-compact" : ""}`}
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) onStop();
         else send();
       }}
     >
+      {lead ? <span class="tw:flex-none tw:self-center">{lead}</span> : null}
       <div class={FIELD}>
         {ghost ? (
           <span class={GHOST} aria-hidden="true">
@@ -381,7 +392,7 @@ export function Composer({
       {box}
       <CommandHint command={typed} scope={scope} onClearScope={onClearScope} />
       <MentionHint text={text} files={files} />
-      {ghost ? <p class={HINT}>Tab takes the grey question · ↑ ↓ another · or type your own</p> : null}
+      {ghost && !compact ? <p class={HINT}>Tab takes the grey question · ↑ ↓ another · or type your own</p> : null}
     </div>
   );
 }

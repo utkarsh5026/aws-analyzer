@@ -1,13 +1,11 @@
 /**
- * A session's conversation in a narrow column, as the Ask drawer and the code editor's panel both show it: each
+ * A session's conversation in a narrow column, as the Ask drawer shows it: each
  * question with its answer, the one being worked on, a question left without an answer, what to ask next and the notes
- * a question left. `start` shows before the first question, `more` after an answer that offers nothing to ask next,
- * and `extra` under an answer's words.
+ * a question left. `start` shows before the first question and `more` after an answer that offers nothing to ask next.
  */
 
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AgentTurn } from "../../api/agent";
 import { callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { queueWords, sessionAddress } from "../../lib/agentSessions";
 import { artifactRequest } from "../../lib/artifacts";
@@ -47,23 +45,9 @@ interface TalkProps {
   onPutInBox: (question: string) => void;
   start: ComponentChildren;
   more?: ComponentChildren;
-  extra?: (turn: AgentTurn) => ComponentChildren;
-  /** Whether an answer offers to be made into a page. */
-  canMake?: boolean;
 }
 
-export function Talk({
-  conversation,
-  ahead,
-  ask,
-  chips,
-  next,
-  onPutInBox,
-  start,
-  more,
-  extra,
-  canMake = true,
-}: TalkProps) {
+export function Talk({ conversation, ahead, ask, chips, next, onPutInBox, start, more }: TalkProps) {
   const { setup, problem, turns, fresh, asking, watched, notes, unanswered } = conversation;
   const [picked, setPicked] = useState(0);
   const end = useRef<HTMLDivElement>(null);
@@ -96,10 +80,8 @@ export function Talk({
           busy={Boolean(asking)}
           fresh={fresh.has(turnKey(turn))}
           onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
-          onMake={!asking && canMake ? (kind) => ask(artifactRequest(kind, turn, turns)) : undefined}
-        >
-          {extra?.(turn)}
-        </Answered>
+          onMake={!asking ? (kind) => ask(artifactRequest(kind, turn, turns)) : undefined}
+        />
       ))}
       {asking ? (
         <Working
