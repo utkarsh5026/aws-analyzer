@@ -46,6 +46,12 @@ CASES: tuple[EvalCase, ...] = (
         route=(("find_files", {"location": _LAKE, "match": "*.parquet"}),),
         right="5: four in curated/orders/ and one in exports/."),
     EvalCase(
+        "s3-fresh-folders", "Give me all the folders in demo-lake where a file inside was written in the last 4 hours.",
+        "Folders by what they hold, which S3 itself can't say.",
+        must=(r"\braw\b", r"\breports\b", r"\btmp\b"), tools=(r"find_folders|find_files",), max_calls=4, services=_S3,
+        also=("which demo-lake folders have files 2 or 4 hours old?", "demo-lake: folders written to since 4 hours ago"),
+        route=(("find_folders", {"location": _LAKE, "search": "has:newer:4h"}),), right="raw/, reports/ and tmp/."),
+    EvalCase(
         "s3-newest", "What was the last file written to demo-lake's reports folder?",
         "The newest file below a folder.",
         must=(r"daily\.csv",), max_calls=4, services=_S3,

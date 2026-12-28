@@ -70,7 +70,7 @@ def test_a_match_is_part_of_a_name_or_a_glob_in_any_case(demo_tools, tool, match
 
 def test_a_folder_in_another_case_or_mistyped_offers_the_real_one(demo_tools):
     real = "s3://demo-lake/logs/"
-    for tool in ("list_folder", "find_files", "folder_summary"):
+    for tool in ("list_folder", "find_files", "find_folders", "folder_summary"):
         assert "close_folders" not in demo_tools[tool](real), tool
         for typed in ("s3://demo-lake/LOGS/", "s3://demo-lake/lgos"):
             assert demo_tools[tool](typed)["close_folders"] == [real], (tool, typed)
@@ -85,6 +85,20 @@ def test_a_bucket_in_another_case_or_mistyped_offers_the_real_one(demo_tools):
 def test_find_files_matches_an_extension_in_any_case(demo_tools):
     find = demo_tools["find_files"]
     assert find("s3://demo-lake/", match="*.PARQUET")["matched"] == find("s3://demo-lake/", match="*.parquet")["matched"] > 0
+
+
+def test_folders_are_found_by_what_they_hold(demo_tools):
+    find = demo_tools["find_folders"]
+    fresh = find("demo-lake", "has:newer:4h")
+    assert {row["folder"] for row in fresh["folders"]} == {
+        "s3://demo-lake/raw/", "s3://demo-lake/reports/", "s3://demo-lake/tmp/"}
+    assert fresh["complete"] and all(row["files"] and row["newest_written"] for row in fresh["folders"])
+
+    everything = find("s3://demo-lake/", any_depth=True, sort="most_files", limit=2)
+    counts = [row["files"] for row in everything["folders"]]
+    assert counts == sorted(counts, reverse=True) and everything["more"] == everything["matched"] - 2
+    assert "isn't a time" in json.dumps(find("demo-lake", "has:newer:soon"))
+    assert "sort is one of" in json.dumps(find("demo-lake", sort="best"))
 
 
 def test_code_search_reads_like_a_coding_tool(demo_tools):

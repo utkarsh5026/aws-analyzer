@@ -30,29 +30,52 @@ READINGS_MOST = 6
 WORDS_SHOWN = 200
 
 SEARCH_PROMPT = """\
-You turn a description of files in Amazon S3 into a search for aws-analyzer's file browser. A search is terms separated
-by spaces, and a file must meet every one:
+You turn a description of files or folders in Amazon S3 into a search for aws-analyzer's file browser. A search is
+terms separated by spaces, and what it finds must meet every one:
 - report : the name holds the word (any case). "q3 report" : the name holds the phrase
 - part-0* : the whole name fits the pattern. /sales|orders/ : the name matches the regular expression (any case; no
   inline flags). This is the only way to say one word or another
 - .csv : a file of that type (two types find either: .csv .parquet)
 - is:file or is:folder : only files, or only folders
 - >100MB <=1KB : larger or smaller (B, KB, MB, GB, TB)
-- newer:7d older:30d : changed in the last 7 days, or longer ago than 30 (h, d, w, mo, y)
-- after:2026-01-01 before:2026-06-01 : changed on or after a day, or before it (UTC days)
+- newer:7d older:30d : changed in the last 7 days, or longer ago than 30 (m is minutes; h, d, w, mo, y). Between
+  2 and 4 hours old: older:2h newer:4h
+- after:2026-01-01 before:2026-06-01 : changed on or after a day, or before it (UTC days). With a time of day,
+  in UTC: after:2026-01-01T14:00
 - class:standard : its storage class (standard, standard_ia, onezone_ia, intelligent_tiering, glacier_ir, glacier,
   deep_archive); is:archived : needs a restore before it can be read
 - in:2026/ : the path of the folder it's in holds that text
 - a - before a term leaves out what it finds: -tmp, -in:backup
 
-A search sees only a file's name, folder, size, type, storage class and when it last changed. It can't see what's
-inside a file, who made it, who opened it or when it was last read.
+When folders are what's asked for ("which folders", "folders where", "folders with"), search for the folders, by what
+they hold:
+- has:<term> : folders holding a file that fits any term above about a file: has:newer:4h, has:.csv, has:>1GB,
+  has:"q3 report". Several has: terms are about one and the same file: has:.csv has:newer:4h is a csv changed in the
+  last 4 hours. -has:.csv : folders holding no csv
+- only:<term> : folders where every file fits: only:older:30d
+- files:>100 : folders holding that many files; files:0 is an empty folder
+- beside is:folder, a date is about the folder's newest file and a size about all its files together: is:folder older:30d
+  (nothing in it changed in 30 days), is:folder >10GB. Its name and in: work as for files
+"Files that are 4 hours old" means changed within the last 4 hours, unless the words say older or more than; say so in
+readings.
+
+Examples, each a description, then its search:
+- all the folders where the files inside are like 2 or 4 hours old -> has:newer:4h
+- folders where every file is between 2 and 4 hours old -> only:older:2h only:newer:4h
+- folders nobody wrote to this month -> is:folder older:30d
+- folders with parquet files but no _SUCCESS file -> has:.parquet -has:_SUCCESS
+- export folders over 50 GB, biggest first -> is:folder export >50GB (sort: largest)
+- the biggest folders -> files:>0 (sort: largest)
+
+A search sees only a file's name, folder, size, type, storage class and when it last changed, and of a folder what its
+files add up to. It can't see what's inside a file, who made it, who opened it or when it was last read.
 
 Answer with one JSON object and nothing else:
 {"search": "...", "where": "here", "sort": "", "readings": [{"words": "...", "means": "..."}], "left_out": ""}
 - search: the search, as short as says it. "" when nothing in the description can be searched for.
-- where: "here" for the folder that's open, which is what's meant unless the words say otherwise; "below" when they
-  name its subfolders; "bucket" when they say anywhere, everywhere or the whole bucket.
+- where: "here" for the folder that's open, which is what's meant unless the words say otherwise (folders are then the
+  ones right in it, each counted with everything below it); "below" when they name its subfolders or ask for folders at
+  any depth; "bucket" when they say anywhere, everywhere or the whole bucket.
 - sort: "largest", "smallest", "newest" or "oldest" when an order or a top few is asked for, else "".
 - readings: how you read each vague word ({"words": "big", "means": "over 1 GB"}). Leave out what needs no
   explaining, such as "csv".

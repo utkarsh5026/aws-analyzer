@@ -2,7 +2,8 @@
  * The S3 browser's search: one box that takes the whole search language (lib/nameQuery.ts), a Filters panel at its end
  * whose choices write terms into it (kind, type, size, when it changed, storage), with a guide to typing them and
  * whether subfolders are listed too, and under the box, while there's a search, where it looks and each term in words with a ✕. The box is the one record of a search:
- * every choice and ✕ only edits its text. "Describe it" takes a sentence instead and writes the search (DescribeSearch.tsx).
+ * every choice and ✕ only edits its text. "Describe it" takes a sentence instead and writes the search
+ * (DescribeSearch.tsx): the box then holds the sentence, and the chips every term, plain words too.
  */
 
 import { Search, SlidersHorizontal, TriangleAlert, X } from "lucide-preact";
@@ -127,6 +128,10 @@ const SYNTAX: Example[] = [
   { example: "class:glacier", words: "a storage class; is:archived" },
   { example: "in:2026/", words: "its folder's path has the text" },
   { example: "is:file", words: "only files (or is:folder)" },
+  { example: "has:newer:4h", words: "folders holding a file that fits (has:.csv, ...)" },
+  { example: "only:older:30d", words: "folders where every file fits" },
+  { example: "files:>100", words: "folders holding that many files" },
+  { example: "is:folder >10GB", words: "a folder's total size, or its newest file's date" },
 ];
 
 function count(amount: number, word: string): string {
@@ -426,7 +431,7 @@ export interface SearchBarProps {
   children?: ComponentChildren;
 }
 
-function DescribeButton({ describing }: { describing: Describing }) {
+function DescribeButton({ describing, hasSearch }: { describing: Describing; hasSearch: boolean }) {
   const { isOn } = describing;
   return (
     <button
@@ -437,7 +442,7 @@ function DescribeButton({ describing }: { describing: Describing }) {
       }
       onClick={isOn ? describing.close : describing.open}
     >
-      {isOn ? "Type filters" : "Describe it"}
+      {isOn ? (hasSearch ? "Edit the search" : "Type filters") : "Describe it"}
     </button>
   );
 }
@@ -445,7 +450,7 @@ function DescribeButton({ describing }: { describing: Describing }) {
 export function SearchBar(props: SearchBarProps) {
   const { text, entries, onText, scope, scopes, onScope, subfolders, describing, uri, children } = props;
   const input = useRef<HTMLInputElement>(null);
-  const terms = chipTerms(text);
+  const terms = describing?.isOn ? parseQuery(text) : chipTerms(text);
   const isTyped = Boolean(text.trim());
   const hasScopes = isTyped && scopes.length > 1;
   /** A filter picked or a chip taken out edits the search itself, so a sentence being written gives way to it. */
@@ -463,7 +468,14 @@ export function SearchBar(props: SearchBarProps) {
         <div class={FIND}>
           <Icon of={Search} />
           {describing?.isOn ? (
-            <DescribeInput describing={describing} />
+            <>
+              <DescribeInput describing={describing} />
+              {isTyped ? (
+                <button type="button" class={CLEAR} aria-label="Clear the search" onClick={() => edit("")}>
+                  <Icon of={X} alone />
+                </button>
+              ) : null}
+            </>
           ) : (
             <>
               <label class={SR} for="aa-s3-find">
@@ -489,7 +501,7 @@ export function SearchBar(props: SearchBarProps) {
               ) : null}
             </>
           )}
-          {describing ? <DescribeButton describing={describing} /> : null}
+          {describing ? <DescribeButton describing={describing} hasSearch={isTyped} /> : null}
           <Filters text={text} entries={entries} onText={edit} onExample={addExample} subfolders={subfolders} />
         </div>
         {children}
@@ -503,7 +515,7 @@ export function SearchBar(props: SearchBarProps) {
           ))}
         </div>
       ) : null}
-      {describing ? <DescribeLine describing={describing} text={text} uri={uri} /> : null}
+      {describing ? <DescribeLine describing={describing} uri={uri} /> : null}
     </>
   );
 }

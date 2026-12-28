@@ -9,7 +9,10 @@ The S3 browser's big reads, on many threads at once (the s3 package's FanOutList
   language as the page's own filter (s3/analysis/name_query.py: words, '.csv', 'part-0*', /regex/, >100MB, newer:7d,
   class:glacier, -word): every key below it listed side by side, only the
   matches sent ('found'), how many keys it has read so far ('scanning'), then 'searched': how many keys it read and whether it stopped short. It stops after
-  SEARCH_FOUND_MOST matches or SEARCH_SCAN_MOST keys, and says so.
+  SEARCH_FOUND_MOST matches or SEARCH_SCAN_MOST keys, and says so. A search for folders by what they hold
+  (`has:newer:4h`, `is:folder >10GB`; s3/analysis/folder_contents.py) reads every file first, then sends the folders,
+  each with its files' number, size and newest time; with `one_level`, only the folders right below `uri`, each
+  counted whole.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ from __future__ import annotations
 import logging
 import time
 import traceback
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -25,12 +28,13 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .._kit.errors import _error_code
+from ..s3.analysis.folder_contents import FolderTally
 from ..s3.analysis.key_ranges import KeyRange, key_after
 from ..s3.analyzer.fan_out import FanOut, FanOutLister, ListedPage, ListingPlan
-from ..s3.analysis.name_query import parse_name_query
+from ..s3.analysis.name_query import NameQuery, parse_name_query
 from ..s3.explorer.navigator import Entry, Folder, parse_location
 from .jobs import DONE, FAILED, STOPPED, Job
-from .s3_browse import S3Browser, browsed_entry, list_explanation, normal_uri
+from .s3_browse import BrowsedEntry, S3Browser, browsed_entry, list_explanation, normal_uri
 
 log = logging.getLogger("aws_analyzer.server")
 
@@ -57,11 +61,13 @@ class ListingAsked(BaseModel):
 
 class SearchAsked(BaseModel):
     """
-    What to look for (the search box's text) and below which folder ('s3://bucket/' for the whole bucket).
+    What to look for (the search box's text) and below which folder ('s3://bucket/' for the whole bucket). A search for
+    folders by what they hold can look at the folders right below it only (`one_level`).
     """
 
     uri: str
     text: str
+    one_level: bool = False
 
 
 class CantList(ValueError):
@@ -82,7 +88,10 @@ class _Sender:
         self.sent_at = time.monotonic()
 
     def add(self, entries: list[Entry]) -> None:
-        self.waiting += [asdict(browsed_entry(entry)) for entry in entries]
+        self.add_browsed([browsed_entry(entry) for entry in entries])
+
+    def add_browsed(self, entries: list[BrowsedEntry]) -> None:
+        self.waiting += [asdict(entry) for entry in entries]
         if len(self.waiting) >= SEND_MOST or time.monotonic() - self.sent_at >= SEND_EVERY:
             self.flush()
 
@@ -157,11 +166,19 @@ class S3Listings:
         uri = normal_uri(asked.uri)
         if not parse_location(uri)[0]:
             raise CantList("Search below a folder works inside a bucket: open a bucket first.")
-        if not parse_name_query(asked.text):
+        wanted = parse_name_query(asked.text)
+        if not wanted:
             raise CantList("Type what to look for first.")
         job = Job(SERVICE, "find", f"search {uri} for {asked.text!r}", {"uri": uri, "text": asked.text},
                   shown=False)
-        return self.browser.runner.jobs.start(job, lambda started: self._search(started, uri, asked.text))
+
+        def search(started: Job) -> None:
+            if wanted.is_about_folders:
+                self._search_folders(started, uri, wanted, asked.one_level)
+            else:
+                self._search(started, uri, wanted)
+
+        return self.browser.runner.jobs.start(job, search)
 
     def _list(self, job: Job, folder: Folder, ranges: list[KeyRange], most: int) -> None:
         """
@@ -182,13 +199,13 @@ class S3Listings:
         plan = ListingPlan(bucket, prefix, delimited=not folder.deep, ranges=ranges, most=most)
         self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)
 
-    def _search(self, job: Job, uri: str, text: str) -> None:
+    def _search(self, job: Job, uri: str, wanted: NameQuery) -> None:
         """
         A search's work, on a job's thread: every key below `uri` listed side by side, the matches sent as they
         come (each folder on the way to a key is a name too), then how much it read.
         """
         bucket, prefix = parse_location(uri)
-        wanted, folder = parse_name_query(text), Folder(uri, deep=True)
+        folder = Folder(uri, deep=True)
         sender, found = _Sender(job, "found"), set()
         tally = _Tally()
 
@@ -213,6 +230,43 @@ class S3Listings:
                 by = "scanned"
             job.add("searched", {"complete": fan_out.complete, "scanned": fan_out.listed, "found": len(found),
                                  "requests": fan_out.requests, "capped": by})
+
+        plan = ListingPlan(bucket, prefix, most=SEARCH_SCAN_MOST)
+        self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)
+
+    def _search_folders(self, job: Job, uri: str, wanted: NameQuery, one_level: bool) -> None:
+        """
+        The work of a search for folders by what they hold, on a job's thread: every file below `uri` counted towards
+        its folder, then the folders that match, since a folder is only known once all of it was read.
+        """
+        bucket, prefix = parse_location(uri)
+
+        def as_searched(item: dict[str, Any]) -> BrowsedEntry:
+            return browsed_entry(Entry("file", bucket, item["Key"], item.get("Size", 0), item.get("LastModified"),
+                                       item.get("StorageClass", "STANDARD")))
+
+        contents = FolderTally(wanted, prefix, one_level=one_level, as_searched=as_searched)
+        tally = _Tally()
+
+        def take(page: ListedPage) -> None:
+            tally.scanned += page.count
+            contents.add(page.contents)
+            if tally.is_due():
+                job.add("scanning", {"scanned": tally.scanned, "found": 0})
+
+        def finish(fan_out: FanOut) -> None:
+            found = [replace(browsed_entry(Entry("folder", bucket, held.key, held.size, held.modified)), files=held.files)
+                     for held in contents.found()]
+            sender = _Sender(job, "found")
+            for start in range(0, min(len(found), SEARCH_FOUND_MOST), SEND_MOST):
+                sender.add_browsed(found[start:min(start + SEND_MOST, SEARCH_FOUND_MOST)])
+            sender.flush()
+            by = "found" if len(found) > SEARCH_FOUND_MOST else ""
+            if not fan_out.complete and not job.stop.is_set():
+                by = "scanned"
+            job.add("searched", {"complete": fan_out.complete, "scanned": fan_out.listed,
+                                 "found": min(len(found), SEARCH_FOUND_MOST), "requests": fan_out.requests,
+                                 "capped": by})
 
         plan = ListingPlan(bucket, prefix, most=SEARCH_SCAN_MOST)
         self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)

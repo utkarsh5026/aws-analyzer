@@ -15,6 +15,7 @@ import {
   browseRoute,
   fileFromUri,
   filterEntries,
+  isFolderSearch,
   isSearching,
   lookupWord,
   placeOf,
@@ -233,11 +234,14 @@ function WideLine({
   onStop: () => void;
 }) {
   const place = scopePlace(uri, scope);
+  const checked = `${search.scanned.toLocaleString("en-US")} names checked…`;
   if (search.searching) {
     return (
       <p class={S3_LINE} role="status">
         <span class={SPIN} aria-hidden="true" />
-        {`${wideCount(search)} ${place} so far · ${search.scanned.toLocaleString("en-US")} names checked… `}
+        {search.isAboutFolders
+          ? `Counting what each folder ${place} holds · ${checked} `
+          : `${wideCount(search)} ${place} so far · ${checked} `}
         <button type="button" class={GHOST} onClick={onStop}>
           Stop
         </button>
@@ -249,7 +253,10 @@ function WideLine({
   let why = "";
   if (search.problem) why = ` · Stopped: ${search.problem}`;
   else if (searched?.capped === "found") why = ` · showing the first ${wideCount(search)}: add a word to narrow it`;
+  else if (searched?.capped === "scanned" && search.isAboutFolders)
+    why = " · stopped there, so a folder may hold more than was counted: search further down to be sure";
   else if (searched?.capped === "scanned") why = " · stopped there: search a folder further down to cover the rest";
+  else if (!searched && search.isAboutFolders) why = " · stopped before every folder was counted, so none is shown";
   else if (!searched) why = " · stopped before the end";
   return (
     <p class={S3_LINE} role="status">
@@ -299,9 +306,11 @@ function nextSorting(sorting: Sorting, column: SortColumn): Sorting {
 
 function emptyWords(listing: Listing, text: string, scope: Scope, search: WideSearch | null): string {
   if (search) {
+    if (search.searching && search.isAboutFolders) return "Reading what the folders hold…";
     if (search.searching) return `Looking for '${text.trim()}' ${scopePlace(listing.uri, scope)}…`;
     return `Nothing matches '${text.trim()}' ${scopePlace(listing.uri, scope)}.`;
   }
+  if (!listing.uri && isFolderSearch(text)) return "Open a bucket to find its folders by what they hold.";
   if (!listing.entries.length) return listing.uri ? "This folder is empty." : "These credentials can see no buckets.";
   return `No match ${scopePlace(listing.uri, "here")}.`;
 }
@@ -325,7 +334,8 @@ interface ListPartProps {
 function ListPart({ listing, text, scope, search, wider, onScope, list }: ListPartProps) {
   if (list.entries.length) return <FileList {...list} />;
   if (listing.failure && !listing.entries.length) return null;
-  const offerWider = Boolean(text.trim() && !search && wider && listing.entries.length);
+  const hasLookedHere = scope === "here" && !search?.searching;
+  const offerWider = Boolean(text.trim() && hasLookedHere && wider && listing.entries.length);
   return (
     <div class={S3_EMPTY}>
       <Nothing mood={emptyMood(listing, text, search)}>{emptyWords(listing, text, scope, search)}</Nothing>
@@ -359,13 +369,17 @@ function FilesView({ service, args }: { service: Service; args: Record<string, s
 
   const scopes = scopeChoices(place.uri, place.deep);
   const describing = useDescribing(place.uri, (described) => {
-    setText(described.search);
+    setText(described?.search ?? "");
+    if (!described?.search) return;
     setScope(scopeFor(described.where, scopes, place.deep));
     const order = orderFor(described.sort);
     if (order) setSorting(order);
   });
-  const root = text.trim() ? scopeRoot(place.uri, scope) : "";
-  const { search, stop: stopSearch } = useWideSearch(root, text);
+  const wantsFolders = isFolderSearch(text);
+  const lookIn = wantsFolders && scope === "here" ? "below" : scope;
+  const root = text.trim() ? scopeRoot(place.uri, lookIn) : "";
+  const isOneLevel = wantsFolders && scope === "here" && !place.deep;
+  const { search, stop: stopSearch } = useWideSearch(root, text, isOneLevel);
   const lookedUp = useAutoLookUp(text, listing, scope === "here", lookUp);
   const entries = search ? search.entries : (listing?.entries ?? []);
   const isWide = Boolean(search);

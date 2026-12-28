@@ -254,6 +254,35 @@ def test_a_search_reads_regexes_and_kinds(client):
                        headers=HEADERS).status_code == 400
 
 
+def _folder_search(client, uri, text, **more):
+    asked = {"uri": uri, "text": text, **more}
+    events = _events(client, client.post("/api/s3/search", json=asked, headers=HEADERS).json()["id"])
+    return _entries(events, "found"), next(data for kind, data in events if kind == "searched")
+
+
+def test_folders_are_searched_by_what_they_hold(client, monkeypatch):
+    root = f"s3://{BUCKET}/"
+    found, searched = _folder_search(client, root, "has:newer:4h", one_level=True)
+    assert [(entry["key"], entry["files"]) for entry in found] == [("other/", 1), ("raw/", 32)]
+    assert all(entry["kind"] == "folder" and entry["modified"] and entry["size"] for entry in found)
+    assert searched["complete"] and searched["found"] == 2 and searched["scanned"] == 33
+
+    deep, _ = _folder_search(client, root, "has:.csv files:>1")
+    assert [entry["key"] for entry in deep] == ["raw/events/"]
+    assert _folder_search(client, root, "is:folder older:4h")[0] == []
+
+    monkeypatch.setattr("aws_analyzer.server.s3_listing.SEARCH_FOUND_MOST", 1)
+    capped, said = _folder_search(client, root, "has:newer:4h")
+    assert len(capped) == 1 and said["capped"] == "found"
+
+
+def test_a_folder_search_cut_short_says_so(client, monkeypatch):
+    monkeypatch.setattr("aws_analyzer.server.s3_listing.SEARCH_SCAN_MOST", 4)
+    monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out.PAGE_KEYS", 2)
+    _, searched = _folder_search(client, f"s3://{BUCKET}/", "files:>0")
+    assert searched["capped"] == "scanned" and not searched["complete"]
+
+
 def test_a_search_stops_at_the_most_matches_and_says_so(client, monkeypatch):
     monkeypatch.setattr("aws_analyzer.server.s3_listing.SEARCH_FOUND_MOST", 3)
     monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out.PAGE_KEYS", 2)

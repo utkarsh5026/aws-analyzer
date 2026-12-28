@@ -343,6 +343,7 @@ Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases]
     | `bucket_details(bucket)` | Public access, encryption, versioning, lifecycle rules in plain words, replication, logging, tags, its event notifications, size and monthly cost, and its findings |
     | `list_folder(location)` | One level of a folder, like `aws s3 ls`: its subfolders, and its files newest first |
     | `find_files(location, match, since, until, min_size, max_size, limit)` | The files under a location that match a name glob, a time window or a size: how many, how big, the newest |
+    | `find_folders(location, search, any_depth, sort, limit)` | The folders that hold files that fit (`has:newer:4h`, `only:older:30d`, `>10GB`, `files:>100`), each with its files, total size and newest file |
     | `folder_summary(location)` | What a location holds by file type, storage class and folder, the largest files, the monthly cost and findings |
     | `file_info(location)` | One file's headers: size, type, storage class (Glacier needs a restore first), encryption (a KMS key means readers need `kms:Decrypt`), metadata and tags |
     | `preview_file(location, rows)` | Only with `read_files=True`: what's inside one file, read like `S3View().preview()`: a table's columns and first rows, a JSON file's start, a text file's first lines, a PDF's or Word file's text, an archive's files. Secrets are hidden; images, audio, video and binary files give only their type and size |
@@ -1093,7 +1094,7 @@ When a question uses up a limit (tool calls, time, model cost, Python runs, know
 Before a read that would take long or cost money, the agent stops and asks you: go, smaller, or skip.
 { .gist }
 
-Four kinds of read ask first: an S3 listing that goes past 100,000 keys (`find_files`, `folder_summary`, `save_s3_files`), a log read longer than the 7-day limit, a save of more than 50 MB into the [Python workspace](#run-python), and a save that finds more files than the agent asked for (*"save_s3_files found 1,840 files under s3://acme-logs/2026/10/26/ to copy; it was asked for 100."*). A [used-up limit](#budget) asks the same way, to raise it. The agent pauses with a question like *"find_files has listed 100,000 keys under s3://acme-raw/ and there are more; the bucket holds about 241,200 files."* and says what each choice reads:
+Four kinds of read ask first: an S3 listing that goes past 100,000 keys (`find_files`, `find_folders`, `folder_summary`, `save_s3_files`), a log read longer than the 7-day limit, a save of more than 50 MB into the [Python workspace](#run-python), and a save that finds more files than the agent asked for (*"save_s3_files found 1,840 files under s3://acme-logs/2026/10/26/ to copy; it was asked for 100."*). A [used-up limit](#budget) asks the same way, to raise it. The agent pauses with a question like *"find_files has listed 100,000 keys under s3://acme-raw/ and there are more; the bucket holds about 241,200 files."* and says what each choice reads:
 
 - **Go** reads all of it: the rest of the listing (up to `s3_keys`, with the requests it takes and what they cost), every day of the logs, every file of the save.
 - **Smaller** reads the smaller part it names: the keys listed so far, the last 7 days of logs, the files that fit in 50 MB. The answer says what that left out.
