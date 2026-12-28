@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔔 **Browser: open something running, move on, and be told when it's done** ([#593](https://github.com/utkarsh5026/aws-analyzer/pull/593))
+  - Works by itself for Step Functions executions, knowledge base syncs, Glue runs, SageMaker training jobs and pipeline runs, and ECS deployments, whoever started them.
+  - It goes on with the page closed and after a restart of `aws-analyzer serve`, and the page reads itself again if you stayed.
+  - Click *Will tell you when it's done* to not be told, or turn off *Always tell me about what I open* behind the bell.
 - 🌐 **Browser: one code editor for functions, state machines and S3 files** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
   - The *Code editor* tab is always beside Watch and keeps what you had open. Ctrl O there finds a function, a state machine or an S3 file by its name, ARN or `s3://` path, up to 12 side by side.
   - *Open in the code editor* is on the Functions list, a state machine's Definition tab and S3's text files. In a definition, a click opens the code of the function a state runs.

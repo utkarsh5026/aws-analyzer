@@ -36,7 +36,7 @@ const cameBack = news("etl", {
   state: "recovered",
   ended_at: new Date(NOON + 12 * MINUTE).toISOString(),
 });
-const going: UnderWay = { ...news("slow"), title: "Call to slow" };
+const going: UnderWay = { ...news("slow"), title: "Call to slow", can_drop: false };
 
 function told(notifications: Notification[], under_way: UnderWay[] = []) {
   return briefing({ notifications, under_way, revision: "" });

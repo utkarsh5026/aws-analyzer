@@ -29,6 +29,7 @@ import type { Action } from "../../blocks/types";
 import type { DayWindow } from "../../lib/dayWindow";
 import { COMPARE_VIEW, canTellEnd, executionPage, logsOf } from "../../lib/executionPage";
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
+import { STEPFUNCTIONS_READS } from "../../lib/freshness";
 import { executionRoute, secondsWords } from "../../lib/machinePage";
 import { startPage } from "../../lib/startExecution";
 import { openInNewTab } from "../../state";
@@ -36,9 +37,9 @@ import { PANEL } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { Fixes, VerdictPanel } from "../overview/Parts";
-import { useRead } from "../useRead";
-import { TellWhenFinished } from "../watch/TellMe";
+import { readAfresh, useRead } from "../useRead";
 import { CompareView } from "./CompareView";
 import { InputOutput, PartHead, RunningMark, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
@@ -82,7 +83,12 @@ function Head(props: {
       <StatusPill status={execution.status} />
       <h3 class="tw:m-0 tw:font-mono tw:text-[1.02rem] tw:font-semibold tw:min-w-0 tw:break-all">{execution.name}</h3>
       <span class="tw:ml-auto tw:inline-flex tw:gap-1">
-        {canTellEnd(execution) ? <TellWhenFinished machine={view.machine} execution={execution.arn} /> : null}
+        {canTellEnd(execution) ? (
+          <KeepMePosted
+            thing={{ kind: "execution", parts: [execution.arn] }}
+            onEnded={() => readAfresh(STEPFUNCTIONS_READS)}
+          />
+        ) : null}
         <a
           class={`${GHOST} aa-sfn-logs`}
           href={logsOf(ownPage)}

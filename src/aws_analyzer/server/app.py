@@ -813,9 +813,10 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         watcher.resume()
+        runner.follower.resume()
         yield
         watcher.stop()
-        runner.executions.stop()
+        runner.follower.stop()
         runner.jobs.shutdown()
         await run_in_threadpool(uploads.drop_all)
         await hub.close()
@@ -832,7 +833,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
 
     _add_routes(app, runner, token, cookie, agent)
     add_watch_routes(app, watcher, _token_check(token))
-    add_notification_routes(app, runner.center, _token_check(token))
+    add_notification_routes(app, runner.center, runner.follower, _token_check(token))
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),
                     is_token=lambda given: _is_token(given, token),
                     header=TOKEN_HEADER)

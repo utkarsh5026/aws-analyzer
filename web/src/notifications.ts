@@ -8,9 +8,10 @@
 import { effect, signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { api, apiDelete } from "./api/client";
-import type { Notification, NotificationList } from "./api/notifications";
+import type { Notification, NotificationList, UnderWay } from "./api/notifications";
 import { dismissLater } from "./corner";
 import { notifyDesktop } from "./desktopNotice";
+import { leftBehind } from "./lib/follows";
 import { justEnded, shownAt } from "./lib/notifications";
 import { hash } from "./state";
 import { wall } from "./watch";
@@ -18,6 +19,7 @@ import { wall } from "./watch";
 const UNDER_WAY_MS = 2000;
 const HIDDEN_MS = 6000;
 const GOOD_NEWS_STAYS_MS = 10_000;
+const PROMISE_STAYS_MS = 8_000;
 const MOST_TOLD = 3;
 
 /** The list, null until the server first answers. */
@@ -28,6 +30,10 @@ export const notificationsError = signal("");
 
 /** What's told in the corner now, newest first. */
 export const toldNow = signal<Notification[]>([]);
+
+/** What the reader just left running, which the corner promises to tell the end of. */
+export const promised = signal<UnderWay[]>([]);
+const promisedBefore = new Set<string>();
 
 /** Whether the bell's list is open, which says it all, so that the corner needn't. */
 export const isBellOpen = signal(false);
@@ -112,6 +118,13 @@ async function request(send: () => Promise<NotificationList>) {
   }
 }
 
+/** Shows a list that another request answered with (following something), and goes on from there. */
+export function takeList(answer: NotificationList) {
+  asked += 1;
+  show(answer);
+  askLater();
+}
+
 /** Asks for the list now: something was just started, or should have ended. */
 export function expectNews() {
   void request(() => api<NotificationList>("api/notifications"));
@@ -145,6 +158,23 @@ export function keepUpload(ended: EndedUpload) {
   void request(() => api<NotificationList>("api/notifications/upload", ended));
 }
 
+/** Takes the promise out of the corner. */
+export function dismissPromise() {
+  promised.value = [];
+}
+
+/** Says once of each thing the reader leaves running that its end will be told, wherever they are by then. */
+function promiseWhatsLeft(ids: string[], from: string) {
+  const leaving = { ids, from, to: hash.peek(), followed: followedHere.peek() };
+  const left = leftBehind(notificationList.peek(), leaving).filter((each) => !promisedBefore.has(each.id));
+  if (!left.length) return;
+  for (const each of left) promisedBefore.add(each.id);
+  promised.value = left;
+  dismissLater(() => {
+    if (promised.peek() === left) dismissPromise();
+  }, PROMISE_STAYS_MS);
+}
+
 /**
  * Says that the part of the page calling it follows things the reader started, by their notifications' IDs: their ends
  * are drawn there, so while that's on screen they aren't told in the corner too.
@@ -154,12 +184,14 @@ export function useAllFollowedHere(ids: string[]) {
   useEffect(() => {
     if (!key) return;
     const mine = key.split("\n");
+    const from = hash.peek();
     followedHere.value = [...followedHere.value, ...mine];
     expectNews();
     return () => {
       const left = [...followedHere.value];
       for (const id of mine) left.splice(left.indexOf(id), 1);
       followedHere.value = left;
+      setTimeout(() => promiseWhatsLeft(mine, from));
     };
   }, [key]);
 }

@@ -1,1 +1,0 @@
-import{$y as e,bo as t,lh as n,nb as r}from"./main-C5D9n5jd.js";r();function i({role:r}){return r?t(`a`,{href:n(r.split(`/`).at(-1)??r),children:t(`code`,{children:r})}):t(e,{children:`none`})}export{i as t};

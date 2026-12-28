@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.bedrock_kb.analysis.syncs import sync_plan, sync_story
 from aws_analyzer.bedrock_kb.models import FileInventory, IngestionJob, KBFile
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
+from aws_analyzer.server.notifications import follower
 from aws_analyzer.server.runner import ReportRunner, Settings
 
 TOKEN = "t0ken-for-tests"
@@ -110,6 +112,23 @@ def test_a_sync_is_started_followed_and_its_files_counted_once_its_done(client, 
     assert done["verdict"]["headline"] == "docs-s3 synced, but 2 files failed"
     after = _step(client, "support-docs", "docs-s3")
     assert after["plan"]["current"] == 39 and after["plan"]["expected"] == 2 and after["running"] == ""
+
+
+def test_a_sync_started_here_is_told_when_its_done_whatever_page_is_open(client, demo, monkeypatch):
+    monkeypatch.setattr(follower, "ASK_FIRST", 0.05)
+    monkeypatch.setattr(follower, "ASK_MOST", 0.05)
+    monkeypatch.setattr(demo, "SYNC_SECONDS", 1000.0)
+    _start(client, "support-docs", _step(client, "support-docs", "docs-s3")["data_source_id"])
+    [going] = client.get("/api/notifications", headers=HEADERS).json()["under_way"]
+    assert (going["source"], going["title"]) == ("sync", "support-docs: sync of docs-s3")
+
+    monkeypatch.setattr(demo, "SYNC_SECONDS", 0.0001)
+    until = time.monotonic() + 5
+    while client.get("/api/notifications", headers=HEADERS).json()["under_way"] and time.monotonic() < until:
+        time.sleep(0.02)
+    [told] = client.get("/api/notifications", headers=HEADERS).json()["notifications"]
+    assert told["title"].startswith("support-docs: sync of docs-s3 is done") and "2 left out" in told["title"]
+    assert told["href"] == "#/bedrock_kb/@kb/support-docs?tab=syncs"
 
 
 def test_the_first_sync_makes_every_file_bedrock_reads_searchable(client, demo, monkeypatch):

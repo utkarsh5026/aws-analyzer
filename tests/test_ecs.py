@@ -170,3 +170,9 @@ def test_a_service_in_another_case_is_found_and_a_typo_gets_the_closest(core):
         core.service("prod/checkout-apo")
     with pytest.raises(_Hint, match="Did you mean 'prod/checkout-api'"):
         core.service("prd/checkout-api")
+
+
+def test_one_deployments_status_and_none_once_its_gone(core):
+    going = next(each for each in core.service("prod/checkout-api").service.deployments if each.rollout == "IN_PROGRESS")
+    assert core.deployment_status("prod/checkout-api", going.id).rollout == "IN_PROGRESS"
+    assert core.deployment_status("prod/checkout-api", "ecs-svc/none") is None

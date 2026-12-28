@@ -5,7 +5,7 @@ notification when it ends, whatever page is open by then. Work that stops when i
 folder's listing) is no errand.
 
 Most errands are jobs (server/jobs.py): the job carries its Errand, whoever runs it sets its Outcome, and the ErrandDesk
-the board was given hears it start and end. An execution isn't a job of ours, so execution_watch.py asks how it stands.
+the board was given hears it start and end. An execution or a sync isn't a job of ours, so follower.py asks how it stands.
 """
 
 from __future__ import annotations

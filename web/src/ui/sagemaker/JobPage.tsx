@@ -26,9 +26,10 @@ import { Command } from "../apigateway/TabParts";
 import { Pill } from "../athena/parts";
 import { OV, QUIET, SEG } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { ReadControls, SageMakerHead } from "./Head";
 import { Facts, NAME, Notes, Panel, STACK, TWO } from "./parts";
 
@@ -247,7 +248,15 @@ export function TrainingJobPage({ service, route }: { service: Service; route: R
           </span>
         }
         controls={
-          <ReadControls readAt={page?.read_at ?? ""} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+          <ReadControls readAt={page?.read_at ?? ""} reading={read.reading} onRead={() => setReadings(readings + 1)}>
+            {page?.job.tone === "live" ? (
+              <KeepMePosted
+                thing={{ kind: "training_job", parts: [route.name] }}
+                isOpened
+                onEnded={() => readAfresh("api/sagemaker_env/")}
+              />
+            ) : null}
+          </ReadControls>
         }
       />
       <div class={`${OV} aa-sm`}>

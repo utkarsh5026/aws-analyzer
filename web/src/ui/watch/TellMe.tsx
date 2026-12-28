@@ -1,11 +1,11 @@
 /**
  * "Tell me when...": told once when something is over, on whatever page you're on and by the browser when it's hidden.
- * A button with a menu beside a page's Watch button, a button for one execution, and on the wall each thing's choices
- * and what it's being waited for. What can be waited for comes with each kind from the server.
+ * A button with a menu beside a page's Watch button, and on the wall each thing's choices and what it's being waited for.
+ * What can be waited for comes with each kind from the server. One running thing (an execution, a sync) is followed by
+ * notifications/KeepMePosted.tsx instead.
  */
 
 import { BellRing, Check, X } from "lucide-preact";
-import { useState } from "preact/hooks";
 import type { Tile, TileWait } from "../../api/watch";
 import { pendingWait, type Watchable, waitWords } from "../../lib/watch";
 import { forgetWait, tellWhen, wall, watchedAs } from "../../watch";
@@ -82,32 +82,6 @@ export function TellMeButton({ thing }: { thing: Watchable }) {
         </>
       )}
     </Popup>
-  );
-}
-
-/** The button on a running execution: tells when that one ends, and how. */
-export function TellWhenFinished({ machine, execution }: { machine: string; execution: string }) {
-  const [isSending, setSending] = useState(false);
-  const thing = { kind: "state machine", name: machine };
-  const tile = watchedAs(thing);
-  const isOn = Boolean(pendingWait(tile, "execution", execution));
-  const toggle = async () => {
-    setSending(true);
-    await toggleWait(thing, tile, "execution", execution);
-    setSending(false);
-  };
-  return (
-    <button
-      type="button"
-      class={`${GHOST} aa-tell${isOn ? ` ${ON}` : ""}`}
-      aria-pressed={isOn}
-      disabled={isSending}
-      title={isOn ? "Click to not be told" : "Be told once, on any page, when it ends and how"}
-      onClick={toggle}
-    >
-      <Icon of={BellRing} size={BELL} />
-      {isOn ? "Will tell you when it finishes" : "Tell me when it finishes"}
-    </button>
   );
 }
 

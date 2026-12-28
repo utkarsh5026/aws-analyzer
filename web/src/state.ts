@@ -3,7 +3,7 @@
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
  * The tabs, the theme and colour scheme, whether the mascot is shown, the service last searched, whether the side list is folded and which edge it sits at, whether the
- * Ask drawer is open (and how wide it was dragged), and the version whose news was last looked at, are kept in the browser, so they come back on reload; what each
+ * Ask drawer is open (and how wide it was dragged), whether what's opened while it runs is followed, and the version whose news was last looked at, are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
 
@@ -16,6 +16,7 @@ import { askWidthFrom } from "./lib/askWidth";
 import { type ChatLook, chatLookFrom } from "./lib/codeChat";
 import { type CodeLook, codeLookFrom } from "./lib/codeLook";
 import { joinWorkspace, workspaceRoute } from "./lib/codeWorkspace";
+import { idsFromText, withLetGo } from "./lib/follows";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
 import { parseRoute } from "./lib/route";
@@ -52,6 +53,8 @@ const CODE_CHAT_KEY = "aa-code-chat";
 const CODE_LOOK_KEY = "aa-code-look";
 const PAGE_DESIGN_KEY = "aa-page-design";
 const VERSION_KEY = "aa-version-seen";
+const TELLS_KEY = "aa-tells-what-i-open";
+const LET_GO_KEY = "aa-let-go";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
 const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, MASCOT_KEY, SEARCH_KEY, SIDE_KEY, SIDE_PLACE_KEY, ASK_KEY];
 
@@ -78,6 +81,10 @@ export const signIn = signal<SignIn | null>(null);
 export const hash = signal(normalHash(location.hash));
 export const finderOpen = signal(false);
 export const tabs = signal<Tabs>(afterNavigation(tabsFromText(kept(TABS_KEY)), hash.value));
+/** Whether something still running when it's opened is followed by itself, so its end is told. */
+export const tellsWhatIOpen = signal(kept(TELLS_KEY) !== "off");
+/** The IDs of what the reader said not to tell, so that opening it again doesn't follow it. */
+export const letGo = signal(idsFromText(kept(LET_GO_KEY)));
 export const themeChoice = signal<ThemeChoice>(themeChoiceFrom(kept(THEME_KEY)));
 export const scheme = signal(schemeFrom(kept(SCHEME_KEY)));
 /** Whether Nim, the mascot, is drawn; plain icons take its place when it isn't. */
@@ -398,3 +405,15 @@ addEventListener("hashchange", (event) => {
   setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab, isTabKept));
   nextIsNewTab = false;
 });
+
+/** Turns following what's opened on or off, for good. */
+export function tellWhatIOpen(isOn: boolean) {
+  tellsWhatIOpen.value = isOn;
+  keep(TELLS_KEY, isOn ? "on" : "off");
+}
+
+/** Remembers that this one isn't to be told, or that it is after all. */
+export function rememberLetGo(id: string, isLetGo: boolean) {
+  letGo.value = withLetGo(letGo.value, id, isLetGo);
+  keep(LET_GO_KEY, JSON.stringify(letGo.value));
+}

@@ -41,11 +41,12 @@ import { Icon } from "../Icon";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
 import { Trouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { EcsSide } from "./EcsSide";
 import { EventsTab } from "./EventsTab";
 import { SettingsTab } from "./SettingsTab";
@@ -54,6 +55,7 @@ import { UsageChart } from "./UsageChart";
 
 const PERCENT = 100;
 const HIGH_MEMORY = 90;
+const ROLLING_OUT = "Rolling out";
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
@@ -205,21 +207,30 @@ function TabBody({ tab, page, task }: { tab: EcsTab; page: Page; task: string })
 }
 
 interface ControlsProps {
+  name: string;
   page: Page | null;
   picker: ComponentChildren;
   reading: boolean;
   onRead: () => void;
 }
 
-function Controls({ page, picker, reading, onRead }: ControlsProps) {
+function Controls({ name, page, picker, reading, onRead }: ControlsProps) {
   const about = page
     ? [page.service.launch, page.service.size, page.service.arch, page.service.definition].filter(Boolean).join(" · ")
     : "";
+  const rolling = page?.deployments.find((each) => each.is_newest && each.status === ROLLING_OUT);
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
       {picker}
       <span class="tw:text-muted tw:text-[.86rem]">{about}</span>
       <span class="tw:ml-auto" />
+      {page && rolling ? (
+        <KeepMePosted
+          thing={{ kind: "deployment", parts: [name, rolling.id] }}
+          isOpened
+          onEnded={() => readAfresh("api/ecs/")}
+        />
+      ) : null}
       {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
       <button type="button" class={GHOST} disabled={reading} onClick={onRead}>
         <Icon of={RotateCw} />
@@ -266,6 +277,7 @@ export function EcsPage({ service, route }: { service: Service; route: Route }) 
       <TabBar name={name} picked={tab} days={days} />
       <div class={`${OV} aa-ecs`}>
         <Controls
+          name={name}
           page={page}
           picker={
             readsDays ? (

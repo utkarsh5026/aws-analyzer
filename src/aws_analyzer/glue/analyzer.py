@@ -230,7 +230,10 @@ class GlueAnalyzer(_BaseAnalyzer):
         self.metrics_read += len(_METRICS)
         return [MetricPoint(moment, **by_moment[moment]) for moment in sorted(by_moment)]
 
-    def _run(self, name: str, run_id: str) -> GlueRun:
+    def run_status(self, name: str, run_id: str) -> GlueRun:
+        """
+        One run as it stands now, in one GetJobRun. Raises _Hint when Glue has no such run.
+        """
         try:
             return parse_run(self.client.get_job_run(JobName=name, RunId=run_id)["JobRun"])
         except ClientError as exc:
@@ -244,7 +247,7 @@ class GlueAnalyzer(_BaseAnalyzer):
         and its Spark metrics when it was measured. Raises _Hint when there's no such job or run.
         """
         job = self._named(name)
-        run = self._run(job.name, run_id)
+        run = self.run_status(job.name, run_id)
         facts = JobFacts(job, self.region, until=_utcnow())
         facts.since = (run.started or _utcnow()) - _AROUND
         self._fill_runs(facts, _AROUND_RUNS)
@@ -302,7 +305,7 @@ class GlueAnalyzer(_BaseAnalyzer):
         job or run, or stream.
         """
         job = self._named(name)
-        run = self._run(job.name, run_id)
+        run = self.run_status(job.name, run_id)
         log = RunLog(self._streams(job, run))
         if not log.streams:
             log.missing = "It wrote no log yet." if run.is_going else \

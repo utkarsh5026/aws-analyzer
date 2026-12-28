@@ -2,8 +2,9 @@
 The notification centre's routes: GET /api/notifications everything kept, newest first, and what's under way; POST /api/notifications/command
 {job} keeps that a command finished while its tab wasn't the one shown, and POST /api/notifications/upload {upload}
 that an upload did, which only the page knows; POST
-/api/notifications/read {ids} marks some as looked at (all of them without ids) and DELETE /api/notifications forgets
-them. Each answers the whole list, and nothing here reads AWS.
+/api/notifications/follow {kind, parts} follows something that runs in AWS to its end (follower.py) and DELETE of the
+same path ?id= calls that off; POST /api/notifications/read {ids} marks some as looked at (all of them without ids) and DELETE /api/notifications forgets
+them. Each answers the whole list, and only following something reads AWS.
 """
 
 from __future__ import annotations
@@ -11,16 +12,21 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from ..._kit.errors import _aws_refusal
 from ..._kit.fmt import _duration, _utcnow
 from ..page_parts import page_json
 from .center import BAD_NEWS, COMMAND, GOOD_NEWS, Notification, NotificationCenter
 from .errands import UPLOAD, Errand, ended_notification, errand_id
+from .follower import Follower
 from .transfers import folder_page, transfer_outcome
 
 _MOST_TEXT = 2000
+_MOST_PARTS = 4
+_AWS_REFUSED = 502
 _PAGE_ADDRESS = re.compile(r"#/[^\s]*")
 
 
@@ -48,6 +54,15 @@ class UploadEnded(BaseModel):
     landed: int = Field(ge=0)
     missing: int = Field(ge=0)
     why: str = Field(default="", max_length=_MOST_TEXT)
+
+
+class FollowAsked(BaseModel):
+    """
+    Something running to be told the end of: its kind and what names it, as endings.py has them.
+    """
+
+    kind: str = Field(max_length=_MOST_TEXT)
+    parts: list[str] = Field(min_length=1, max_length=_MOST_PARTS)
 
 
 class ReadAsked(BaseModel):
@@ -82,10 +97,23 @@ def upload_notification(ended: UploadEnded) -> Notification:
     return ended_notification(errand_id(UPLOAD, ended.upload), errand, outcome)
 
 
-def add_notification_routes(app: FastAPI, center: Callable[[], NotificationCenter],
+def _follow(follower: Follower, asked: FollowAsked) -> None:
+    """
+    Follows what was asked for, a refusal answered in words.
+    """
+    try:
+        follower.follow(asked.kind, *asked.parts)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (ClientError, BotoCoreError) as exc:
+        words = _aws_refusal(exc) if isinstance(exc, ClientError) else str(exc)
+        raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc
+
+
+def add_notification_routes(app: FastAPI, center: Callable[[], NotificationCenter], follower: Follower,
                             check_token: Callable[..., None]) -> None:
     """
-    The list, adding a finished command to it, and marking and clearing it.
+    The list, adding to it what only the page knows, following something to its end, and marking and clearing it.
     """
 
     @app.get("/api/notifications", dependencies=[Depends(check_token)])
@@ -103,6 +131,16 @@ def add_notification_routes(app: FastAPI, center: Callable[[], NotificationCente
     @app.post("/api/notifications/upload", dependencies=[Depends(check_token)])
     def upload_ended(ended: UploadEnded) -> dict[str, Any]:
         center().add(upload_notification(ended))
+        return page_json(center().shown())
+
+    @app.post("/api/notifications/follow", dependencies=[Depends(check_token)])
+    def follow(asked: FollowAsked) -> dict[str, Any]:
+        _follow(follower, asked)
+        return page_json(center().shown())
+
+    @app.delete("/api/notifications/follow", dependencies=[Depends(check_token)])
+    def forget_follow(id: str) -> dict[str, Any]:  # noqa: A002
+        follower.forget(id)
         return page_json(center().shown())
 
     @app.post("/api/notifications/read", dependencies=[Depends(check_token)])

@@ -49,14 +49,13 @@ Press **Tell me when…** on a thing's page, or the bell on its row in *Watch*, 
 |---|---|
 | A queue | it's empty: nothing waiting, being processed or delayed, in two looks in a row |
 | A state machine | everything running now has finished, or the next execution ends |
-| One running execution | that one finishes, and whether it worked. *Tell me when it finishes* is on its page and beside the list |
 | A Lambda function | its next 10 or 50 calls have worked, or as soon as one fails: press it right after a deploy |
 | An API | its next 50 requests had no server error, or as soon as one does |
 | A table | it and its indexes are ready, after you add an index or change its capacity |
 
 A notice says so on whatever page you're on. While the page is hidden, your browser shows a desktop notification instead; it asks for your permission the first time. The thing's row in *Watch* says how far it is ("12 of 50 so far, none failed"), then how it ended, until you dismiss it.
 
-An Express workflow's executions can't be waited for, because Step Functions doesn't list them. Calls and requests are counted from CloudWatch, which is about three minutes behind.
+One run of something (an execution, a sync, a deployment) needs none of this: [just open it](#when-its-done). An Express workflow's executions can't be waited for, because Step Functions doesn't list them. Calls and requests are counted from CloudWatch, which is about three minutes behind.
 
 ## Saved sets { #watch-sets }
 
@@ -82,6 +81,31 @@ Only the open set is read, so the others cost nothing and don't tell you anythin
 
     What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, what to tell you about each, and a week of what failed and recovered), so it's there next time and a restarted server goes on waiting. Small files beside it hold the newest wall and say which server reads. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
+## Open it, move on, be told when it's done { #when-its-done }
+
+Open something that's still running and leave whenever you like. You're told when it ends and how it went, on whatever page you're on by then.
+{ .gist }
+
+| Open one that's running | It tells you |
+|---|---|
+| A Step Functions execution | whether it worked, or the error |
+| A knowledge base's sync | how it went and how many files were left out |
+| A Glue job's run | whether it worked, or why not and what to change |
+| A SageMaker training job or pipeline run | whether it worked, or the reason it failed |
+| An ECS deployment | that it's done, failed or was replaced by a newer one |
+
+It doesn't matter who started it: you, a schedule or a teammate.
+
+- **On its page**, a green *Will tell you when it's done* says it's followed. Click it to not be told; it's remembered for that run.
+- **When you leave**, a note in the corner says so once. *On my desktop too* asks your browser to show it while the page is hidden.
+- **If you stay**, the page reads itself again when it ends.
+- **In a list**, nothing is followed by itself: press *Tell me when it's done* beside the run you picked.
+- **Never by itself:** turn off *Always tell me about what I open*, behind the bell. The button on each page still works.
+
+??? more "What it reads, and for how long"
+
+    One small request to AWS each time: every 2 seconds at first, then less and less often, down to once a minute for something that has run for 20 minutes or more. It goes on with the page closed, for as long as `aws-analyzer serve` runs, and a restarted server carries on where it was. Up to 50 things are followed at once. An Express execution can't be: Step Functions doesn't say how one ended.
+
 ## Everything that happened, behind the bell { #notifications }
 
 Start something, go and do something else, and Nim tells you when it's over. What you missed waits behind the bell at the top of every page.
@@ -96,13 +120,13 @@ Nim sums it up and says where to start; a question under it is answered from the
 | It tells you about | When |
 |---|---|
 | A Lambda function you invoked | the call ends: whether it worked, or the error and its line |
-| A Step Functions execution you started | it ends, however long it takes, while `aws-analyzer serve` runs |
+| An execution or a sync you started, and [what you opened while it ran](#when-its-done) | it ends, however long it takes, while `aws-analyzer serve` runs |
 | The agent, or a knowledge base's chat | the answer is ready |
 | Files you copied or uploaded in S3 | they're all there, or some aren't and why |
 | A command on another tab | it finishes or fails |
 | Anything you [watch](#watch) | it starts failing, recovers, or what you [asked to be told](#tell-me) happens |
 
-- **While it runs**, a dot on the bell says so, and *Under way* in its list shows for how long.
+- **While it runs**, a dot on the bell says so, and *Under way* in its list shows for how long. The ✕ there stops one from being told.
 - **When it ends**, Nim says so in the corner of whatever page you're on. Not if you stayed and saw it end.
 - **How Nim stands says what kind of news it is**: a small wave for something that finished, a bug in a jar for what's back to normal, a question sign when the agent needs your choice, a warning sign for a failure, a padlock for a missing permission. Then it stands still.
 - **Good news goes by itself** after 8 to 10 seconds, but not while you're pointing at it. A failure stays until you close it or look at it.
@@ -114,6 +138,6 @@ Opening a line marks it as looked at. *Clear* forgets the list, but for what has
 
 ??? more "What isn't there, and where the list is kept"
 
-    Something you stopped yourself isn't news. An Express execution isn't followed once you leave it, because Step Functions doesn't say how one ended; its log does, on its page. What was still running when `aws-analyzer serve` stopped isn't told either.
+    Something you stopped yourself isn't news. An Express execution isn't followed once you leave it, because Step Functions doesn't say how one ended; its log does, on its page. A function's call or an answer that was still running when `aws-analyzer serve` stopped isn't told either; what runs in AWS by itself is, once it's back.
 
-    The list is one file on the server, `~/.cache/aws-analyzer/watch/watches.notifications.json`, beside what you watch, so it's still there after a restart. It holds titles and a line each, never a call's event or answer in full.
+    The list is one file on the server, `~/.cache/aws-analyzer/watch/watches.notifications.json`, beside what you watch, so it's still there after a restart. It holds titles and a line each, never a call's event or answer in full. What's still followed is in `watches.follows.json` beside it.

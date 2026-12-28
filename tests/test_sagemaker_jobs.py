@@ -340,6 +340,12 @@ def test_pipeline_run_hints(core, clients):
     assert run.errors == {"definition": "AccessDeniedException"} and run.steps
 
 
+def test_one_pipeline_runs_status_reads_no_steps(core):
+    newest = core.pipeline_run("churn-pipeline")
+    status = core.pipeline_run_status("churn-pipeline", newest.arn)
+    assert (status.name, status.status, status.failure) == (newest.name, newest.status, newest.failure)
+
+
 def run(capsys, fn, *args, **kwargs):
     fn(*args, **kwargs)
     return capsys.readouterr().out

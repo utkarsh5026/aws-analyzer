@@ -14,9 +14,10 @@ import { Command } from "../apigateway/TabParts";
 import { Pill } from "../athena/parts";
 import { OV_ENTER, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { Boxed, Facts, NAME, Notes, NUMBER, Panel, SMALL, STACK, TWO } from "./parts";
 import { RunGraph } from "./RunGraph";
 
@@ -172,6 +173,15 @@ function Run({ page, args }: { page: RunPage; args: Record<string, string> }) {
       <Notes notes={page.notes} />
       <div class={TWO}>
         <Panel title={`How ${run.name} went`} note={<RunSwitch page={page} pipeline={pipeline} />}>
+          {run.tone === "live" ? (
+            <p class="tw:mt-0 tw:mb-2.5">
+              <KeepMePosted
+                thing={{ kind: "pipeline_run", parts: [pipeline, run.arn] }}
+                isOpened={args.pipeline === pipeline}
+                onEnded={() => readAfresh("api/sagemaker_env/")}
+              />
+            </p>
+          ) : null}
           {run.summary ? <p class={`${QUIET} tw:mt-0! tw:mb-2!`}>{run.summary}</p> : null}
           <RunGraph run={run} picked={step?.name ?? ""} onPick={pickStep} />
         </Panel>

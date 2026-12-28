@@ -8,9 +8,14 @@ function canNotify(): boolean {
   return "Notification" in window && window.isSecureContext;
 }
 
+/** Whether the browser would ask about notices: it has them, and wasn't answered yet. */
+export function canAskToNotify(): boolean {
+  return canNotify() && Notification.permission === "default";
+}
+
 /** Asks whether the browser may show notices, once: a browser that was answered isn't asked again. */
 export function askToNotify() {
-  if (canNotify() && Notification.permission === "default") void Notification.requestPermission();
+  if (canAskToNotify()) void Notification.requestPermission();
 }
 
 /**
