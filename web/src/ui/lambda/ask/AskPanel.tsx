@@ -50,7 +50,7 @@ export function AskPanel({ ask, name, file, source, onGo, onUnselect }: ChatProp
         <ChatTools ask={ask} />
       </header>
       <div class={BODY}>
-        <Thread ask={ask} file={file} fileLines={source.split("\n").length} isRoomy={false} onGo={onGo} />
+        <Thread ask={ask} file={file} fileLines={source.split("\n").length} onGo={onGo} />
       </div>
       <div class="tw:flex-none tw:pt-2.5 tw:px-3 tw:pb-3 tw:border-t tw:border-line">
         <AskBox ask={ask} name={name} file={file} onDrop={onUnselect} />

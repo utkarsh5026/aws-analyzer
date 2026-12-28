@@ -42,14 +42,13 @@ interface ThreadProps {
   ask: CodeAsk;
   file: string;
   fileLines: number;
-  isRoomy: boolean;
   /** Only the question shown: the others are listed beside it. */
   isAlone?: boolean;
   codeAt?: ((line: number) => string) | undefined;
   onGo: (lines: CodeLines) => void;
 }
 
-export function Thread({ ask, file, fileLines, isRoomy, isAlone = false, codeAt, onGo }: ThreadProps) {
+export function Thread({ ask, file, fileLines, isAlone = false, codeAt, onGo }: ThreadProps) {
   const { turns, asking, unanswered, isOpening } = ask.conversation;
   const open = useRef<HTMLDivElement>(null);
   const shown = ask.shown ? turnKey(ask.shown) : "";
@@ -69,15 +68,7 @@ export function Thread({ ask, file, fileLines, isRoomy, isAlone = false, codeAt,
         }
         return (
           <div key={key} class={PART} ref={open}>
-            <QuietAnswer
-              ask={ask}
-              turn={turn}
-              file={file}
-              fileLines={fileLines}
-              isRoomy={isRoomy}
-              codeAt={codeAt}
-              onGo={onGo}
-            />
+            <QuietAnswer ask={ask} turn={turn} file={file} fileLines={fileLines} codeAt={codeAt} onGo={onGo} />
             <LeftNotes ask={ask} />
           </div>
         );

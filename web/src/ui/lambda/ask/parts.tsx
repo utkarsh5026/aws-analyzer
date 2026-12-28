@@ -28,7 +28,7 @@ const BAR_OTHER = "tw:[background:none] tw:text-ink tw:hover:bg-accent-soft";
 const BAR_KEY =
   "tw:py-0 tw:px-[5px] tw:border tw:border-current tw:rounded-sm tw:opacity-75 tw:[font:.7rem_var(--mono)]";
 const LINE_LINK = [
-  "aa-line-link tw:py-0 tw:px-1.5 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-ink tw:underline tw:underline-offset-3",
+  "aa-line-link tw:py-0 tw:px-0 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-ink tw:underline tw:underline-offset-3",
   "tw:[font:inherit] tw:[font-size:.94em] tw:cursor-pointer tw:hover:bg-accent tw:hover:text-surface",
 ].join(" ");
 export const MAIN_BUTTON = [

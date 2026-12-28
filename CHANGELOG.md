@@ -13,7 +13,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 🤖 **Browser: put the code chat where you want it, and read it at a glance**
   - Beside the code, as an editor tab, or written into the code with each point under its line. The three buttons at its top move the same conversation.
-  - Answers open with one sentence, then a line per point; the rest stays folded until you click it.
+  - Answers come in full, and type tells their parts apart: a large first sentence, a bold title per point, its explanation smaller and lighter.
   - Drag the side panel's edge to resize it, and `Aa` makes the text bigger.
 - 🤖 **Agent: searches every function's code at once** ([#583](https://github.com/utkarsh5026/aws-analyzer/pull/583))
   - Ask *Which functions use the customers table?* or *Does any other function have this bug?*: one search reads them all and says which it couldn't.

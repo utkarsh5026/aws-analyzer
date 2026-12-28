@@ -228,17 +228,17 @@ etl.py on line 22, with db.py beside it and the package's files on the left.
 
 #### Ask about the code, in the code { #code-ask }
 
-Select some lines and ask the agent about them. The answer is a sentence first, then a line for each point, and you choose where to read it.
+Select some lines and ask the agent about them. The answer comes in full, set so you can find your place in it, and you choose where to read it.
 { .gist }
 
-![etl.py in the editor with lines 20 to 23 in red, five suggested lines in green under them that use batch_writer(), and a bar saying Suggested, not applied; beside the code, the Ask panel with Make this faster answered in one sentence and a line for each of its two points](../images/browser-code-ask-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![etl.py in the editor with lines 20 to 23 in red, five suggested lines in green under them that use batch_writer(), and a bar saying Suggested, not applied; beside the code, the Ask panel with Make this faster answered in one sentence and a line for each of its two points](../images/browser-code-ask-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![etl.py in the editor with lines 20 to 23 in red, five suggested lines in green under them that use batch_writer(), and a bar saying Suggested, not applied; beside the code, the Ask panel with Make this faster answered with a large first sentence, then a bold title and a smaller explanation for each of its two points](../images/browser-code-ask-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![etl.py in the editor with lines 20 to 23 in red, five suggested lines in green under them that use batch_writer(), and a bar saying Suggested, not applied; beside the code, the Ask panel with Make this faster answered with a large first sentence, then a bold title and a smaller explanation for each of its two points](../images/browser-code-ask-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 *Make faster* on lines 20 to 22 of etl.py, in the side panel, and the change it suggests, shown in the code.
 { .muted }
 
 - **Ask from a selection.** The bar under it has *Explain*, *Why does this fail?* and *Make faster*; **Ask**, or **Ctrl K**, lets you type your own question. On the Code tab the same bar opens the editor with your question.
-- **Read the answer a part at a time.** Its first sentence is the headline. Each point shows its line number: click one to read it and light its line. Longer sections stay folded under their names, and earlier questions fold to one line.
+- **Find your place by the type.** The first sentence is the largest. Each point has a bold title beside its line number, with the explanation smaller and lighter under it. Click a title to light its line. Earlier questions fold to one line.
 - **Type `@` to add another file.** Pick it from the list, or keep typing to narrow it, and the agent reads that file too. `@db.py:20-30` names some of its lines. Up to 5 files go with a question; a secrets file such as `.env` is never offered.
 - **Lines that failed are marked** in red, with the error and how often it happened in the last 24 hours. Click the mark to ask why. *1 answer here* at a line's end opens that answer again.
 - **A suggested change is never applied.** *Show the change* draws it over the file, and *Copy the change* copies the new lines. The lines it replaces come from the file, not from the model.
@@ -251,8 +251,8 @@ Select some lines and ask the agent about them. The answer is a sentence first, 
 
 The `Aa` button makes the text bigger. It's the same conversation as *Ask the agent* on the function's page.
 
-![etl.py in the editor with the answer written into it: a card above line 19 saying the code saves every order twice, line 19 lit in amber with its note in full under it, and a short note under lines 20 and 21](../images/browser-code-notes-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![etl.py in the editor with the answer written into it: a card above line 19 saying the code saves every order twice, line 19 lit in amber with its note in full under it, and a short note under lines 20 and 21](../images/browser-code-notes-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![etl.py in the editor with the answer written into it: a card above line 19 saying the code saves every order twice, line 19 lit in amber with its note under it, and more notes under the lines below](../images/browser-code-notes-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![etl.py in the editor with the answer written into it: a card above line 19 saying the code saves every order twice, line 19 lit in amber with its note under it, and more notes under the lines below](../images/browser-code-notes-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 *Explain* on the same lines, with the chat in the code.
 { .muted }

@@ -66,15 +66,7 @@ export function AskTab({ ask, name, file, source, onGo, onUnselect }: ChatProps)
       <div class="tw:flex tw:flex-col tw:flex-1 tw:min-w-0">
         <div class="aa-ask-tab-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:px-7 tw:[scrollbar-width:thin]">
           <div class={COLUMN}>
-            <Thread
-              ask={ask}
-              file={file}
-              fileLines={lines.length}
-              isRoomy
-              isAlone={isWhole}
-              codeAt={codeAt}
-              onGo={onGo}
-            />
+            <Thread ask={ask} file={file} fileLines={lines.length} isAlone={isWhole} codeAt={codeAt} onGo={onGo} />
           </div>
         </div>
         <div class="tw:flex-none tw:pt-2.5 tw:px-7 tw:pb-4 tw:border-t tw:border-line">

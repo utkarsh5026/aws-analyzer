@@ -61,10 +61,7 @@ describe("shapeOf", () => {
       [undefined, "Nothing is grouped"],
     ]);
     expect(shape.points[1]?.detail).toEqual([p(text("It waits."), text(" "), mark("2"))]);
-    expect(shape.sections.map((each) => [wordsOf(each.title), each.count])).toEqual([
-      ["Worth knowing", 2],
-      ["What I'd change first", 0],
-    ]);
+    expect(shape.sections.map((each) => wordsOf(each.title))).toEqual(["Worth knowing", "What I'd change first"]);
     expect(headlineWords(shape)).toBe("It saves every order twice [1].");
     expect(pointsSpan(shape.points)).toEqual({ first: 19, last: 21 });
   });

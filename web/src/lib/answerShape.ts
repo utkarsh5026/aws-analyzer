@@ -1,6 +1,6 @@
 /**
  * An answer about code in the parts the editor shows it in, the pure side: its first sentence as the headline, what
- * else it opens with, a point per line it's about, and its sections to fold. An answer written another way keeps its
+ * else it opens with, a point per line it's about, and its sections. An answer written another way keeps its
  * headline and stays ordinary markdown under it: nothing it says is left out.
  */
 
@@ -15,11 +15,9 @@ export interface AnswerPoint {
   detail: MarkdownNode[];
 }
 
-/** A section with a heading, shown folded. */
+/** A section with a heading. */
 export interface AnswerSection {
   title: InlineNode[];
-  /** How many things it lists; 0 when it isn't a list. */
-  count: number;
   nodes: MarkdownNode[];
 }
 
@@ -197,8 +195,7 @@ function parted(nodes: MarkdownNode[]): {
 }
 
 function sectionOf({ title, nodes }: { title: InlineNode[]; nodes: MarkdownNode[] }): AnswerSection {
-  const only = nodes.length === 1 ? nodes[0] : undefined;
-  return { title: unbold(title), count: only?.t === "list" ? only.items.length : 0, nodes };
+  return { title: unbold(title), nodes };
 }
 
 /** An answer's markdown in its parts, for a file of `fileLines` lines. */

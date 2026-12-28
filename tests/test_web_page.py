@@ -2068,6 +2068,13 @@ def _select_lines(viewer, first: str, last: str) -> None:
 ANSWERED_WITHIN_MS = 30_000
 
 
+def _text_size(part) -> float:
+    """
+    How big a part's text is drawn, in pixels.
+    """
+    return float(part.evaluate("part => parseFloat(getComputedStyle(part).fontSize)"))
+
+
 def _ask_in_editor(page, served, question: str):
     """
     Opens the full-window editor, selects orders-etl's loop and asks one of the toolbar's questions about it.
@@ -2088,9 +2095,11 @@ def test_lines_selected_in_the_editor_are_asked_about_in_a_quiet_panel(page, ser
     expect(panel.locator(".aa-ask-headline")).to_contain_text("in batches of up to 25", timeout=ANSWERED_WITHIN_MS)
     points = panel.locator(".aa-ask-point")
     expect(points).to_have_count(2)
-    expect(panel.locator(".aa-ask-detail")).to_have_count(1)
-    points.nth(1).click()
     expect(panel.locator(".aa-ask-detail")).to_have_count(2)
+    expect(panel.locator(".aa-ask-section")).to_contain_text("What to check first")
+    sizes = [_text_size(panel.locator(part).first) for part in (".aa-ask-headline", ".aa-ask-point", ".aa-ask-detail")]
+    assert sizes == sorted(set(sizes), reverse=True)
+    points.nth(1).click()
     expect(editor.locator(".aa-cm-cited")).to_have_count(1)
 
     panel.get_by_role("button", name="Show the change").click()
@@ -2103,7 +2112,7 @@ def test_lines_selected_in_the_editor_are_asked_about_in_a_quiet_panel(page, ser
     panel.locator(".aa-ask-next", has_text="Explain this").click()
     expect(panel.locator(".aa-ask-headline")).to_contain_text("twice", timeout=ANSWERED_WITHIN_MS)
     expect(panel.locator(".aa-ask-earlier").last).to_contain_text("in batches of up to 25")
-    panel.locator(".aa-ask-fold", has_text="Worth knowing").locator("summary").click()
+    expect(panel.locator(".aa-ask-section")).to_have_count(2)
     panel.locator(".aa-line-link").first.hover()
     expect(editor.locator(".aa-cm-cited")).to_have_count(1)
 
@@ -2138,6 +2147,7 @@ def test_the_editors_chat_moves_to_a_tab_and_into_the_code_with_its_answer(page,
     expect(editor.locator(".aa-ask-head-card .aa-ask-headline")).to_contain_text("twice")
     notes = editor.locator(".aa-ask-note")
     expect(notes).to_have_count(4)
+    expect(notes.last).to_contain_text("a second request for the same order")
     expect(editor.locator(".aa-ask-steps")).to_contain_text("Point 1 of 4")
     assert page.evaluate("String(getSelection())") == ""
     editor.get_by_role("button", name="Next point").click()

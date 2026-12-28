@@ -21,7 +21,7 @@ import { Icon } from "../../Icon";
 import { AskBox } from "./AskBox";
 import { ChatTools, chatStyle } from "./ChatTools";
 import { ICON_BUTTON } from "./parts";
-import { type AnswerView, AnswerWords, Closing, Folds, Opening, Paused, useAnswerView } from "./QuietAnswer";
+import { type AnswerView, AnswerWords, BODY, Closing, Opening, Paused, Rest, useAnswerView } from "./QuietAnswer";
 import { Blocked, LeftNotes, QuickQuestions, Underway } from "./Unanswered";
 import type { CodeAsk } from "./useCodeAsk";
 
@@ -45,9 +45,9 @@ const NOTE = [
   "tw:[&.aa-on]:py-1.5 tw:[&.aa-on]:mb-1.5 tw:[&.aa-on]:bg-warn-soft tw:[&.aa-on]:text-ink",
 ].join(" ");
 const NOTE_TITLE = [
-  "tw:p-0 tw:border-0 tw:[background:none] tw:text-ink tw:text-left tw:cursor-pointer tw:font-medium",
+  "tw:p-0 tw:border-0 tw:[background:none] tw:text-ink tw:text-left tw:cursor-pointer tw:font-semibold",
   "tw:[&:is(html_*)]:font-sans tw:[&:is(html_*)]:text-[length:inherit] tw:[&:is(html_*)]:leading-[inherit]",
-  "tw:hover:underline tw:underline-offset-3 tw:[.aa-on_&]:font-semibold",
+  "tw:hover:underline tw:underline-offset-3",
 ].join(" ");
 const DEEPEST_INDENT = 24;
 const NEAR_LINES = 8;
@@ -160,7 +160,7 @@ function Steps({ at, points, title, onStep }: StepsProps) {
   );
 }
 
-/** A point under its line: its title, and all of it while it's the current one. */
+/** A point under its line, whole; the current one is lit. */
 function Note({
   point,
   indent,
@@ -176,12 +176,12 @@ function Note({
     <div style={{ ...chatStyle(), marginLeft: `calc(6px + ${indent}ch)` }}>
       <div class={`${NOTE} ${isOn ? "aa-on" : ""}`}>
         <TextContext.Provider value={null}>
-          <button type="button" class={NOTE_TITLE} aria-expanded={isOn} onClick={onOpen}>
+          <button type="button" class={NOTE_TITLE} aria-current={isOn ? "true" : undefined} onClick={onOpen}>
             <Inlines nodes={point.title} />.
           </button>
         </TextContext.Provider>
-        {isOn && point.detail.length ? (
-          <div class="tw:mt-0.5">
+        {point.detail.length ? (
+          <div class={BODY}>
             <Markdown nodes={point.detail} look="compact" />
           </div>
         ) : null}
@@ -197,10 +197,12 @@ function Unplaced({ points }: { points: AnswerPoint[] }) {
     <ul class="tw:mt-2 tw:mb-2 tw:pl-4.5">
       {points.map((point) => (
         <li key={wordsOf(point.title)} class="tw:mb-1">
-          <span class="tw:font-medium">
+          <span class="tw:font-semibold">
             <Inlines nodes={point.title} />.
           </span>
-          <Markdown nodes={point.detail} look="compact" />
+          <div class={BODY}>
+            <Markdown nodes={point.detail} look="compact" />
+          </div>
         </li>
       ))}
     </ul>
@@ -347,11 +349,11 @@ export function useCodeNotes({
         </div>
       ) : null}
       {answered ? (
-        <div class="tw:mb-2.5 tw:[&_.aa-ask-folds>details:first-child]:border-t-0">
+        <div class="tw:mb-2.5 tw:[&_.aa-ask-rest>:first-child]:border-t-0">
           {words(
             <>
               <Unplaced points={points.filter((point) => !isPlaced(point))} />
-              <Folds view={view} />
+              <Rest view={view} />
               <Closing ask={ask} view={view} />
             </>,
           )}

@@ -1,7 +1,7 @@
 /**
- * An answer about code, laid out to be read at a glance (lib/answerShape.ts): its first sentence as the headline, a
- * ruled line per point with the line of code it's about, its sections folded under their names, then the change it
- * suggests, what to ask next and one quiet line of what it read. The side panel and the editor's tab draw it whole
+ * An answer about code, shown whole and told apart by its type (lib/answerShape.ts): its first sentence the largest, a
+ * bold title per point beside the line of code it's about, each explanation smaller and quieter under its title, its
+ * sections the same way. What the page adds about the answer is folded under it, then come the change it suggests, what to ask next and one quiet line of what it read. The side panel and the editor's tab draw it whole
  * (QuietAnswer); the notes in the code draw the same parts between the lines (CodeNotes.tsx).
  */
 
@@ -16,7 +16,6 @@ import { type CodeLines, linesOfTurn } from "../../../lib/codeAsk";
 import { followUpsOf } from "../../../lib/followUps";
 import { Cites, closerLooks, Fixes, Footer, Made, NoteList, Trouble, Waiting } from "../../agent/Answer";
 import { LookCloser, Trail } from "../../agent/Work";
-import { Icon } from "../../Icon";
 import { LazyCaseView } from "../../investigate/LazyCaseView";
 import { ChangeButtons, LineNumbers, LinesLinked } from "./parts";
 import type { CodeAsk } from "./useCodeAsk";
@@ -24,18 +23,24 @@ import type { CodeAsk } from "./useCodeAsk";
 const TEXT = "tw:text-[length:var(--aa-chat-px)] tw:leading-[1.5]";
 const HEADLINE = [
   "aa-ask-headline tw:m-0 tw:font-semibold tw:leading-[1.4] tw:[text-wrap:pretty] tw:[overflow-wrap:anywhere]",
-  "tw:text-[length:calc(var(--aa-chat-px)_+_2px)] tw:[.aa-ask-tab_&]:text-[length:calc(var(--aa-chat-px)_+_4px)]",
+  "tw:text-[length:calc(var(--aa-chat-px)_+_3px)] tw:[.aa-ask-tab_&]:text-[length:calc(var(--aa-chat-px)_+_5px)]",
+  "tw:tracking-[-.01em]",
 ].join(" ");
 const POINT = [
-  "aa-ask-point tw:grid tw:grid-cols-[34px_minmax(0,1fr)_14px] tw:gap-x-1.5 tw:w-full tw:py-2 tw:px-0 tw:border-0",
+  "aa-ask-point tw:grid tw:grid-cols-[34px_minmax(0,1fr)] tw:gap-x-1.5 tw:w-full tw:pt-2 tw:pb-0.5 tw:px-0 tw:border-0",
   "tw:[background:none] tw:text-ink tw:text-left tw:cursor-pointer tw:[&:is(html_*)]:font-sans",
+  "tw:[&:is(html_*)]:font-semibold",
   "tw:[&:is(html_*)]:leading-[1.45] tw:[&:is(html_*)]:text-[length:var(--aa-chat-px)]",
   "tw:[&:hover_.aa-ask-number]:text-ink tw:[&:hover_.aa-ask-number]:underline",
 ].join(" ");
-const DETAIL = [
-  "aa-ask-detail tw:ml-10 tw:mr-3.5 tw:-mt-0.5 tw:mb-2.5 tw:text-muted tw:[&_.aa-md]:leading-[1.5]",
-  "tw:[&_.aa-md_strong]:text-ink",
+/** An explanation: a step smaller than its title and quieter, its own bold words in ink. */
+export const BODY = [
+  "aa-ask-body tw:text-muted tw:text-[length:calc(var(--aa-chat-px)_-_1px)] tw:[&_.aa-md]:leading-[1.5]",
+  "tw:[&_.aa-md_strong]:text-ink tw:[&_.aa-md_strong]:font-semibold tw:[&_.aa-md_ul]:pl-4 tw:[&_.aa-md_ol]:pl-4",
+  "tw:[&_.aa-md_li]:mb-1",
 ].join(" ");
+const DETAIL = `aa-ask-detail tw:ml-10 tw:mb-2.5 ${BODY}`;
+const SECTION_NAME = "tw:mt-0 tw:mx-0 tw:mb-1 tw:font-semibold tw:text-[length:var(--aa-chat-px)] tw:leading-[1.45]";
 const CODE_LINE = [
   "aa-ask-code-line tw:block tw:ml-10 tw:mb-1.5 tw:py-1 tw:px-2.5 tw:rounded-md tw:bg-paper tw:truncate",
   "tw:[font:.76rem/1.6_var(--mono)]",
@@ -119,7 +124,7 @@ export function Opening({ ask, view }: { ask: CodeAsk; view: AnswerView }) {
         </h3>
       ) : null}
       {shape.sub.length ? (
-        <p class="tw:mt-1 tw:mb-0 tw:text-muted">
+        <p class={`tw:mt-1 tw:mb-0 ${BODY}`}>
           <Inlines nodes={shape.sub} />
         </p>
       ) : null}
@@ -127,7 +132,7 @@ export function Opening({ ask, view }: { ask: CodeAsk; view: AnswerView }) {
         <p class="tw:m-0 tw:text-muted">It stopped before it wrote an answer: what it read is in the steps below.</p>
       )}
       {shape.text.length ? (
-        <div class="tw:mt-2">
+        <div class={shape.headline.length ? `tw:mt-2 ${BODY}` : "tw:font-medium tw:[&_.aa-md]:leading-[1.5]"}>
           <Markdown nodes={shape.text} look="compact" />
         </div>
       ) : null}
@@ -158,8 +163,18 @@ function Fold({
   );
 }
 
-/** What can wait, each folded under its name: its sections, what to do, notes about it and where to look closer. */
-export function Folds({ view }: { view: AnswerView }) {
+/** A part of the answer under its name, always open. */
+function Section({ name, children }: { name: ComponentChildren; children: ComponentChildren }) {
+  return (
+    <section class="aa-ask-section tw:border-t tw:border-line tw:pt-2.5 tw:pb-2">
+      <h4 class={SECTION_NAME}>{name}</h4>
+      <div class={BODY}>{children}</div>
+    </section>
+  );
+}
+
+/** The rest of what it says, its sections and what to do; then, folded, the page's notes about it and where to look. */
+export function Rest({ view }: { view: AnswerView }) {
   const { turn, shape, cites } = view;
   const fixes = turn.findings.filter((finding) => finding.from_agent);
   const notes = turn.findings.filter((finding) => !finding.from_agent);
@@ -172,18 +187,18 @@ export function Folds({ view }: { view: AnswerView }) {
         </div>
       ) : null}
       <Made turn={turn} cites={cites} />
-      <div class={`aa-ask-folds ${shape.points.length ? "" : "tw:mt-3"}`}>
-        {shape.sections.map(({ title, count, nodes }) => (
-          <Fold key={wordsOf(title)} name={wordsOf(title)} count={count}>
+      <div class={`aa-ask-rest ${shape.points.length ? "" : "tw:mt-3"}`}>
+        {shape.sections.map(({ title, nodes }) => (
+          <Section key={wordsOf(title)} name={<Inlines nodes={title} />}>
             <Markdown nodes={nodes} look="compact" />
-          </Fold>
+          </Section>
         ))}
         {fixes.length ? (
-          <Fold name="What to do" count={fixes.length}>
+          <Section name="What to do">
             <div class="aa-ag-fixes">
               <Fixes fixes={fixes} cites={cites} />
             </div>
-          </Fold>
+          </Section>
         ) : null}
         {notes.length ? (
           <Fold
@@ -264,40 +279,31 @@ export function Paused({ ask, turn }: { ask: CodeAsk; turn: AgentTurn }) {
 interface PointsProps {
   ask: CodeAsk;
   view: AnswerView;
-  /** Whether there's room for every point's details; else each opens with a click, the first open already. */
-  isRoomy: boolean;
   /** A line of the file as it's written, to show with its point; without it, none. */
   codeAt?: ((line: number) => string) | undefined;
   onGo: (lines: CodeLines) => void;
 }
 
-function Points({ ask, view, isRoomy, codeAt, onGo }: PointsProps) {
+function Points({ ask, view, codeAt, onGo }: PointsProps) {
   const { points, pointsTitle } = view.shape;
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([0]));
   if (!points.length) return null;
-  const press = ({ lines }: AnswerPoint, index: number) => {
-    if (!isRoomy) {
-      setOpen((now) => new Set(now.has(index) ? [...now].filter((each) => each !== index) : [...now, index]));
-    }
+  const press = ({ lines }: AnswerPoint) => {
     if (!lines) return;
     ask.light({ file: view.file, ...lines });
     onGo({ file: view.file, ...lines });
   };
   return (
     <>
-      {pointsTitle.length ? <p class="tw:mt-3 tw:mb-0 tw:text-muted">{wordsOf(pointsTitle)}</p> : null}
+      {pointsTitle.length ? <h4 class={`${SECTION_NAME} tw:[&:is(html_*)]:mt-3`}>{wordsOf(pointsTitle)}</h4> : null}
       <ul class="aa-ask-points tw:mt-2.5 tw:mx-0 tw:mb-0 tw:p-0 tw:list-none">
         {points.map((point, index) => {
           const { lines, title, detail } = point;
-          const isOpen = isRoomy || open.has(index);
-          const canFold = !isRoomy && detail.length > 0;
           return (
             <li key={index} class="tw:border-t tw:border-line">
               <button
                 type="button"
                 class={POINT}
-                aria-expanded={canFold ? isOpen : undefined}
-                onClick={() => press(point, index)}
+                onClick={() => press(point)}
                 onPointerEnter={() => ask.cite(lines ? { file: view.file, ...lines } : null)}
                 onPointerLeave={() => ask.cite(null)}
               >
@@ -307,14 +313,9 @@ function Points({ ask, view, isRoomy, codeAt, onGo }: PointsProps) {
                     <Inlines nodes={title} />
                   </span>
                 </TextContext.Provider>
-                {canFold ? (
-                  <span class={`tw:text-muted tw:mt-0.5 ${isOpen ? "tw:rotate-90" : ""}`}>
-                    <Icon of={ChevronRight} alone size={14} />
-                  </span>
-                ) : null}
               </button>
               {codeAt && lines ? <code class={CODE_LINE}>{codeAt(lines.first).trim()}</code> : null}
-              {isOpen && detail.length ? (
+              {detail.length ? (
                 <div class={DETAIL}>
                   <Markdown nodes={detail} look="compact" />
                 </div>
@@ -333,7 +334,7 @@ interface QuietAnswerProps extends Omit<PointsProps, "view"> {
   fileLines: number;
 }
 
-export function QuietAnswer({ ask, turn, file, fileLines, isRoomy, codeAt, onGo }: QuietAnswerProps) {
+export function QuietAnswer({ ask, turn, file, fileLines, codeAt, onGo }: QuietAnswerProps) {
   const view = useAnswerView(ask, turn, file, fileLines);
   const lines = linesOfTurn(turn);
   if (!view) return null;
@@ -350,8 +351,8 @@ export function QuietAnswer({ ask, turn, file, fileLines, isRoomy, codeAt, onGo 
       ) : (
         <AnswerWords ask={ask} view={view} onGo={onGo}>
           <Opening ask={ask} view={view} />
-          <Points ask={ask} view={view} isRoomy={isRoomy} codeAt={codeAt} onGo={onGo} />
-          <Folds view={view} />
+          <Points ask={ask} view={view} codeAt={codeAt} onGo={onGo} />
+          <Rest view={view} />
           <Closing ask={ask} view={view} />
         </AnswerWords>
       )}

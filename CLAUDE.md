@@ -1875,7 +1875,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   places (`lib/codeChat.ts`, kept as `aa-code-chat`): `AskPanel.tsx` beside the code, `AskTab.tsx` a tab of the editor
   or all of it, and `CodeNotes.tsx`, the answer in the code, a note under each point's line; `ChatTools.tsx` moves it.
   All three draw the parts of `QuietAnswer.tsx`, cut from the answer's markdown by the pure `lib/answerShape.ts`
-  (headline, a point per line, sections to fold; an answer of another shape stays markdown), and `CodeToolkit`'s
+  (headline, a point per line, sections; an answer of another shape stays markdown), and `CodeToolkit`'s
   instructions ask the model for that shape, so change them together. `AssistedFile.tsx` draws the toolbar, the notes
   and `ChangeBar` with `createPortal` into elements that `code/assist.ts` places in CodeMirror, and
   `useSelectionAsk.tsx` is
