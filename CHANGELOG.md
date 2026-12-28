@@ -11,9 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- ⚡ **Browser: read several Lambda functions in one editor**
-  - *Add a function*, or Ctrl O, opens others by name, ARN or console link, up to 12; or tick them in the Functions list. They share one *Code editor* tab, which keeps what's open when you leave it.
-  - Ctrl P finds a file, and Ctrl Shift F searches the code, across every function open.
+- 🌐 **Browser: one code editor for functions, state machines and S3 files**
+  - The *Code editor* tab is always beside Watch and keeps what you had open. Ctrl O there finds a function, a state machine or an S3 file by its name, ARN or `s3://` path, up to 12 side by side.
+  - *Open in the code editor* is on the Functions list, a state machine's Definition tab and S3's text files. In a definition, a click opens the code of the function a state runs.
+  - Ctrl P finds a file, and Ctrl Shift F searches everything open.
   - Ctrl Shift P lists what the editor can do, and Ctrl B folds the side panel, which you can drag wider.
 - 🎨 **Browser: themes for the code editor**
   - *Theme* has 13 to pick from, such as Dark Modern, Dracula, Monokai, GitHub and Solarized, or it matches the page; it also makes the code bigger.

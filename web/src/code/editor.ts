@@ -95,6 +95,8 @@ export interface ViewerHandlers {
   onLine: (line: number) => void;
   onName: (name: string) => void;
   onCursor: (line: number, column: number) => void;
+  /** Ctrl or Cmd and a click on a line, or F12: whether it did something, else the name there is asked for. */
+  onLineAsked?: (line: number) => boolean;
   /**
    * With it, the viewer has what the full-window editor adds: lines picked and asked about (assist.ts), the minimap,
    * the function's header kept in view and details on hover.
@@ -328,6 +330,7 @@ const PAGE_THEME = EditorView.theme({
 
 function asksForName(handlers: ViewerHandlers): Extension {
   const ask = (view: EditorView, position: number): boolean => {
+    if (handlers.onLineAsked?.(view.state.doc.lineAt(position).number)) return true;
     const name = nameAt(view.state, position)?.name ?? "";
     if (name) handlers.onName(name);
     return Boolean(name);

@@ -15,24 +15,24 @@ import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { type ChatLook, chatLookFrom } from "./lib/codeChat";
 import { type CodeLook, codeLookFrom } from "./lib/codeLook";
-import { isWorkspace, joinWorkspace, workspaceRoute } from "./lib/codeWorkspace";
-import { LIST_PAGE, listPage } from "./lib/functionList";
+import { joinWorkspace, workspaceRoute } from "./lib/codeWorkspace";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
-import { LAMBDA } from "./lib/pages";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
 import { otherPlace, type SidePlace, sidePlaceFrom } from "./lib/sidePlace";
 import {
   afterNavigation,
-  closeTab,
   duplicateTab,
+  EDITOR_PLACE,
+  editorHash,
   type IsKept,
   normalHash,
-  showInItsTab,
+  showInEditor,
   shownHash,
   showTab,
   type Tabs,
+  tabsAsText,
   tabsFromText,
 } from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
@@ -208,7 +208,7 @@ export function keepTabsWhen(isKept: IsKept) {
 
 function setTabs(next: Tabs) {
   tabs.value = next;
-  keep(TABS_KEY, JSON.stringify(next.hashes));
+  keep(TABS_KEY, tabsAsText(next));
 }
 
 /** Opens an address in a tab of its own. */
@@ -232,42 +232,24 @@ export function openAgent(target: string) {
   location.hash = target;
 }
 
-function isEditorTab(target: string): boolean {
-  return isWorkspace(parseRoute(target));
+/** What's open in the code editor, as its address's options; {} when nothing is. */
+export function openedInEditor(): Record<string, string> {
+  return parseRoute(editorHash(tabs.value)).args;
 }
 
-/** The options of the code editor's tab, or null when it isn't open. */
-export function editorTab(): Record<string, string> | null {
-  const at = tabs.value.hashes.find(isEditorTab);
-  return at ? parseRoute(at).args : null;
+/** Shows the code editor with what's open in it. */
+export function showCodeEditor() {
+  switchToTab(EDITOR_PLACE);
 }
 
 /**
- * Opens functions in the code editor's one tab, beside the ones it has. With `stays`, they come from the tab shown,
- * which goes to that address instead, in the browser's history too.
+ * Opens functions, a state machine's definition or S3 files in the code editor, beside what it has. With `stays`, they
+ * come from the tab shown, which goes to that address instead, in the browser's history too.
  */
 export function openInCodeEditor(incoming: Record<string, string>, stays = "") {
-  const before = editorTab();
-  const target = workspaceRoute(before ? joinWorkspace(before, incoming) : incoming);
+  const target = workspaceRoute(joinWorkspace(openedInEditor(), incoming));
   if (stays) history.replaceState(null, "", stays);
-  changeTabs((now) => showInItsTab(now, target, isEditorTab, stays, isTabKept));
-}
-
-/** Shows the Lambda function list: the tab that has it, else a new one. */
-export function openFunctionList() {
-  const target = listPage("");
-  const isList = (each: string) => {
-    const { service, command } = parseRoute(each);
-    return service === LAMBDA && (command === "" || command === LIST_PAGE);
-  };
-  const at = tabs.value.hashes.findIndex(isList);
-  if (at > 0) switchToTab(at);
-  else openInNewTab(target);
-}
-
-/** Closes the tab shown. */
-export function closeShownTab() {
-  changeTabs((now) => closeTab(now, now.active));
+  changeTabs((now) => showInEditor(now, target, stays));
 }
 
 const EDITOR_FILES_KEY = "aa-editor-files";
@@ -413,7 +395,6 @@ addEventListener("hashchange", (event) => {
     addressesSet.shift();
     return;
   }
-  const isLeavingEditor = isEditorTab(shownHash(tabs.value)) && !isEditorTab(hash.value);
-  setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab || isLeavingEditor, isTabKept));
+  setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab, isTabKept));
   nextIsNewTab = false;
 });

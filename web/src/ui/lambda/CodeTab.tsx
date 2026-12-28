@@ -24,7 +24,7 @@ import { languageOf } from "../../lib/codeTree";
 import { actionLabel } from "../../lib/overview";
 import { LAMBDA, pageForAction } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
-import { editorTab, openInCodeEditor } from "../../state";
+import { openedInEditor, openInCodeEditor } from "../../state";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble, Trouble } from "../nim/Said";
@@ -210,11 +210,11 @@ function FileView({ name, args, page, marks }: FileViewProps) {
             </>
           ) : null}
           <CopyButton text={cell} label="Copy as cell" />
-          {editorTab() ? (
+          {Object.keys(openedInEditor()).length ? (
             <button
               type="button"
               class={CODE_TOOL}
-              title="Opens it in the code editor's tab, with the functions there"
+              title="Opens it in the code editor's tab, with what's open there"
               onClick={() => openInCodeEditor({ with: name, fn: name, file })}
             >
               <Icon of={Plus} />

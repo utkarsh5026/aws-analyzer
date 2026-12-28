@@ -10,7 +10,7 @@ import { markRead } from "../../notifications";
 import { catalog } from "../../state";
 import { dismissWatchNotice, type WatchNotice, wall, watchNotices } from "../../watch";
 import { Icon } from "../Icon";
-import { GHOST } from "../look";
+import { GHOST, PINNED_TAB, PINNED_TAB_LINK } from "../look";
 import { NOTICE, NOTICE_GO, NOTICE_TEXT } from "../noticeLook";
 
 const WATCH_HREF = `#/${WATCH_PAGE}`;
@@ -22,15 +22,6 @@ const DOT = [
 const COUNT = [
   "aa-watch-count tw:flex-none tw:min-w-4.5 tw:h-4.5 tw:px-1 tw:rounded-sm tw:bg-bad tw:text-surface tw:grid",
   "tw:[place-items:center] tw:text-[.7rem] tw:font-semibold tw:leading-none",
-].join(" ");
-const TAB = [
-  "aa-tab aa-tab-watch tw:flex tw:items-center tw:flex-none tw:h-[34px] tw:border tw:border-transparent",
-  "tw:border-b-0 tw:[border-radius:8px_8px_0_0] tw:hover:bg-paper-2 tw:[&:is(html_*).aa-on]:bg-page",
-  "tw:[&.aa-on]:border-line",
-].join(" ");
-const TAB_LINK = [
-  "aa-tab-link tw:flex tw:items-center tw:gap-2 tw:self-stretch tw:px-3 tw:text-muted tw:no-underline",
-  "tw:text-[.84rem] tw:[.aa-tab.aa-on_&]:text-ink tw:[.aa-tab.aa-on_&]:font-semibold",
 ].join(" ");
 const HOME = [
   "aa-watch-home tw:flex tw:items-center tw:gap-3 tw:w-fit tw:mb-3",
@@ -57,12 +48,12 @@ function TabState() {
 export function WatchTab({ isOn }: { isOn: boolean }) {
   const now = wall.value;
   return (
-    <div class={`${TAB}${isOn ? " aa-on" : ""}`}>
+    <div class={`${PINNED_TAB} aa-tab-watch${isOn ? " aa-on" : ""}`}>
       <a
         role="tab"
         aria-selected={isOn}
         href={WATCH_HREF}
-        class={TAB_LINK}
+        class={PINNED_TAB_LINK}
         title={now ? headline(now) : "The things you keep an eye on"}
       >
         <Icon of={Eye} alone size={16} />

@@ -7,7 +7,8 @@ a state machine's page, and GET .../marks?by=failures|timings|execution[&executi
 (sfn_executions.py), GET /api/stepfunctions/step-event?machine=&ref=&step=, the event a step sent its Lambda function
 (sfn_step_event.py), GET /api/stepfunctions/compare?machine=&ref=[&other=], that execution beside another
 (sfn_compare.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), GET
-/api/stepfunctions/why/<machine>?days=, what Nim says of why it fails, read only when it's asked, and GET and POST
+/api/stepfunctions/why/<machine>?days=, what Nim says of why it fails, read only when it's asked, and GET
+/api/stepfunctions/definition/<machine>, its definition for the code editor (sfn_definition.py), and GET and POST
 /api/stepfunctions/start/<machine>, its Start tab, the one route here that changes something (sfn_start.py). sfn_list,
 sfn_pages, sfn_executions and sfn_start, and the stepfunctions analyzer with them, are imported the first time they're asked for,
 so `aws_analyzer.server.app` alone loads no analyzer.
@@ -48,6 +49,12 @@ def _sfn_executions() -> ModuleType:
     from . import sfn_executions
 
     return sfn_executions
+
+
+def _sfn_definition() -> ModuleType:
+    from . import sfn_definition
+
+    return sfn_definition
 
 
 def _sfn_compare() -> ModuleType:
@@ -167,6 +174,10 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     @app.get(f"/api/{SERVICE}/executions/{{machine:path}}", dependencies=[Depends(check_token)])
     def execution_list(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().executions(machine, days=days, until=read_until(until), refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/definition/{{machine:path}}", dependencies=[Depends(check_token)])
+    def definition(machine: str) -> dict[str, Any]:
+        return _answer(lambda: _sfn_definition().read_definition(runner.core(SERVICE), machine))
 
     @app.get(f"/api/{SERVICE}/failures/{{machine:path}}", dependencies=[Depends(check_token)])
     def failure_cases(machine: str, days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:

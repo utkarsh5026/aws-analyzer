@@ -31,7 +31,7 @@ export interface Placed {
 export interface LinePill {
   line: number;
   text: string;
-  kind: "failing" | "answered";
+  kind: "failing" | "answered" | "opens";
 }
 
 /** Lines a suggested change puts in, in colour, under a line of the file. */
@@ -108,6 +108,12 @@ class HostWidget extends WidgetType {
   }
 }
 
+const PILL_TITLES: Record<LinePill["kind"], string> = {
+  failing: "Ask the agent why this line fails",
+  answered: "Show the answer again",
+  opens: "Open its code beside (Ctrl and a click on the line does too)",
+};
+
 class PillWidget extends WidgetType {
   constructor(
     readonly pill: LinePill,
@@ -125,7 +131,7 @@ class PillWidget extends WidgetType {
     button.type = "button";
     button.className = `aa-cm-pill aa-cm-pill-${this.pill.kind}`;
     button.textContent = this.pill.text;
-    button.title = this.pill.kind === "failing" ? "Ask the agent why this line fails" : "Show the answer again";
+    button.title = PILL_TITLES[this.pill.kind];
     button.addEventListener("click", () => this.handlers.onPill(this.pill));
     return button;
   }
@@ -389,6 +395,7 @@ const ASSIST_THEME = EditorView.theme({
   ".aa-cm-pill:hover": { textDecoration: "underline" },
   ".aa-cm-pill-failing": { background: "var(--bad-soft)", color: "var(--bad)" },
   ".aa-cm-pill-answered:hover": { color: "var(--accent-deep)" },
+  ".aa-cm-pill-opens": { color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: "3px" },
   ".aa-cm-added": { backgroundColor: tint("ok", 15), paddingRight: "24px" },
   ".aa-cm-added > div": { position: "relative", padding: "0 2px 0 6px", whiteSpace: "pre" },
   ".aa-cm-added i": {

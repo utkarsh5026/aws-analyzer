@@ -10,6 +10,7 @@ import { api } from "../../api/client";
 import type { BrowsedEntry, Crumb, EntriesEvent, FolderPage, KeyRange, ListedEvent, LookedUp } from "../../api/types";
 import { mergeEntries } from "../../lib/folder";
 import { type Running, runFanOut } from "./fanOut";
+import { rememberFiles } from "./seenFiles";
 
 export const LIST_LIMIT = 50_000;
 
@@ -156,6 +157,10 @@ export function useFolder(uri: string, deep: boolean, refreshed: number): Folder
       stopListing();
     };
   }, [uri, deep, refreshed]);
+
+  useEffect(() => {
+    if (listing && !listing.listing) rememberFiles(listing.entries);
+  }, [listing]);
 
   const listMore = () => {
     if (!listing) return;

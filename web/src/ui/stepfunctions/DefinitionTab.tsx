@@ -7,6 +7,7 @@
 
 import {
   ArrowRight,
+  Code2,
   Copy,
   FoldVertical,
   Search,
@@ -20,11 +21,14 @@ import type { MachinePage, StateLine } from "../../api/stepfunctions";
 import { copyText } from "../../blocks/actions";
 import type { Viewer } from "../../code/editor";
 import { matchingStates, riskMarks, stateAtLine, stateText, writtenStates } from "../../lib/definition";
+import { definitionAddress, machineThing } from "../../lib/editorThings";
 import { DEFINITION_TAB, enclosing, machinePage, stateNamed } from "../../lib/machinePage";
+import { openInCodeEditor } from "../../state";
 import { Icon } from "../Icon";
 import { StatusLine, useWrap } from "../lambda/CodeParts";
 import { CodeView } from "../lambda/CodeView";
 import { GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { forgetReads } from "../useRead";
 import { CalleeName } from "./CalleeName";
 import { StateBadge } from "./FlowGraph";
 
@@ -211,6 +215,13 @@ function StateStrip({ page, state, onName, onGraph }: StripProps) {
   );
 }
 
+/** Opens the definition in the code editor, read afresh: it may have changed since it was last open there. */
+function openDefinition(name: string) {
+  const of = machineThing(name);
+  forgetReads(definitionAddress(of));
+  openInCodeEditor({ with: of, fn: of });
+}
+
 function Tools(props: {
   page: MachinePage;
   states: StateLine[];
@@ -222,6 +233,15 @@ function Tools(props: {
   const topStates = states.filter((state) => state.depth === 0).map((state) => state.first_line);
   return (
     <div class="tw:flex tw:flex-wrap tw:gap-1.5">
+      <button
+        type="button"
+        class={GHOST}
+        title="Opens it in the code editor, where a click opens the code of a function it runs beside it"
+        onClick={() => openDefinition(page.machine.name)}
+      >
+        <Icon of={Code2} />
+        Open in the code editor
+      </button>
       <button type="button" class={GHOST} onClick={() => viewer()?.find()}>
         <Icon of={Search} />
         Find

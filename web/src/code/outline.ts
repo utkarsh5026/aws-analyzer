@@ -8,7 +8,8 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 
 /** What a definition is, as the outline marks it. */
-export type OutlineKind = "function" | "class" | "method";
+/** "state" is a state machine's, which its definition's page names rather than the syntax tree. */
+export type OutlineKind = "function" | "class" | "method" | "state";
 
 /** A definition in a file: its name, what it is, its line (from 1) and how many definitions hold it. */
 export interface OutlineItem {

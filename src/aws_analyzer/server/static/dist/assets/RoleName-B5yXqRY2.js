@@ -1,1 +1,0 @@
-import{Pi as e,pv as t,sm as n,uv as r}from"./main-BLsVOCO5.js";t();function i({role:t}){return t?e(`a`,{href:n(t.split(`/`).at(-1)??t),children:e(`code`,{children:t})}):e(r,{children:`none`})}export{i as t};

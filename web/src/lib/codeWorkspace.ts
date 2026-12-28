@@ -1,19 +1,20 @@
 /**
  * The functions the full-window code editor has open and which of them each address option is about, the pure side of
  * reading several functions' code at once. A function's own page has one open; a second one takes them both to the code
- * editor's own page (`#/lambda_functions/editor`), which is no function's, so its `name` is '' here. There `with=`
+ * editor's own page (`#/editor`), which is no function's, so its `name` is '' here. There `with=`
  * lists the functions open, `fn=` is the one whose file is in front, `besidefn=` the one whose file is beside it and
  * `symbolfn=` the one whose name is looked up, each left out when it's the page's own. A tab is '<function>/<path>': a function's name has no '/', so two
- * functions' lambda_function.py are two tabs.
+ * functions' lambda_function.py are two tabs. A state machine or a bucket is kept the same way, by a name that says which
+ * it is (lib/editorThings.ts), so "function" here is anything that can be open.
  */
 
 import type { PageFile } from "../api/code";
 import { findFiles } from "./codeEditor";
-import { LAMBDA } from "./pages";
+import { thingName } from "./editorThings";
 import { type Route, routeFor } from "./route";
 
 export const MOST_FUNCTIONS = 12;
-/** The address's command part of the code editor's own page. */
+/** The first part of the code editor's own address. */
 export const EDITOR_PAGE = "editor";
 /** The name the editor goes by on its own page: no function's. */
 export const NO_FUNCTION = "";
@@ -22,12 +23,12 @@ type Args = Record<string, string>;
 
 /** The code editor's own page, with the functions and files its options name. */
 export function workspaceRoute(args: Args = {}): string {
-  return routeFor(LAMBDA, EDITOR_PAGE, args);
+  return routeFor(EDITOR_PAGE, "", args).replace(/\/(?=\?|$)/, "");
 }
 
 /** Whether an address is the code editor's own page. */
 export function isWorkspace(route: Route): boolean {
-  return route.service === LAMBDA && route.command === EDITOR_PAGE;
+  return route.service === EDITOR_PAGE;
 }
 
 /** A file of one of the functions open. */
@@ -122,9 +123,9 @@ export function readTab(key: string): OpenFile {
   return { of: key.slice(0, at), file: key.slice(at + 1) };
 }
 
-/** What a function is called on screen: its name, also when it's kept by its ARN (one of another region). */
+/** What a thing open is called on screen: its name, also when it's a function kept by its ARN (one of another region). */
 export function functionLabel(of: string): string {
-  return functionAsked(of);
+  return functionAsked(thingName(of));
 }
 
 /** A file a Go to box finds, and the function it's in. */

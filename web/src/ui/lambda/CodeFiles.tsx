@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, Lock, X } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CodeMatch, CodePage, SearchPage } from "../../api/code";
 import { byFile, openAtFirst, openTo, type TreeRow, toggled, treeRows } from "../../lib/codeTree";
+import { isFunctionThing, thingName } from "../../lib/editorThings";
 import { kindOfType } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
@@ -140,7 +141,7 @@ function TreeLine({ name, of, args, row, shown, isWarned, onToggle }: TreeLinePr
             title="A line here is worth a look"
           />
         ) : null}
-        <span class={QUIET}>{humanSize(row.size)}</span>
+        {row.size < 0 ? null : <span class={QUIET}>{humanSize(row.size)}</span>}
       </a>
     </li>
   );
@@ -174,7 +175,10 @@ export function FileTree({ name, of = name, filter: asked, args, page, shown, wa
     <>
       {asked === undefined ? <FileFilter filter={filter} onFilter={setFilter} /> : null}
       {rows.length ? null : <p class={QUIET}>{`No file's path holds “${filter}”.`}</p>}
-      <ul class="aa-code-tree tw:m-0 tw:p-0 tw:list-none tw:text-[.84rem]" aria-label={`Files in ${of}'s package`}>
+      <ul
+        class="aa-code-tree tw:m-0 tw:p-0 tw:list-none tw:text-[.84rem]"
+        aria-label={isFunctionThing(of) ? `Files in ${of}'s package` : `Files of ${thingName(of)}`}
+      >
         {drawn.map((row) => (
           <TreeLine
             key={row.path}
@@ -226,7 +230,10 @@ export function SearchBox({ name, args }: { name: string; args: Record<string, s
         />{" "}
         Aa
       </label>
-      <label class={QUIET} title="Read the search as a Python regular expression; it can run over several lines">
+      <label
+        class={QUIET}
+        title="Read the search as a regular expression, in functions' code a Python one; it can run over several lines"
+      >
         <input type="checkbox" checked={regex} onChange={(event) => setRegex(event.currentTarget.checked)} /> .*
       </label>
       <button type="submit">Search</button>
@@ -253,11 +260,27 @@ function searchSummary(page: SearchPage): string {
   return `${lines} in ${files}, of the ${page.files_searched} of its own files read`;
 }
 
-/** The lines the address's search found, by file, each opening its file on that line. */
-export function SearchResults({ name, of = name, args }: { name: string; of?: string; args: Record<string, string> }) {
+interface ResultsProps {
+  name: string;
+  of?: string;
+  args: Record<string, string>;
+}
+
+/** The lines the address's search found in a function's code, which the server reads. */
+export function SearchResults({ name, of = name, args }: ResultsProps) {
+  const { data, error } = useRead<SearchPage>(searchAddress(of, args));
+  return <FoundLines name={name} of={of} args={args} page={data} error={error} />;
+}
+
+/** What a search found, by file, each line opening its file there. */
+export function FoundLines({
+  name,
+  of = name,
+  args,
+  page,
+  error,
+}: ResultsProps & { page: SearchPage | null; error: string }) {
   const pattern = args.q ?? "";
-  const read = useRead<SearchPage>(searchAddress(of, args));
-  const page = read.data;
   const searchFor = (word: string) => codeRoute(name, args, { q: word, regex: "", case: "" });
   return (
     <section
@@ -271,7 +294,7 @@ export function SearchResults({ name, of = name, args }: { name: string; of?: st
           Clear the search
         </a>
       </p>
-      {read.error ? <SmallTrouble class={STATUS}>{read.error}</SmallTrouble> : null}
+      {error ? <SmallTrouble class={STATUS}>{error}</SmallTrouble> : null}
       {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page ? <CloseWords words={page.did_you_mean} to={searchFor} /> : null}
       {page && page.total > page.matches.length ? (

@@ -4,16 +4,18 @@
  * inside a bucket is the first line: the file or folder itself, opened in the S3 browser. Type words, ↑ ↓ to move, Enter to open, Esc or a click outside to close.
  */
 
+import { Code2 } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Resource, ResourceIndex, Service } from "../api/types";
 import { type Hit as CommandHit, findCommands } from "../lib/find";
-import { LAMBDA, openRoute } from "../lib/pages";
+import { openRoute } from "../lib/pages";
 import { readPasted } from "../lib/pasted";
 import { routeFor } from "../lib/route";
 import { rankResources } from "../lib/search";
-import { catalog, finderOpen, indexes, keepIndex, openInCodeEditor } from "../state";
+import { catalog, finderOpen, indexes, keepIndex, showCodeEditor } from "../state";
 import { ServiceIcon } from "./bits";
+import { Icon } from "./Icon";
 import { useTypedPlaceholder } from "./typing";
 import { type S3Place, useS3Place } from "./useS3Place";
 
@@ -68,24 +70,22 @@ interface PlaceHit {
   place: S3Place;
 }
 
-/** A page of a service's found by its name, such as the code editor. */
+/** A page about no one service, found by its name: the code editor. */
 interface PageHit {
   type: "page";
-  service: Service;
   name: string;
   about: string;
   open: () => void;
 }
 
 const EDITOR_NAME = "Code editor";
-const EDITOR_ABOUT = "Read several Lambda functions' code together";
+const EDITOR_ABOUT = "Read functions, state machines and S3 files together";
 
-function pageHits(services: Service[], query: string): PageHit[] {
-  const service = services.find((each) => each.key === LAMBDA);
+function pageHits(query: string): PageHit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = `lambda ${EDITOR_NAME} ${EDITOR_ABOUT}`.toLowerCase();
-  if (!service || !words.length || !words.every((word) => text.includes(word))) return [];
-  return [{ type: "page", service, name: EDITOR_NAME, about: EDITOR_ABOUT, open: () => openInCodeEditor({}) }];
+  const text = `${EDITOR_NAME} ${EDITOR_ABOUT}`.toLowerCase();
+  if (!words.length || !words.every((word) => text.includes(word))) return [];
+  return [{ type: "page", name: EDITOR_NAME, about: EDITOR_ABOUT, open: showCodeEditor }];
 }
 
 type NamedHit = ResourceHit | ({ type: "command" } & CommandHit);
@@ -151,7 +151,7 @@ function keyOf(hit: FinderHit): string {
 /** What a line says: its name, what kind of thing it is, and a sentence about it. */
 function wordsOf(hit: FinderHit): { name: string; what: string; about: string } {
   if (hit.type === "place") return { name: hit.place.uri, what: hit.place.kind, about: hit.place.about };
-  if (hit.type === "page") return { name: hit.name, what: hit.service.title, about: hit.about };
+  if (hit.type === "page") return { name: hit.name, what: "Page", about: hit.about };
   if (hit.type === "command") {
     return { name: hit.command.name, what: hit.service.title, about: hit.command.about };
   }
@@ -177,7 +177,7 @@ function HitLine({ id, hit, isPicked, onPick }: HitProps) {
     // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the search box (aria-activedescendant)
     // biome-ignore lint/a11y/useKeyWithClickEvents: the search box's ↑ ↓ and Enter pick it from the keyboard
     <li ref={line} id={id} class={isPicked ? "aa-on" : ""} role="option" aria-selected={isPicked} onClick={onPick}>
-      <ServiceIcon service={hit.service} />
+      {hit.type === "page" ? <Icon of={Code2} alone size={20} /> : <ServiceIcon service={hit.service} />}
       <div class={T}>
         <code>{name}</code>
         <span>{` · ${what}`}</span>
@@ -209,7 +209,7 @@ export function Finder() {
   });
   const found: FinderHit[] = [
     ...placeHits(services, place),
-    ...pageHits(services, query),
+    ...pageHits(query),
     ...resourceHits(services, query),
     ...commands,
   ];

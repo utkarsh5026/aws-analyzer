@@ -7,17 +7,19 @@ import {
   closeToTheRight,
   closeWhere,
   duplicateTab,
+  EDITOR_PLACE,
   HOME,
   itemsThatFit,
   MOST_TABS,
   placeBeside,
-  showInItsTab,
+  showInEditor,
   shownHash,
   showTab,
   startingTabs,
   stripItems,
   type Tabs,
   tabGroups,
+  tabsAsText,
   tabsFromText,
   WATCH,
   WATCH_PLACE,
@@ -195,10 +197,10 @@ describe("the Watch tab, pinned beside Home", () => {
     expect(tabsFromText(JSON.stringify([HOME, WATCH, "#/s3/ls"])).hashes).toEqual([HOME, "#/s3/ls"]);
   });
 
-  it("comes between Home and the rest when stepping along the tabs", () => {
+  it("comes between Home and the code editor when stepping along the tabs", () => {
     expect(placeBeside({ ...open, active: 0 }, 1)).toBe(WATCH_PLACE);
-    expect(placeBeside(watching, 1)).toBe(1);
-    expect(placeBeside(open, -1)).toBe(WATCH_PLACE);
+    expect(placeBeside(watching, 1)).toBe(EDITOR_PLACE);
+    expect(placeBeside(open, -1)).toBe(EDITOR_PLACE);
     expect(placeBeside({ ...open, active: 2 }, 1)).toBe(0);
   });
 });
@@ -227,19 +229,31 @@ describe("stripItems and itemsThatFit", () => {
   });
 });
 
-describe("showInItsTab", () => {
-  const editor = "#/lambda_functions/editor?with=churn";
-  const isEditor = (hash: string) => hash.startsWith("#/lambda_functions/editor");
+describe("the code editor's tab", () => {
+  const editor = "#/editor?with=churn";
   const page = "#/lambda_functions/@function/churn?tab=code&editor=1";
   const left = "#/lambda_functions/@function/churn?tab=code";
 
-  it("opens one beside the tab it came from, which goes back to its page", () => {
+  it("shows what moved there, the tab it came from going back to its page", () => {
     const tabs = { hashes: [HOME, page], active: 1 };
-    expect(showInItsTab(tabs, editor, isEditor, left)).toEqual({ hashes: [HOME, left, editor], active: 2 });
+    expect(showInEditor(tabs, editor, left)).toEqual({ hashes: [HOME, left], active: EDITOR_PLACE, editor });
+    expect(showInEditor(startingTabs(), editor)).toEqual({ hashes: [HOME], active: EDITOR_PLACE, editor });
   });
 
-  it("joins the one that's open, and leaves Home alone", () => {
-    const tabs = { hashes: [HOME, "#/lambda_functions/editor?with=billing", left], active: 0 };
-    expect(showInItsTab(tabs, editor, isEditor, left)).toEqual({ hashes: [HOME, editor, left], active: 1 });
+  it("is pinned: its address is no tab's, and it keeps it while others are shown", () => {
+    const opened = afterNavigation({ hashes: [HOME, BUCKET], active: 1 }, editor);
+    expect(opened).toEqual({ hashes: [HOME, BUCKET], active: EDITOR_PLACE, editor });
+    expect(shownHash(opened)).toBe(editor);
+    const away = afterNavigation(opened, FUNCTION);
+    expect(away).toEqual({ hashes: [HOME, BUCKET, FUNCTION], active: 2, editor });
+    expect(shownHash(showTab(away, EDITOR_PLACE))).toBe(editor);
+    expect(closeTab(away, 2).editor).toBe(editor);
+    expect(closeTab(opened, EDITOR_PLACE)).toEqual(opened);
+  });
+
+  it("comes back with what was open in it", () => {
+    const tabs = { hashes: [HOME, BUCKET], active: 1, editor };
+    expect(tabsFromText(tabsAsText(tabs))).toEqual({ hashes: [HOME, BUCKET], active: 0, editor });
+    expect(tabsFromText(tabsAsText({ hashes: [HOME], active: 0 }))).toEqual({ hashes: [HOME], active: 0 });
   });
 });

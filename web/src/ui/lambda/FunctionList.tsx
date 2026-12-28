@@ -73,6 +73,7 @@ import { readPasted } from "../../lib/pasted";
 import { regionWords } from "../../lib/regions";
 import { parseRoute } from "../../lib/route";
 import { catalog, openInCodeEditor } from "../../state";
+import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { ListFrame, useInWindow, useListDays } from "../ListFrame";
@@ -120,7 +121,6 @@ import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 import { WatchLineButton } from "../watch/WatchButton";
-import { LambdaTabs } from "./LambdaTabs";
 
 const kept = new Map<string, Listing>();
 const COLUMNS: { column: SortColumn; label: string; title: string }[] = [
@@ -828,7 +828,7 @@ function emptyWords(listing: Listing, text: string, chip: string): string {
   return chip === "healthy" ? "None of them is healthy yet." : "Nothing is worth a look: every function is healthy.";
 }
 
-export function FunctionList({ args }: { service: Service; args: Record<string, string> }) {
+export function FunctionList({ service, args }: { service: Service; args: Record<string, string> }) {
   const region = args.region ?? "";
   const days = askedDays(args, LIST_DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
@@ -861,9 +861,9 @@ export function FunctionList({ args }: { service: Service; args: Record<string, 
 
   return (
     <ListFrame days={days} limits={LIST_DAY_LIMITS}>
-      <LambdaTabs />
-      <div class={`${FL_TOP} tw:pt-4`}>
+      <div class={FL_TOP}>
         <div class={HEAD}>
+          <Crumbs service={service} />
           <h1>Functions</h1>
           <StatusLine reading={reading} />
         </div>

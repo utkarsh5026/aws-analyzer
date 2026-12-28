@@ -8,12 +8,14 @@
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Download, Eye, History, Info, Link2, RotateCw } from "lucide-preact";
+import { Code2, Download, Eye, History, Info, Link2, RotateCw } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Service } from "../../api/types";
+import { isTextFile } from "../../lib/editorThings";
 import type { FileLook } from "../../lib/filePage";
 import { pageForCall } from "../../lib/pages";
+import { openS3InEditor } from "../editor/useS3Texts";
 import { Icon } from "../Icon";
 import { GHOST, QUIET } from "../look";
 import { ReportTab } from "../ReportTab";
@@ -195,6 +197,17 @@ export function FileLooks({ entry, service, look, onLook, onReadAgain }: LooksPr
             <LookButton key={each.look} each={each} isOn={each.look === look} pick={() => onLook(each.look)} />
           ))}
         </div>
+        {isTextFile(entry.name) && !entry.archived ? (
+          <button
+            type="button"
+            class={`${GHOST} ${S3_ICON}`}
+            onClick={() => openS3InEditor(entry.uri)}
+            title="Open in the code editor"
+            aria-label="Open in the code editor"
+          >
+            <Icon of={Code2} alone />
+          </button>
+        ) : null}
         <button
           type="button"
           class={`${GHOST} ${S3_ICON}`}

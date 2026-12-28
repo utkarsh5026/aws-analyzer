@@ -80,7 +80,7 @@ WAIT_MS = 15_000
 HOME_SHOW_MS = 10_000
 FAILED_REQUEST = "Failed to load resource"
 DEMO_BUCKETS = 10
-OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
+OPEN_TABS = ".aa-tab:not(.aa-tab-watch, .aa-tab-editor)"
 
 pytestmark = pytest.mark.xdist_group("web_page")
 
@@ -2063,7 +2063,7 @@ def _editor_tab(page: Page, served: str, options: str = ""):
     """
     The code editor's own page, once it's drawn.
     """
-    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/editor{options}")
+    page.goto(f"{served}/?token={TOKEN}#/editor{options}")
     editor = page.locator(".aa-code-editor")
     expect(editor).to_be_visible(timeout=20_000)
     return editor
@@ -2071,7 +2071,7 @@ def _editor_tab(page: Page, served: str, options: str = ""):
 
 def test_the_editor_holds_two_functions_side_by_side(page, served):
     editor = _editor(page, served)
-    editor.get_by_role("button", name="Add a function").click()
+    editor.get_by_role("button", name="Open something").first.click()
     page.keyboard.type("support-agent")
     expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions")
     page.keyboard.press("Control+Enter")
@@ -2090,11 +2090,12 @@ def test_the_editor_holds_two_functions_side_by_side(page, served):
     assert "support-agent-actions" not in _hash(page)
 
 
-def test_a_second_function_opens_the_code_editor_in_a_tab_of_its_own(page, served):
+def test_a_second_function_moves_them_both_to_the_code_editors_tab(page, served):
     editor = _editor(page, served)
     page.keyboard.press("Control+o")
     page.keyboard.type("report-api")
-    expect(page.locator(".aa-goto")).to_contain_text("in a tab of its own", timeout=20_000)
+    expect(page.locator(".aa-goto")).to_contain_text("opens in the Code editor tab", timeout=20_000)
+    expect(page.locator(".aa-goto-name").first).to_have_text("report-api", timeout=20_000)
     page.keyboard.press("Enter")
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("index.mjs", timeout=20_000)
     expect(editor.locator(".aa-ce-tab")).to_have_count(2)
@@ -2110,37 +2111,11 @@ def test_a_second_function_opens_the_code_editor_in_a_tab_of_its_own(page, serve
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
     expect(editor.locator(".aa-ce-tab")).to_have_count(2)
 
-    editor.get_by_role("button", name="Open orders-etl's page").click()
+    editor.get_by_role("link", name="orders-etl", exact=True).click()
     expect(strip.get_by_role("tab", name="Code editor · 2")).to_have_attribute("aria-selected", "false")
+    expect(strip.get_by_role("button", name="Close Code editor · 2")).to_have_count(0)
     strip.get_by_role("tab", name="Code editor · 2").click()
-    strip.get_by_role("button", name="Close Code editor · 2").click()
-    expect(editor).to_have_count(0)
-
-
-def test_lambdas_tabs_go_between_the_functions_and_the_code_editor(page, served):
-    _open(page, served, "#/lambda_functions")
-    tabs = page.get_by_role("navigation", name="Lambda's pages")
-    tabs.get_by_role("link", name="Code editor").click()
-    box = page.locator(".aa-goto")
-    box.get_by_role("button", name="Add orders-etl", exact=True).click(timeout=20_000)
-    box.get_by_role("button", name="Add report-api", exact=True).click()
-    page.keyboard.press("Escape")
-    editor = page.locator(".aa-code-editor")
-    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
-    tabs.get_by_role("link", name="Functions").click()
-    expect(page.get_by_role("heading", name="Functions", exact=True)).to_be_visible()
-    tabs.get_by_role("link", name="Code editor 2").click()
-    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
-    expect(page.locator(".aa-tabs .aa-tab", has_text="Lambda")).to_have_count(1)
-
-
-def test_ctrl_k_finds_the_code_editor(page, served):
-    _open(page, served)
-    page.keyboard.press("Control+k")
-    page.keyboard.type("code editor")
-    expect(page.locator("#palette-list li").first).to_contain_text("Code editor")
-    page.keyboard.press("Enter")
-    expect(page.locator(".aa-code-editor")).to_be_visible(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
 
 
 def test_functions_ticked_in_the_list_open_together_in_the_code_editor(page, served):
@@ -2155,12 +2130,12 @@ def test_functions_ticked_in_the_list_open_together_in_the_code_editor(page, ser
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
 
 
-def test_the_code_editor_with_no_function_offers_to_add_one(page, served):
+def test_the_empty_code_editor_offers_to_open_something(page, served):
     editor = _editor_tab(page, served)
-    expect(page.get_by_label("Add a function", exact=True)).to_be_focused(timeout=20_000)
+    expect(page.get_by_label("Open something", exact=True)).to_be_focused(timeout=20_000)
     page.keyboard.press("Escape")
-    expect(editor.get_by_role("heading", name="Read several functions together")).to_be_visible()
-    editor.locator(".aa-ce-start").get_by_role("button", name="Add a function").click()
+    expect(editor.get_by_role("heading", name="Read your code together")).to_be_visible()
+    editor.locator(".aa-ce-start").get_by_role("button", name="Open something").first.click()
     page.keyboard.type("orders-etl")
     page.keyboard.press("Enter")
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
@@ -2171,7 +2146,7 @@ def test_several_functions_are_added_without_closing_the_box(page, served):
     page.keyboard.press("Control+o")
     box = page.locator(".aa-goto")
     page.keyboard.type("arn:aws:lambda:us-east-1:123456789012:function:support-agent-actions")
-    expect(box.locator("li").first).to_contain_text("support-agent-actions", timeout=20_000)
+    expect(box.locator(".aa-goto-name").first).to_have_text("support-agent-actions", timeout=20_000)
     page.keyboard.press("Shift+Enter")
     expect(box.locator("li", has_text="support-agent-actions")).to_contain_text("Open")
     page.keyboard.type("report-api")
@@ -2180,6 +2155,56 @@ def test_several_functions_are_added_without_closing_the_box(page, served):
     expect(editor.get_by_label("Files in support-agent-actions's package")).to_be_visible(timeout=20_000)
     expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+
+
+def test_a_definition_opens_in_the_code_editor_and_the_functions_it_runs_beside_it(page, served):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=definition")
+    page.get_by_role("button", name="Open in the code editor").click(timeout=20_000)
+    editor = page.locator(".aa-code-editor")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("definition.asl.json", timeout=20_000)
+    expect(editor.locator(".aa-ce-side")).to_contain_text("State machine")
+    expect(editor.get_by_role("button", name="Ask", exact=False).filter(has_text="Ctrl I")).to_have_count(0)
+    editor.get_by_role("button", name="Outline").click()
+    expect(editor.locator(".aa-cm-outline")).to_contain_text("ChargeCard")
+    editor.get_by_role("button", name="Open validate-order", exact=True).click()
+    expect(editor.locator(".aa-ce-beside")).to_be_visible(timeout=20_000)
+    assert "besidefn=validate-order" in _hash(page)
+    expect(page.locator(".aa-tabs").get_by_role("tab", name="Code editor · 2")).to_be_visible()
+
+
+def test_an_s3_file_is_found_by_its_path_and_searched_with_the_rest(page, served):
+    editor = _editor_tab(page, served, "?with=orders-etl")
+    page.keyboard.press("Control+o")
+    box = page.locator(".aa-goto")
+    page.keyboard.type("s3://demo-lake/rep")
+    expect(box.locator("li", has_text="s3://demo-lake/reports/")).to_be_visible(timeout=20_000)
+    page.keyboard.press("Enter")
+    expect(page.get_by_label("Open something", exact=True)).to_have_value("s3://demo-lake/reports/")
+    box.locator("li", has_text="daily.csv").locator("button").first.click(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor.get_by_label("Files of demo-lake")).to_contain_text("daily.csv")
+    header = editor.locator(".aa-cm .cm-line").first.inner_text().split(",")[0]
+    page.keyboard.press("Control+Shift+f")
+    expect(editor.locator(".aa-code-search input[type='search']")).to_be_focused()
+    page.keyboard.type(header)
+    page.keyboard.press("Enter")
+    expect(editor.get_by_label(f"Lines that hold {header}").last).to_contain_text("daily.csv", timeout=20_000)
+    page.reload()
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+    editor.get_by_role("button", name="Close demo-lake", exact=True).click()
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
+    assert "s3" not in _hash(page)
+
+
+def test_an_s3_file_opens_in_the_code_editor_from_its_browser(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/reports/&file=s3://demo-lake/reports/daily.csv")
+    page.get_by_role("button", name="Open in the code editor").click(timeout=20_000)
+    expect(page.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
+    page.get_by_role("tab", name="Home").click()
+    expect(page.locator(".aa-code-editor")).to_have_count(0)
+    page.get_by_role("tab", name="Code editor · 1").click()
+    expect(page.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
 
 
 def test_go_to_and_search_work_across_the_functions_open(page, served):

@@ -29,15 +29,15 @@ interface CodeViewProps extends ViewerHandlers {
   /** Read once, when the viewer is made: it keeps the handlers it's given then. */
   assist?: ViewerHandlers["assist"];
   look: ViewerLook;
-  onViewer?: (viewer: Viewer | null) => void;
+  onViewer?: ((viewer: Viewer | null) => void) | undefined;
 }
 
 /** `look.text` in the editor, with `look`'s line, marks and search shown, telling the handlers what the reader does. */
-export function CodeView({ look, onLine, onName, onCursor, onViewer, assist }: CodeViewProps) {
+export function CodeView({ look, onLine, onName, onCursor, onLineAsked, onViewer, assist }: CodeViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
-  const handlers = useRef<ViewerHandlers & { onViewer?: CodeViewProps["onViewer"] }>({ onLine, onName, onCursor });
-  handlers.current = { onLine, onName, onCursor, onViewer };
+  const handlers = useRef<Omit<CodeViewProps, "look" | "assist">>({ onLine, onName, onCursor });
+  handlers.current = { onLine, onName, onCursor, onViewer, ...(onLineAsked ? { onLineAsked } : {}) };
   const latestLook = useRef(look);
   latestLook.current = look;
   const [isReady, setReady] = useState(false);
@@ -51,6 +51,7 @@ export function CodeView({ look, onLine, onName, onCursor, onViewer, assist }: C
         onLine: (line) => handlers.current.onLine(line),
         onName: (name) => handlers.current.onName(name),
         onCursor: (line, column) => handlers.current.onCursor(line, column),
+        onLineAsked: (line) => handlers.current.onLineAsked?.(line) ?? false,
         assist,
       });
       if (!isCurrent) {

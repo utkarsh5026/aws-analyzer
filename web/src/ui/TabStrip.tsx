@@ -9,7 +9,7 @@
  * Alt+W closes the tab shown and Alt+[ / Alt+] move between tabs.
  */
 
-import { Code2, Gift, House, type LucideIcon, X } from "lucide-preact";
+import { Gift, House, type LucideIcon, X } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { trackedJobs } from "../jobs";
@@ -18,7 +18,6 @@ import { API_KIND, apiTabOf } from "../lib/apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BEDROCK_TABS } from "../lib/bedrock";
 import { S3 } from "../lib/bucketPages";
-import { functionsOpen, isWorkspace, NO_FUNCTION } from "../lib/codeWorkspace";
 import { ecsTabOf, SERVICE_KIND } from "../lib/ecs";
 import { FILE_KIND, fileTabLabel } from "../lib/filePage";
 import { JOB_KIND, JOB_RUN_KIND, jobTabOf, shortRunId } from "../lib/glue";
@@ -41,6 +40,7 @@ import {
   closeTab,
   closeToTheRight,
   closeWhere,
+  EDITOR_PLACE,
   itemsThatFit,
   placeBeside,
   serviceOf,
@@ -65,6 +65,7 @@ import {
 } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentMark } from "./agent/parts";
+import { EditorTab } from "./editor/EditorTab";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
 import { useFlip } from "./motion";
@@ -128,8 +129,8 @@ const TABS = [
 ].join(" ");
 const TAB_NAME =
   "aa-tab-name tw:flex tw:min-w-0 tw:whitespace-pre tw:[&_.aa-tab-part]:flex-none tw:[&_.aa-tab-part]:whitespace-pre";
-/** The room Home and Watch take, and the narrowest a tab is drawn before one goes to the list instead. */
-const PINNED_WIDTH = 210;
+/** The room Home, Watch and the code editor take, and the narrowest a tab is drawn before one goes to the list instead. */
+const PINNED_WIDTH = 350;
 const NARROWEST_TAB = 150;
 const PART_SEPARATOR = " · ";
 
@@ -268,11 +269,6 @@ export function tabFace(target: string, loaded: Catalog | null): TabFace {
   if (route.service === WHATS_NEW_PAGE) return { label: "What's new", service: "", icon: null, drawing: Gift };
   const service = loaded?.services.find((each) => each.key === route.service);
   if (!service) return { label: route.service ? route.service : "Home", service: "", icon: null };
-  if (isWorkspace(route)) {
-    const count = functionsOpen(NO_FUNCTION, route.args).length;
-    const label = count > 1 ? `Code editor · ${count}` : "Code editor";
-    return { label, service: service.title, icon: null, drawing: Code2 };
-  }
   return { label: tabLabel(route, service.title), service: service.title, icon: service.icon };
 }
 
@@ -579,6 +575,7 @@ export function TabStrip() {
     <div ref={strip} class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
       <WatchTab isOn={active === WATCH_PLACE} />
+      <EditorTab isOn={active === EDITOR_PLACE} />
       {shown.map((item) =>
         item.kind === "tab" ? (
           drawTab(item.index)

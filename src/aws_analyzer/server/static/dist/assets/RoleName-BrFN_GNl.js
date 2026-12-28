@@ -1,0 +1,1 @@
+import{Qy as e,ch as t,tb as n,yo as r}from"./main-zbAWimWn.js";n();function i({role:n}){return n?r(`a`,{href:t(n.split(`/`).at(-1)??n),children:r(`code`,{children:n})}):r(e,{children:`none`})}export{i as t};
