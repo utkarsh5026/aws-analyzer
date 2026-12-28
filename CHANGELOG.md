@@ -9,6 +9,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-29
+
 ### Added
 
 - 🪣 **Browser: find S3 folders by what's in them** ([#594](https://github.com/utkarsh5026/aws-analyzer/pull/594))
@@ -26,8 +28,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🌐 **Browser: one code editor for functions, state machines and S3 files** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
   - The *Code editor* tab is always beside Watch and keeps what you had open. Ctrl O there finds a function, a state machine or an S3 file by its name, ARN or `s3://` path, up to 12 side by side.
   - *Open in the code editor* is on the Functions list, a state machine's Definition tab and S3's text files. In a definition, a click opens the code of the function a state runs.
-  - Ctrl P finds a file, and Ctrl Shift F searches everything open.
-  - Ctrl Shift P lists what the editor can do, and Ctrl B folds the side panel, which you can drag wider.
+  - Ctrl P finds a file, Ctrl Shift F searches everything open, and Ctrl Shift P lists what else it can do.
 - 🎨 **Browser: themes for the code editor** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
   - *Theme* has 13 to pick from, such as Dark Modern, Dracula, Monokai, GitHub and Solarized, or it matches the page; it also makes the code bigger.
 - 🔎 **Browser: a better Ctrl F in code** ([#592](https://github.com/utkarsh5026/aws-analyzer/pull/592))
@@ -97,6 +98,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🎨 **Browser: a new look, white and ink** ([#581](https://github.com/utkarsh5026/aws-analyzer/pull/581))
+  - Every page is redrawn: the answer in large type, numbers and settings on ruled lines, and colour only for problems, health and the services' icons.
+  - Corners are rounder, and buttons, fields and pickers that share a row are one height and line up.
+  - Prefer the warm cream colours? Pick *Terracotta* in the palette button's Appearance menu. A scheme you picked before is kept.
+- 🧰 **Names and searches ignore case, and typos get a suggestion** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
+  - `Orders-ETL` is `orders-etl` on every service, in notebooks, in the browser and for the agent; a typo is answered with the closest real names.
+  - Log searches ignore case too: `keyerror` finds `KeyError`.
+  - S3 folders and DynamoDB keys do differ by case in AWS, so there the close ones are offered instead.
 - 🌐 **Browser: calmer notices in the corner** ([#590](https://github.com/utkarsh5026/aws-analyzer/pull/590))
   - Nim is there for each notice and shows what kind of news it is: a wave, a bug in a jar, a warning sign, a padlock. No more confetti for a finished report or a storm for a failure.
   - It makes one gesture and stands still. Notices fade out when they go, and one you're pointing at stays.
@@ -107,15 +116,21 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The browser, the agent's pages and the guide use one font for code, commands and names. In a notebook it's used when your computer has it.
 - 🤖 **Browser: Nim is relieved, not cheering, when it finds a cause** ([#584](https://github.com/utkarsh5026/aws-analyzer/pull/584))
   - At the end of an investigation it catches the bug in a jar and breathes out, once. A case you open again shows it holding the jar.
+- ☁️ **Browser: Nim moves its arms and legs** ([#571](https://github.com/utkarsh5026/aws-analyzer/pull/571), [#572](https://github.com/utkarsh5026/aws-analyzer/pull/572))
+  - Each mood is acted with the whole body and a prop: typing at a desk, a trophy when something worked, a white flag when it failed.
+  - At rest it waters its flower, waves, stretches or dances now and then; with *reduce motion* on it stays still.
+  - Its moods play a few rounds again, where most stopped after one.
 
 ### Fixed
 
-- 🔀 **Browser: a state machine's page no longer mixes old and new data**
+- 🔀 **Browser: a state machine's page no longer mixes old and new data** ([#591](https://github.com/utkarsh5026/aws-analyzer/pull/591))
   - *Read again* reads every part of the page at once (the numbers, the graph, the executions, the one that's open), and the old data doesn't come back when you change tabs.
   - What was read over a minute ago is read again when you come back to it, and an execution that was still running is always read again.
   - On every service's page, going back after *Read again* now shows what it read, not what was there before it.
 - 🤖 **Agent: one you're done with no longer stays in memory** ([#582](https://github.com/utkarsh5026/aws-analyzer/pull/582))
   - Python kept every agent, with its AWS clients, until the process ended, so making many in one notebook or `aws-analyzer serve` added up.
+- ⚡ **Lambda: a log search that found many runs no longer miscounts them** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
+  - Runs it hadn't read whole could count as ones that worked, or slip past a `NOT`. The agent now counts only those it read, and says how far back it got.
 
 ## [0.90.0] - 2026-12-27
 
@@ -167,18 +182,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🎨 **Browser: a new look, white and ink** ([#581](https://github.com/utkarsh5026/aws-analyzer/pull/581))
-  - Every page is redrawn: the answer in large type, numbers and settings on ruled lines, and colour only for problems, health and the services' icons. The coloured edges, tinted boxes, pills and rows of cards are gone.
-  - Corners are rounder, and buttons, fields and pickers that share a row are one height and line up.
-  - Prefer the warm cream colours? Pick *Terracotta* in the palette button's Appearance menu. A scheme you picked before is kept.
-- 🧰 **Names and searches ignore case, and typos get a suggestion** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
-  - `Orders-ETL` is `orders-etl` on every service, in notebooks, in the browser and for the agent; a typo is answered with the closest real names.
-  - Log searches ignore case too: `keyerror` finds `KeyError`.
-  - S3 folders and DynamoDB keys do differ by case in AWS, so there the close ones are offered instead.
-- ☁️ **Browser: Nim moves its arms and legs** ([#571](https://github.com/utkarsh5026/aws-analyzer/pull/571), [#572](https://github.com/utkarsh5026/aws-analyzer/pull/572))
-  - Each mood is acted with the whole body and a prop: typing at a desk, a trophy when something worked, a white flag when it failed.
-  - At rest it waters its flower, waves, stretches or dances now and then; with *reduce motion* on it stays still.
-  - Its moods play a few rounds again, where most stopped after one.
 - 📅 **Browser: one time picker on every service** ([#566](https://github.com/utkarsh5026/aws-analyzer/pull/566))
   - The picker of Lambda's logs is now on VPC, API Gateway, Step Functions, messaging, ECS, Redshift, RDS, SageMaker, DynamoDB, Glue, log groups and knowledge base syncs.
   - The lists have it too, and a line opens its page on the same days.
@@ -196,8 +199,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- ⚡ **Lambda: a log search that found many runs no longer miscounts them** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
-  - Runs it hadn't read whole could count as ones that worked, or slip past a `NOT`. The agent now counts only those it read, and says how far back it got.
 - 🛜 **VPC: the command that moves a subnet to another route table works** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - It replaces the route table the subnet has, where AWS refused the one shown before.
 - 📅 **Browser: the log groups' time picker no longer closes as you open it** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
@@ -2727,7 +2728,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.90.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.91.0...HEAD
+[0.91.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.90.0...v0.91.0
 [0.90.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.88.0...v0.89.0
 [0.88.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...v0.88.0
