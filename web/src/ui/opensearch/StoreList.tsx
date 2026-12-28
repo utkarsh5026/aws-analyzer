@@ -22,6 +22,7 @@ import type {
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { askable, listSays } from "../../lib/onScreen";
 import {
   analyzeAddress,
   capacityWords,
@@ -51,6 +52,7 @@ import {
   usedOcus,
 } from "../../lib/storeList";
 import { DOCUMENTS_TAB, INDEXES_TAB, storePage, storePageForAction } from "../../lib/storePage";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
 import {
@@ -449,6 +451,7 @@ interface RowProps {
 function Row({ store, isOpen, arrivingAt, onOpen }: RowProps) {
   return (
     <li
+      {...askable("store", store.name)}
       class={`${FL_ROW}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -704,6 +707,7 @@ export function StoreList({ service }: { service: Service; args: Record<string, 
   const isArriving = useArrival(Boolean(listing));
   const stores = listing?.stores ?? [];
   const shown = useMemo(() => shownStores(stores, { chip, text, sorting }), [stores, chip, text, sorting]);
+  useSays(listSays(stores, "collections and domains"));
   const place = shown.findIndex((store) => store.id === picked);
   const open = shown[place];
   const openTyped = () => {

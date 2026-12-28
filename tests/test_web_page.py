@@ -4758,10 +4758,10 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     page.locator(".aa-ask-agent").click()
 
     drawer = page.locator(".aa-ask")
-    drawer.locator(".aa-ask-chip", has_text="Code tab").wait_for()
-    first_check = drawer.locator(".aa-ask-checks .aa-ask-row").first
-    first_check.wait_for()
-    assert "/explain-code" in first_check.inner_text()
+    expect(drawer.locator(".aa-ask-name")).to_have_text("orders-etl")
+    expect(drawer.locator(".aa-ask-where")).to_have_text("Code")
+    drawer.locator(".aa-ask-checks").click()
+    expect(drawer.locator(".aa-ag-menu li").first).to_contain_text("/explain-code")
     drawer.locator(".aa-ag-input").fill("What does this function do?")
     drawer.locator(".aa-ag-input").press("Enter")
 
@@ -4773,6 +4773,65 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     drawer.get_by_role("button", name="Close").click()
     page.locator(".aa-ask-agent[aria-expanded=false]").wait_for()
     assert drawer.count() == 0
+
+
+def test_every_services_page_has_the_agent_beside_it_saying_what_it_shows(page, served):
+    _forget_sessions()
+    _open(page, served, "#/dynamodb/tables")
+    page.locator(".aa-ask-agent").click()
+
+    drawer = page.locator(".aa-ask")
+    expect(drawer.locator(".aa-ask-name")).to_have_text("Tables")
+    expect(drawer.locator(".aa-ask-says")).to_contain_text("need a look", timeout=20_000)
+    expect(drawer.locator(".aa-ask-limits")).to_contain_text("no tools for this service")
+    expect(drawer.locator(".aa-ask-questions")).to_contain_text("What does this page tell me")
+    names = page.locator(".aa-tl-row .aa-fl-name")
+    assert names.count() and all(box["width"] > 60 for box in (each.bounding_box() for each in names.all()))
+
+    page.evaluate("location.hash = '#/stepfunctions/machines'")
+    expect(drawer.locator(".aa-ask-name")).to_have_text("State machines")
+    page.evaluate("location.hash = '#/'")
+    expect(drawer).to_have_count(0)
+
+
+def test_a_row_pointed_at_goes_with_the_next_question(page, served):
+    _forget_sessions()
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs")
+    page.locator(".aa-ask-agent").click()
+    drawer = page.locator(".aa-ask")
+    runs = page.locator("[data-ask]")
+    runs.first.wait_for(timeout=20_000)
+
+    runs.first.hover()
+    page.locator("button.aa-ask-point").click()
+    expect(drawer.locator(".aa-ask-tag")).to_have_count(1)
+    expect(drawer.locator(".aa-ag-input")).to_be_focused()
+
+    drawer.locator(".aa-ask-pointing").click()
+    runs.nth(1).click()
+    expect(drawer.locator(".aa-ask-tag")).to_have_count(2)
+    drawer.locator(".aa-ask-tag button").first.click()
+    expect(drawer.locator(".aa-ask-tag")).to_have_count(1)
+
+    drawer.locator(".aa-ag-input").fill("What happened here?")
+    drawer.locator(".aa-ag-input").press("Enter")
+    drawer.locator(".aa-ag-answer").first.wait_for()
+    assert _newest_session().answers[-1].focus.value("request_id")
+    expect(drawer.locator(".aa-ask-tag")).to_have_count(0)
+
+
+def test_a_citation_lights_the_row_it_is_about(page, served):
+    _forget_sessions()
+    _open(page, served, "#/lambda_functions")
+    page.locator(".aa-ask-agent").click()
+    drawer = page.locator(".aa-ask")
+    drawer.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours, and why?")
+    drawer.locator(".aa-ag-input").press("Enter")
+    drawer.locator(".aa-ag-answer").first.wait_for()
+    page.locator("[data-ask]", has_text="orders-etl").first.wait_for(timeout=20_000)
+
+    drawer.locator(".aa-ag-cite", has_text="3").first.click()
+    expect(page.locator("[data-ask-lit]")).to_contain_text("orders-etl")
 
 
 def test_an_answer_offers_questions_to_ask_next(page, served):
@@ -5729,8 +5788,7 @@ def test_the_settings_tab_opens_with_what_to_change(page, served):
 
 
 def test_the_agents_tab_card_wears_its_face(page, served):
-    _open(page, served, "#/lambda_functions")
-    page.locator(".aa-ask-agent").click()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
     page.locator(".aa-tabs a", has_text="gent").first.hover()
     expect(page.locator(".aa-tip.aa-tip-on .aa-nim")).to_be_visible()
 

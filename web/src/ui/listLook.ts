@@ -30,9 +30,9 @@ export const FL_LINE = [
   "tw:gap-[4px_8px] tw:[&_>_span_+_span::before]:[content:var(--char-b7)]",
   "tw:[&_>_span_+_span::before]:mr-2 tw:[&_>_span_+_span::before]:text-line-2 tw:[&.aa-bad]:text-bad",
 ].join(" ");
-export const FL_TABLE = ["aa-fl-table tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:overflow-hidden"].join(
-  " ",
-);
+export const FL_TABLE = [
+  "aa-fl-table tw:@container tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:overflow-hidden",
+].join(" ");
 export const FL_HEAD = [
   "aa-fl-head tw:grid tw:items-center tw:gap-3.5 tw:px-4.5",
   "tw:grid-cols-[minmax(0,1fr)_9.5em_4.6em_4.4em_4.8em_5.4em]",

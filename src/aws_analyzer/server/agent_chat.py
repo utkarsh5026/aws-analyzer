@@ -23,6 +23,7 @@ View command names as the page's own command page (`call_link`).
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 import threading
 from typing import Any, Callable
@@ -46,6 +47,8 @@ _VIEW_CALL_END = "()."
 FOCUS_PARTS_MOST = 12
 FOCUS_VALUE_MOST = 600
 FOCUS_TEXT_MOST = 160
+FOCUS_SAYS_MOST = 1200
+BAD_TONE = "bad"
 FOCUS_NAME = r"^[a-z][a-z0-9_]{0,31}$"
 
 FOCUS_SERVICE_OF: dict[str, str] = {
@@ -53,6 +56,19 @@ FOCUS_SERVICE_OF: dict[str, str] = {
     "s3": "s3",
     "bedrock_kb": "bedrock_kb",
     "stepfunctions": "stepfunctions",
+    "apigateway": "apigateway",
+    "sagemaker_env": "sagemaker",
+    "dynamodb": "dynamodb",
+    "opensearch": "opensearch",
+    "messaging": "messaging",
+    "vpc": "vpc",
+    "athena": "athena",
+    "cloudwatch_logs": "cloudwatch_logs",
+    "ecs": "ecs",
+    "glue": "glue",
+    "iam": "iam",
+    "rds": "rds",
+    "redshift": "redshift",
 }
 
 FOCUS_PLACES: dict[str, str] = {
@@ -60,6 +76,19 @@ FOCUS_PLACES: dict[str, str] = {
     "s3": "the S3 page in aws-analyzer's browser tab",
     "bedrock_kb": "the knowledge base's page in aws-analyzer's browser tab",
     "stepfunctions": "the Step Functions page in aws-analyzer's browser tab",
+    "apigateway": "the API Gateway page in aws-analyzer's browser tab",
+    "sagemaker": "the SageMaker page in aws-analyzer's browser tab",
+    "dynamodb": "the DynamoDB page in aws-analyzer's browser tab",
+    "opensearch": "the OpenSearch page in aws-analyzer's browser tab",
+    "messaging": "the SQS, SNS and EventBridge page in aws-analyzer's browser tab",
+    "vpc": "the VPC page in aws-analyzer's browser tab",
+    "athena": "the Athena and Glue Data Catalog page in aws-analyzer's browser tab",
+    "cloudwatch_logs": "the CloudWatch Logs page in aws-analyzer's browser tab",
+    "ecs": "the ECS page in aws-analyzer's browser tab",
+    "glue": "the Glue jobs page in aws-analyzer's browser tab",
+    "iam": "the IAM roles page in aws-analyzer's browser tab",
+    "rds": "the RDS and Aurora page in aws-analyzer's browser tab",
+    "redshift": "the Redshift page in aws-analyzer's browser tab",
 }
 
 TOOLKIT_OF: dict[str, str] = {
@@ -487,16 +516,19 @@ class AgentChats:
             raise CantAsk(str(hint)) from hint
         return {"service": toolkit, "target": target.strip()} if asked is not None else {}
 
-    @staticmethod
-    def focus(focus: Any) -> dict[str, Any]:
+    def focus(self, focus: Any, *, is_bad: bool = False) -> dict[str, Any]:
         """
         A page's focus as the drawer shows it: its chips, the line the model is told, and the questions worth asking
-        about it (worked out by rules, so asking costs nothing).
+        about it (worked out by rules, so asking costs nothing), led by what's wrong when the page says something is.
+        reads is whether the agent has tools for the page's service: without them it's only asked about what the page
+        says, since that's all it has.
         """
         from ..agent.prompt import looking_at
         from ..agent.window.drawer import focus_questions
 
-        return {"chips": focus.chips(), "told": looking_at(focus), "questions": focus_questions(focus)}
+        reads = any(toolkit.name == focus.service for toolkit in self.view.core.toolkits)
+        shown = focus if reads else dataclasses.replace(focus, service="")
+        return {"chips": focus.chips(), "told": looking_at(focus), "questions": focus_questions(shown, is_bad=is_bad), "reads": reads}
 
     def use_model(self, provider: str, model: str, **given: str) -> dict[str, Any]:
         """
@@ -529,13 +561,16 @@ class FocusPartRequest(BaseModel):
 class FocusRequest(BaseModel):
     """
     What a page shows, as the agent's Focus has it: the page's service (a catalog key), what it's on ('function',
-    'errors', 'code', 'folder', 'file', ...), the region and its parts.
+    'errors', 'code', 'folder', 'file', ...), the region, its parts, and what the page itself says about it (its
+    verdict, in its own words) with that verdict's tone ('bad', 'warn', 'ok').
     """
 
     service: str
     kind: str
     region: str = ""
     parts: list[FocusPartRequest] = []
+    says: str = ""
+    tone: str = ""
 
 
 def page_focus(asked: FocusRequest | None) -> Any:
@@ -562,7 +597,7 @@ def page_focus(asked: FocusRequest | None) -> Any:
     parts = tuple(FocusPart(part.key, part.value[:FOCUS_VALUE_MOST], (part.text or part.value)[:FOCUS_TEXT_MOST])
                   for part in asked.parts)
     return Focus(service, asked.kind, region=asked.region[:FOCUS_TEXT_MOST], parts=parts,
-                 place=FOCUS_PLACES[service])
+                 place=FOCUS_PLACES[service], says=asked.says[:FOCUS_SAYS_MOST])
 
 
 class ModelRequest(BaseModel):
@@ -611,7 +646,7 @@ def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[...,
 
     @app.post("/api/agent/focus", dependencies=[Depends(check_token)])
     def focus(asked: FocusRequest) -> dict[str, Any]:
-        return _or_refused(lambda: chats.focus(page_focus(asked)))
+        return _or_refused(lambda: chats.focus(page_focus(asked), is_bad=asked.tone == BAD_TONE))
 
     @app.get("/api/agent/commands", dependencies=[Depends(check_token)])
     def commands() -> dict[str, Any]:

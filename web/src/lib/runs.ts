@@ -13,7 +13,7 @@ export interface RunChip {
   keeps: (run: RunInfo) => boolean;
 }
 
-const FAILING = new Set(["failed", "timeout"]);
+export const FAILING = new Set(["failed", "timeout"]);
 const MS_PER_SECOND = 1000;
 const SECONDS_SHOWN_FROM_MS = 1000;
 

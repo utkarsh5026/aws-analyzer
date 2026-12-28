@@ -13,6 +13,7 @@ import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { askedDays, type DayWindow, lastDays, windowKey } from "../../lib/dayWindow";
+import { askable, listSays } from "../../lib/onScreen";
 import {
   DAY_LIMITS,
   kindWords,
@@ -44,6 +45,7 @@ import {
   waitingTone,
 } from "../../lib/redshiftList";
 import { routeFor } from "../../lib/route";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -414,6 +416,7 @@ function Row({ item, hasUsage, arrivingAt }: RowProps) {
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
+      {...askable("warehouse", item.ref)}
       class={`${RL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -462,6 +465,7 @@ function WarehouseTable({ listing }: { listing: Listing }) {
   const isArriving = useArrival(true);
   const { warehouses } = listing;
   const shown = useMemo(() => shownWarehouses(warehouses, { chip, text, sorting }), [warehouses, chip, text, sorting]);
+  useSays(listSays(warehouses, "warehouses"));
   const hasUsage = listing.steps.includes("usage");
   if (!warehouses.length) return <div class={FL_EMPTY}>{emptyWords(listing, "")}</div>;
   return (

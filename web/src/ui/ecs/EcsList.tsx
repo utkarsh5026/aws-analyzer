@@ -36,7 +36,9 @@ import {
   tookWords,
   totalCost,
 } from "../../lib/ecsList";
+import { askable, listSays } from "../../lib/onScreen";
 import { routeFor } from "../../lib/route";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -72,8 +74,12 @@ import { TaskRow } from "./TaskRow";
 const kept = new Map<string, Listing>();
 
 /** The list's six columns: the service, its status, its tasks, CPU, memory and the cost. */
-const EL_GRID =
-  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_13em_10.5em_7em_7em_5.5em]";
+const EL_GRID = [
+  "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_13em_10.5em_7em_7em_5.5em]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_12em_9em_7em_5.5em]",
+  "tw:@max-[940px]:[&:has(.aa-fl-open)>:nth-child(5)]:hidden",
+  "tw:@max-[940px]:[&:not(:has(.aa-fl-open))>:nth-child(4)]:hidden",
+].join(" ");
 const EL_HEAD = `aa-el-head ${EL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const EL_ROW = [
   `aa-el-row ${EL_GRID} tw:relative tw:min-h-17 tw:py-2 tw:border-t tw:border-t-line`,
@@ -399,6 +405,7 @@ function Row({ item, hasUsage, arrivingAt }: RowProps) {
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
+      {...askable("service", item.ref)}
       class={`${EL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -473,6 +480,7 @@ function ServiceTable({ listing }: { listing: Listing }) {
   const isArriving = useArrival(true);
   const { services } = listing;
   const shown = useMemo(() => shownServices(services, { chip, text, sorting }), [services, chip, text, sorting]);
+  useSays(listSays(services, "services"));
   const hasUsage = listing.steps.includes("usage");
   if (!services.length) return <div class={FL_EMPTY}>{emptyWords(listing, "")}</div>;
   return (

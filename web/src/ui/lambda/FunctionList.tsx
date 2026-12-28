@@ -68,11 +68,13 @@ import {
   stepLines,
   tookWords,
 } from "../../lib/functionList";
+import { askable, listSays } from "../../lib/onScreen";
 import { functionPage, pageForAction } from "../../lib/pages";
 import { readPasted } from "../../lib/pasted";
 import { regionWords } from "../../lib/regions";
 import { parseRoute } from "../../lib/route";
 import { catalog, openInCodeEditor } from "../../state";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -584,6 +586,7 @@ function Row({ fn, isMulti, isOpen, arrivingAt, onOpen, isTicked, onTick }: RowP
   const tone = errorTone(fn);
   return (
     <li
+      {...askable("function", fn.name)}
       class={`${FL_ROW} ${TICKING} ${ROOM_TO_TICK}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -843,6 +846,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const isArriving = useArrival(Boolean(listing));
   const functions = listing?.functions ?? [];
   const shown = useMemo(() => shownFunctions(functions, { chip, text, sorting }), [functions, chip, text, sorting]);
+  useSays(listSays(functions, "functions"));
   const place = shown.findIndex((fn) => fn.arn === picked);
   const open = shown[place];
   const isMulti = region === EVERY_REGION;

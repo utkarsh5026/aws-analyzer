@@ -13,6 +13,7 @@ import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { askedDays, type DayWindow, lastDays, windowKey } from "../../lib/dayWindow";
+import { askable, listSays } from "../../lib/onScreen";
 import { DATABASE_LIST_PAGE, DAY_LIMITS, databasePage, RDS } from "../../lib/rds";
 import {
   chipCounts,
@@ -35,6 +36,7 @@ import {
 } from "../../lib/rdsList";
 import { shareWords } from "../../lib/redshift";
 import { routeFor } from "../../lib/route";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -70,8 +72,12 @@ import { RunningOut } from "./RunningOut";
 const kept = new Map<string, Listing>();
 
 /** The list's columns: the database, its status, how much of each limit it uses, and the cost. */
-const DL_GRID =
-  "tw:grid tw:items-center tw:gap-x-5 tw:px-5 tw:text-[.88rem] tw:grid-cols-[minmax(0,1fr)_11.5rem_repeat(5,5rem)_4.5rem]";
+const DL_GRID = [
+  "tw:grid tw:items-center tw:gap-x-5 tw:px-5 tw:text-[.88rem] tw:grid-cols-[minmax(0,1fr)_11.5rem_repeat(5,5rem)_4.5rem]",
+  "tw:@max-[940px]:grid-cols-[minmax(0,1fr)_10.5rem_repeat(4,4.7rem)_4.5rem]",
+  "tw:@max-[940px]:[&:has(.aa-fl-open)>:nth-child(8)]:hidden",
+  "tw:@max-[940px]:[&:not(:has(.aa-fl-open))>:nth-child(7)]:hidden",
+].join(" ");
 const DL_HEAD = `aa-dbl-head ${DL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const DL_ROW = [
   `aa-dbl-row ${DL_GRID} tw:relative tw:min-h-19 tw:py-2 tw:border-t tw:border-t-line`,
@@ -364,6 +370,7 @@ function Row({ item, hasUsage, arrivingAt }: RowProps) {
   const waiting = <span class={`${SKEL} ${SHEEN}`} />;
   return (
     <li
+      {...askable("database", item.ref)}
       class={`${DL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -404,6 +411,7 @@ function DatabaseTable({ listing }: { listing: Listing }) {
   const isArriving = useArrival(true);
   const { databases } = listing;
   const shown = useMemo(() => shownDatabases(databases, { chip, text, sorting }), [databases, chip, text, sorting]);
+  useSays(listSays(databases, "databases"));
   const hasUsage = listing.steps.includes("usage");
   if (!databases.length) return <div class={FL_EMPTY}>{emptyWords(listing, "")}</div>;
   return (

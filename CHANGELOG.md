@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: ask the agent beside every page**
+  - *Ask the agent* opens a panel on the right on every service's pages and lists. It starts with what the page says and questions about it.
+  - Rest the pointer on a run, an execution or a line in a list and click *Ask about this*, and your next question is about that row.
+  - Click a number in the answer, and the row it's about lights up on the page.
 - 🔔 **Browser: open something running, move on, and be told when it's done** ([#593](https://github.com/utkarsh5026/aws-analyzer/pull/593))
   - Works by itself for Step Functions executions, knowledge base syncs, Glue runs, SageMaker training jobs and pipeline runs, and ECS deployments, whoever started them.
   - It goes on with the page closed and after a restart of `aws-analyzer serve`, and the page reads itself again if you stayed.

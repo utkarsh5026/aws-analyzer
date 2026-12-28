@@ -51,8 +51,10 @@ import {
   typeWord,
 } from "../../lib/machineList";
 import { MACHINES_PAGE, machinePage, machinePageForAction, STEPFUNCTIONS } from "../../lib/machinePage";
+import { askable, listSays } from "../../lib/onScreen";
 import { functionPage } from "../../lib/pages";
 import { routeFor } from "../../lib/route";
+import { useSays } from "../agent/onScreen";
 import { Crumbs } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
@@ -470,6 +472,7 @@ function Row({ machine, isOpen, arrivingAt, onOpen }: RowProps) {
   const tone = failureTone(machine);
   return (
     <li
+      {...askable("state machine", machine.name, { key: "state_machine" })}
       class={`${FL_ROW}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -726,6 +729,7 @@ export function MachineList({ service, args }: { service: Service; args: Record<
   const isArriving = useArrival(Boolean(listing));
   const machines = listing?.machines ?? [];
   const shown = useMemo(() => shownMachines(machines, { chip, text, sorting }), [machines, chip, text, sorting]);
+  useSays(listSays(machines, "state machines"));
   const place = shown.findIndex((machine) => machine.arn === picked);
   const open = shown[place];
   const isReading = Boolean(reading.step) && !reading.error;

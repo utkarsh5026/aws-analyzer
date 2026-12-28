@@ -6,6 +6,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { AgentCall } from "../../api/agent";
 import { callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { queueWords, sessionAddress } from "../../lib/agentSessions";
 import { artifactRequest } from "../../lib/artifacts";
@@ -43,21 +44,24 @@ interface TalkProps {
   chips: string[];
   next: ReturnType<typeof useFollowUps>;
   onPutInBox: (question: string) => void;
+  /** Hears the call a citation opens, null when it's folded again. */
+  onCite?: (call: AgentCall | null) => void;
   start: ComponentChildren;
   more?: ComponentChildren;
 }
 
-export function Talk({ conversation, ahead, ask, chips, next, onPutInBox, start, more }: TalkProps) {
+export function Talk({ conversation, ahead, ask, chips, next, onPutInBox, onCite, start, more }: TalkProps) {
   const { setup, problem, turns, fresh, asking, watched, notes, unanswered } = conversation;
   const [picked, setPicked] = useState(0);
   const end = useRef<HTMLDivElement>(null);
-  const cite = useCallback((ref: number) => setPicked((now) => (now === ref ? 0 : ref)), []);
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
+  const cite = useCallback((ref: number) => setPicked((now) => (now === ref ? 0 : ref)), []);
 
   useEffect(() => {
     setPicked(0);
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns.length, Boolean(asking)]);
+  useEffect(() => onCite?.(calls.get(picked) ?? null), [picked]);
 
   if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
   if (!setup || conversation.isOpening) return <p class={LOADING}>Opening the agent…</p>;

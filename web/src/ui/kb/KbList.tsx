@@ -44,6 +44,8 @@ import {
   tookWords,
 } from "../../lib/kbList";
 import { FILES_TAB, kbChatPage, kbPage, kbPageForAction } from "../../lib/kbPages";
+import { askable, listSays } from "../../lib/onScreen";
+import { useSays } from "../agent/onScreen";
 import { BedrockTabs } from "../bedrock/BedrockTabs";
 import { Icon } from "../Icon";
 import {
@@ -433,6 +435,7 @@ function Row({ kb, isOpen, arrivingAt, onOpen }: RowProps) {
   const syncFailed = kb.last_sync_status === "FAILED";
   return (
     <li
+      {...askable("knowledge base", kb.name, { key: "knowledge_base" })}
       class={`${FL_ROW}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
@@ -665,6 +668,7 @@ export function KbList(_: { service: Service; args: Record<string, string> }) {
   const isArriving = useArrival(Boolean(listing));
   const kbs = listing?.kbs ?? [];
   const shown = useMemo(() => shownKbs(kbs, { chip, text, sorting }), [kbs, chip, text, sorting]);
+  useSays(listSays(kbs, "knowledge bases"));
   const place = shown.findIndex((kb) => kb.id === picked);
   const open = shown[place];
   const isReading = Boolean(reading.step) && !reading.error;

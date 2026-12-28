@@ -38,7 +38,8 @@ class Focus:
     is on (each window's `focus` property lists its kinds: 'errors', 'run', 'folder', 'file', ...), region and the
     time range (since, until) when it shows one, and parts the rest, in the order a person would say them: the
     function or folder first, then the tab, the range and what's picked or searched for. place names where it's
-    shown when that isn't the service's explorer window ('the Lambda function page in the browser'), '' otherwise.
+    shown when that isn't the service's explorer window ('the Lambda function page in the browser'), '' otherwise. says
+    is what the page itself says about it, in its own words ('3 of its 40 runs failed.'), '' when it says nothing.
     """
 
     service: str
@@ -48,6 +49,7 @@ class Focus:
     until: datetime | None = None
     parts: tuple[FocusPart, ...] = ()
     place: str = ""
+    says: str = ""
 
     def value(self, key: str) -> str:
         """

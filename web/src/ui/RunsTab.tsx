@@ -26,6 +26,7 @@ import { CopyButton } from "../blocks/actions";
 import { leftOutWords, resumeAddress } from "../lib/following";
 import { agoText } from "../lib/live";
 import { readsAsRequest } from "../lib/logAsk";
+import { askable, runsSays } from "../lib/onScreen";
 import { functionPage, LOGS_TAB } from "../lib/pages";
 import { runPage } from "../lib/runPage";
 import {
@@ -45,6 +46,7 @@ import {
   withField,
 } from "../lib/runs";
 import { dayWords, describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
+import { useSays } from "./agent/onScreen";
 import { Icon } from "./Icon";
 import { AskButton, AskProblem, askedFor, LeftOut, type LogAsker, ReadAs, useAskLogs } from "./lambda/AskLogs";
 import { RunLog } from "./lambda/RunLog";
@@ -499,7 +501,10 @@ function RunValues({ run }: { run: RunInfo }) {
 function RunRow({ run, isOpen, isNew, isAsked, pageAddress, onToggle }: RunRowProps) {
   const classes = `${RUN_ROW}${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
   return (
-    <li class={isOpen ? `${RUN_ITEM} aa-open` : RUN_ITEM}>
+    <li
+      {...askable("run", run.request_id, { key: "request_id", text: `run at ${clock(run.start)}` })}
+      class={isOpen ? `${RUN_ITEM} aa-open` : RUN_ITEM}
+    >
       <button type="button" class={classes} aria-expanded={isOpen} onClick={onToggle}>
         <Icon of={ChevronRight} />
         <span class="aa-run-when tw:text-muted">{clock(run.start)}</span>
@@ -671,6 +676,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const latest = useMemo(() => (liveWhy ? read : mergeRuns(read, live.runs)), [page, live.runs, liveWhy]);
   const paused = usePaused(latest, (run) => run.key, isLive, address);
   const runs = paused.shown;
+  useSays(page ? runsSays(runs) : null);
   const readKeys = new Set(read.map((run) => run.key));
   const groups = page?.groups ?? [];
   const fields = page?.fields ?? [];
