@@ -12,7 +12,7 @@
  * reads nothing new from AWS.
  */
 
-import { Maximize2, Search, WrapText } from "lucide-preact";
+import { Maximize2, Plus, Search, WrapText } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodePage, MarksPage, PackageLayout, PageFile } from "../../api/code";
 import { CopyButton } from "../../blocks/actions";
@@ -24,6 +24,7 @@ import { languageOf } from "../../lib/codeTree";
 import { actionLabel } from "../../lib/overview";
 import { LAMBDA, pageForAction } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
+import { editorTab, openInCodeEditor } from "../../state";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble, Trouble } from "../nim/Said";
@@ -209,6 +210,17 @@ function FileView({ name, args, page, marks }: FileViewProps) {
             </>
           ) : null}
           <CopyButton text={cell} label="Copy as cell" />
+          {editorTab() ? (
+            <button
+              type="button"
+              class={CODE_TOOL}
+              title="Opens it in the code editor's tab, with the functions there"
+              onClick={() => openInCodeEditor({ with: name, fn: name, file })}
+            >
+              <Icon of={Plus} />
+              Add to the code editor
+            </button>
+          ) : null}
           <a class={CODE_OPEN} href={editorRoute}>
             <Icon of={Maximize2} />
             Open in editor

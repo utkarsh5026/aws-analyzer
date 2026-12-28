@@ -220,7 +220,8 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 etl.py on line 22, with db.py beside it and the package's files on the left.
 { .muted }
 
-- **Add a function** (Ctrl O, or the + after the tabs) opens another function's code here too, up to 8. Type part of its name, or paste its ARN or console link. Enter opens it, Ctrl Enter opens it beside, and Shift Enter adds it and lets you pick the next.
+- **Add a function** (Ctrl O, or the + after the tabs) reads another function's code beside this one, up to 12. Type part of its name, or paste its ARN or console link. Enter opens it, Ctrl Enter opens it beside, and Shift Enter adds it and lets you pick the next.
+- **The code editor's own tab** opens with the second function, beside Home and your other tabs. Every function you add from then on joins it, and leaving the tab keeps its files open. You can also tick functions in the Functions list and pick **Open in the code editor**.
 - **Go to** (Ctrl P) finds a file by part of its name, in every function open: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
 - **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
 - **Find** (Ctrl F) says which match you're on and of how many, and shows the first one as you type. Enter goes to the next, Shift Enter to the one before. The three buttons in the box match case, whole words or a regular expression.
@@ -229,10 +230,10 @@ etl.py on line 22, with db.py beside it and the package's files on the left.
 - **Every command** is in the list that Ctrl Shift P opens. Point at a theme there to try it.
 - **The rail on the left** switches between the files, the search, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look. Ctrl B folds the panel beside it; drag its edge to make it wider.
 - **Where you are**: the path above the code names the function, loops and conditions the cursor's line is inside, and a function's first line stays at the top as you scroll through it. The strip on the right is the whole file in small; click it to go there.
-- **Esc** closes Go to, then what the agent has open, then a name's panel, then the editor. What's open is in the address too (`editor=1`, `beside=`, and `with=` for the other functions), so a link opens the same view.
+- **Esc** closes Go to, then what the agent has open, then a name's panel, then the full-window editor. The Code editor tab closes with its ✕ instead, so Esc never loses what you have open. What's open is in the address, so a link opens the same view.
 
-![orders-etl and support-agent-actions open in one editor: a tree of files each on the left under Add a function, etl.py and actions.py side by side, each tab saying whose file it is, in the Dark Modern theme](../images/browser-code-functions-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![orders-etl and support-agent-actions open in one editor: a tree of files each on the left under Add a function, etl.py and actions.py side by side, each tab saying whose file it is, in the Dark Modern theme](../images/browser-code-functions-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The Code editor tab, with 2 functions open, orders-etl and support-agent-actions, under the row of tabs: a tree of files each on the left under Add a function, etl.py and actions.py side by side, each tab saying whose file it is, in the Dark Modern theme](../images/browser-code-functions-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Code editor tab, with 2 functions open, orders-etl and support-agent-actions, under the row of tabs: a tree of files each on the left under Add a function, etl.py and actions.py side by side, each tab saying whose file it is, in the Dark Modern theme](../images/browser-code-functions-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 Two functions side by side, in the Dark Modern theme.
 { .muted }

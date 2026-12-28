@@ -12,7 +12,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Resource, ResourceIndex } from "../../api/types";
 import { readGoTo } from "../../lib/codeEditor";
-import { findEverywhere, functionAsked, MOST_FUNCTIONS, relatedFirst } from "../../lib/codeWorkspace";
+import { findEverywhere, functionAsked, functionLabel, MOST_FUNCTIONS, relatedFirst } from "../../lib/codeWorkspace";
 import { EDITOR_THEMES } from "../../lib/editorTheme";
 import { LAMBDA } from "../../lib/pages";
 import { rankResources } from "../../lib/search";
@@ -95,8 +95,12 @@ interface PaletteProps {
   onAdd: (of: string, isBeside: boolean) => void;
   /** Opens a function's files without showing one. */
   onKeep: (of: string) => void;
+  /** What adding a function does here, said under the list; '' when there's nothing to say. */
+  note: string;
   onClose: () => void;
 }
+
+const NOTE = "aa-goto-note tw:m-0 tw:py-2 tw:px-3.5 tw:border-t tw:border-t-line tw:text-ink tw:text-[.8rem]";
 
 const FILE_KEYS = "Enter opens · Ctrl Enter opens beside · > for commands · Ctrl O adds a function";
 const FILE_HINT = "Go to a file, or parse.py:12, or :40 for a line";
@@ -144,7 +148,7 @@ function foundFiles(props: PaletteProps, names: FunctionNames, text: string): Fo
     icon: FileText,
     label: baseName(path),
     detail: path.includes("/") ? path : "",
-    tail: [kind === "library" ? "library" : "", open.length > 1 ? of : ""].filter(Boolean).join(" · "),
+    tail: [kind === "library" ? "library" : "", open.length > 1 ? functionLabel(of) : ""].filter(Boolean).join(" · "),
     run: (isBeside: boolean) => onOpen(of, path, line, isBeside),
   }));
   const items = [...files, ...offeredFunctions(props, names, query)];
@@ -251,7 +255,7 @@ function ItemLine({ item, isOn, onPick }: { item: Item; isOn: boolean; onPick: (
 }
 
 export function CodePalette(props: PaletteProps) {
-  const { start, onClose } = props;
+  const { start, note, onClose } = props;
   const [text, setText] = useState(start);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -312,6 +316,7 @@ export function CodePalette(props: PaletteProps) {
         ))}
         {items.length ? null : <li class={`${QUIET} aa-goto-none tw:py-2 tw:px-2.5`}>{none}</li>}
       </ul>
+      {isFunctions && note ? <p class={NOTE}>{note}</p> : null}
       <p class={`aa-goto-help tw:m-0 tw:pt-1.5 tw:px-3.5 tw:pb-2.5 tw:[&]:text-[.74rem] ${QUIET}`}>{help}</p>
     </div>
   );

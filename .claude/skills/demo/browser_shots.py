@@ -368,7 +368,8 @@ FIGURES = (
     Figure("cost", f"{FN}?tab=cost&memory=256", (scroll_to("text=With more or less memory", 420),)),
     Figure("code", f"{FN}?tab=code&q=environ&file=etl.py&line=19", (scroll_to(".cm-editor", 230),)),
     Figure("code-editor", f"{FN}?tab=code&file=etl.py&line=22&editor=1&beside=db.py"),
-    Figure("code-functions", f"{FN}?tab=code&file=etl.py&editor=1&besidefn=support-agent-actions", (_dark_modern,)),
+    Figure("code-functions", "#/lambda_functions/editor?with=orders-etl,support-agent-actions&fn=orders-etl"
+           "&file=etl.py&besidefn=support-agent-actions", (_dark_modern,)),
     Figure("changes", f"{FN}?tab=changes"),
     Figure("changes-code", f"{FN}?tab=changes&file=etl.py", (scroll_to("text=Open in Code", 130),)),
     Figure("invoke", f"{FN}?tab=invoke", (_invoke_three,), height=1160),

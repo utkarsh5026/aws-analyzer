@@ -15,6 +15,7 @@ import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { type ChatLook, chatLookFrom } from "./lib/codeChat";
 import { type CodeLook, codeLookFrom } from "./lib/codeLook";
+import { isWorkspace, joinWorkspace, workspaceRoute } from "./lib/codeWorkspace";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
 import { parseRoute } from "./lib/route";
@@ -22,9 +23,11 @@ import { schemeFrom } from "./lib/scheme";
 import { otherPlace, type SidePlace, sidePlaceFrom } from "./lib/sidePlace";
 import {
   afterNavigation,
+  closeTab,
   duplicateTab,
   type IsKept,
   normalHash,
+  showInItsTab,
   shownHash,
   showTab,
   type Tabs,
@@ -227,6 +230,44 @@ export function openAgent(target: string) {
   location.hash = target;
 }
 
+function isEditorTab(target: string): boolean {
+  return isWorkspace(parseRoute(target));
+}
+
+/** The options of the code editor's tab, or null when it isn't open. */
+export function editorTab(): Record<string, string> | null {
+  const at = tabs.value.hashes.find(isEditorTab);
+  return at ? parseRoute(at).args : null;
+}
+
+/**
+ * Opens functions in the code editor's one tab, beside the ones it has. With `stays`, they come from the tab shown,
+ * which goes to that address instead, in the browser's history too.
+ */
+export function openInCodeEditor(incoming: Record<string, string>, stays = "") {
+  const before = editorTab();
+  const target = workspaceRoute(before ? joinWorkspace(before, incoming) : incoming);
+  if (stays) history.replaceState(null, "", stays);
+  changeTabs((now) => showInItsTab(now, target, isEditorTab, stays, isTabKept));
+}
+
+/** Closes the tab shown. */
+export function closeShownTab() {
+  changeTabs((now) => closeTab(now, now.active));
+}
+
+const EDITOR_FILES_KEY = "aa-editor-files";
+
+/** The files the code editor had as tabs, by lib/codeWorkspace.ts's keys. */
+export function editorFiles(): string[] {
+  const files = (kept(EDITOR_FILES_KEY) ?? "").split("\n");
+  return files.filter(Boolean);
+}
+
+export function keepEditorFiles(files: string[]) {
+  keep(EDITOR_FILES_KEY, files.join("\n"));
+}
+
 /** Puts the tabs as `change` makes them (closing one, others, a service's...), showing the tab it leaves open. */
 export function changeTabs(change: (tabs: Tabs) => Tabs) {
   const next = change(tabs.value);
@@ -358,6 +399,7 @@ addEventListener("hashchange", (event) => {
     addressesSet.shift();
     return;
   }
-  setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab, isTabKept));
+  const isLeavingEditor = isEditorTab(shownHash(tabs.value)) && !isEditorTab(hash.value);
+  setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab || isLeavingEditor, isTabKept));
   nextIsNewTab = false;
 });

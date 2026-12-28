@@ -1,17 +1,34 @@
 /**
  * The functions the full-window code editor has open and which of them each address option is about, the pure side of
- * reading several functions' code at once. The page is one function's; `with=` lists the others open beside it, `fn=`
- * is the one whose file is in front, `besidefn=` the one whose file is beside it and `symbolfn=` the one whose name is
- * looked up, each left out when it's the page's own. A tab is '<function>/<path>': a function's name has no '/', so two
+ * reading several functions' code at once. A function's own page has one open; a second one takes them both to the code
+ * editor's own page (`#/lambda_functions/editor`), which is no function's, so its `name` is '' here. There `with=`
+ * lists the functions open, `fn=` is the one whose file is in front, `besidefn=` the one whose file is beside it and
+ * `symbolfn=` the one whose name is looked up, each left out when it's the page's own. A tab is '<function>/<path>': a function's name has no '/', so two
  * functions' lambda_function.py are two tabs.
  */
 
 import type { PageFile } from "../api/code";
 import { findFiles } from "./codeEditor";
+import { LAMBDA } from "./pages";
+import { type Route, routeFor } from "./route";
 
-export const MOST_FUNCTIONS = 8;
+export const MOST_FUNCTIONS = 12;
+/** The address's command part of the code editor's own page. */
+export const EDITOR_PAGE = "editor";
+/** The name the editor goes by on its own page: no function's. */
+export const NO_FUNCTION = "";
 
 type Args = Record<string, string>;
+
+/** The code editor's own page, with the functions and files its options name. */
+export function workspaceRoute(args: Args = {}): string {
+  return routeFor(LAMBDA, EDITOR_PAGE, args);
+}
+
+/** Whether an address is the code editor's own page. */
+export function isWorkspace(route: Route): boolean {
+  return route.service === LAMBDA && route.command === EDITOR_PAGE;
+}
 
 /** A file of one of the functions open. */
 export interface OpenFile {
@@ -26,7 +43,7 @@ export function functionOption(name: string, of: string): string {
 
 /** The function whose file is in front. */
 export function shownFunction(name: string, args: Args): string {
-  return args.fn || name;
+  return args.fn || name || (functionsOpen(name, args)[0] ?? "");
 }
 
 /** The function whose file is beside it, '' when nothing is; with no file named, it's the one its handler is in. */
@@ -35,28 +52,63 @@ export function besideFunction(name: string, args: Args): string {
   return args.beside ? name : "";
 }
 
-/** The functions open, the page's own first, each once: a link that names a file of another opens that one too. */
+/** The functions open, the page's own first when it has one, each once: a link that names a file of another opens that one too. */
 export function functionsOpen(name: string, args: Args): string[] {
   const listed = (args.with ?? "").split(",").map((each) => each.trim());
   const named = [args.fn, args.besidefn, args.symbolfn];
   const others = [...listed, ...named].filter((each): each is string => Boolean(each) && each !== name);
-  return [name, ...new Set(others)].slice(0, MOST_FUNCTIONS);
+  return [name, ...new Set(others)].filter(Boolean).slice(0, MOST_FUNCTIONS);
+}
+
+function othersOpen(name: string, args: Args): string[] {
+  return functionsOpen(name, args).filter((of) => of !== name);
 }
 
 /** What the address's with= becomes once `of` is open too. */
 export function withFunction(name: string, args: Args, of: string): string {
-  const others = functionsOpen(name, args).slice(1);
+  const others = othersOpen(name, args);
   return of === name || others.includes(of) ? others.join(",") : [...others, of].join(",");
 }
 
 /** The address's changes that close a function: its file in front or beside goes, the others stay. */
 export function withoutFunction(name: string, args: Args, of: string): Args {
-  const left = functionsOpen(name, args).slice(1);
-  const change: Args = { with: left.filter((each) => each !== of).join(",") };
-  if (args.fn === of) Object.assign(change, { fn: "", file: "", line: "" });
+  const left = othersOpen(name, args).filter((each) => each !== of);
+  const change: Args = { with: left.join(",") };
+  if (shownFunction(name, args) === of) Object.assign(change, { fn: "", file: "", line: "" });
   if (args.besidefn === of) Object.assign(change, { besidefn: "", beside: "" });
   if (args.symbolfn === of) Object.assign(change, { symbolfn: "", symbol: "" });
   return change;
+}
+
+/** What a function's page shows in its editor, as the options of the code editor's own page. */
+export function asWorkspace(name: string, args: Args): Args {
+  const { tab, editor, ...kept } = args;
+  const change: Args = { with: functionsOpen(name, args).join(","), fn: shownFunction(name, args) };
+  const beside = besideFunction(name, args);
+  if (beside) change.besidefn = beside;
+  if (args.symbol) change.symbolfn = args.symbolfn || name;
+  return { ...kept, ...change };
+}
+
+/**
+ * The code editor's options once what `incoming` names is open in it too, with its file in front. Past MOST_FUNCTIONS
+ * the ones opened first make room.
+ */
+export function joinWorkspace(before: Args, incoming: Args): Args {
+  const added = functionsOpen(NO_FUNCTION, incoming);
+  const already = functionsOpen(NO_FUNCTION, before);
+  const every = [...already, ...added.filter((of) => !already.includes(of))];
+  const leaving = every.filter((of) => !added.includes(of)).slice(0, Math.max(0, every.length - MOST_FUNCTIONS));
+  const open = every.filter((of) => !leaving.includes(of)).join(",");
+  if (!incoming.fn) return { ...before, with: open };
+  const { symbol, symbolfn, line, file, ...rest } = before;
+  const isBesideKept = !rest.besidefn || open.split(",").includes(rest.besidefn);
+  return { ...rest, ...(isBesideKept ? {} : { beside: "", besidefn: "" }), ...incoming, with: open };
+}
+
+/** The tabs kept that are still of a function open. */
+export function tabsOfOpen(tabs: string[], open: string[]): string[] {
+  return tabs.filter((tab) => open.includes(readTab(tab).of));
 }
 
 /** A tab's key, '' for a file that isn't known yet. */
@@ -70,9 +122,9 @@ export function readTab(key: string): OpenFile {
   return { of: key.slice(0, at), file: key.slice(at + 1) };
 }
 
-/** The tabs without a function's. */
-export function withoutTabsOf(tabs: string[], of: string): string[] {
-  return tabs.filter((tab) => readTab(tab).of !== of);
+/** What a function is called on screen: its name, also when it's kept by its ARN (one of another region). */
+export function functionLabel(of: string): string {
+  return functionAsked(of);
 }
 
 /** A file a Go to box finds, and the function it's in. */

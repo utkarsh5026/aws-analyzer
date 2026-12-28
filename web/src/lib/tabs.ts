@@ -129,6 +129,24 @@ export function duplicateTab(tabs: Tabs, index: number, isKept: IsKept = NOTHING
   return { hashes: [...roomy.hashes.slice(0, place), hash, ...roomy.hashes.slice(place)], active: place };
 }
 
+/**
+ * The tabs with `target` shown in the tab that `isIts` finds, or in a new one. With `stays`, the tab shown now goes
+ * to that address first: what it showed has moved to the other.
+ */
+export function showInItsTab(
+  tabs: Tabs,
+  target: string,
+  isIts: (hash: string) => boolean,
+  stays = "",
+  isKept: IsKept = NOTHING_KEPT,
+): Tabs {
+  const isMoving = stays !== "" && tabs.active > 0;
+  const hashes = isMoving ? tabs.hashes.map((each, index) => (index === tabs.active ? stays : each)) : tabs.hashes;
+  const at = hashes.findIndex((each, index) => index > 0 && isIts(each));
+  if (at < 0) return withNewTab({ hashes, active: tabs.active }, target, isKept);
+  return { hashes: hashes.map((each, index) => (index === at ? target : each)), active: at };
+}
+
 /** The tabs with the one at `index` shown (WATCH_PLACE for the Watch tab). */
 export function showTab(tabs: Tabs, index: number): Tabs {
   return index >= WATCH_PLACE && index < tabs.hashes.length ? { hashes: tabs.hashes, active: index } : tabs;

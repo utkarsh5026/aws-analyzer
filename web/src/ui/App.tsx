@@ -1,7 +1,7 @@
 /**
  * The page: the bar with its tabs, the page the address names (the search home, or a service's commands down the side
  * beside the page), the Ask drawer on the right of a thing's page while it's open, the finder over it all,
- * and the notices of commands that finished on another tab and of watched things that need attention.
+ * the code editor under the tabs alone when they show it, and the notices of commands that finished on another tab and of watched things that need attention.
  */
 
 import { useEffect } from "preact/hooks";
@@ -13,6 +13,7 @@ import { clampAskWidth } from "../lib/askWidth";
 import { ATHENA, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BEDROCK_CHAT, homeOf, movedTo, tabOfCommand } from "../lib/bedrock";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
+import { isWorkspace } from "../lib/codeWorkspace";
 import { ECS, SERVICE_KIND } from "../lib/ecs";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { FILE_KIND, fileTabLabel } from "../lib/filePage";
@@ -66,6 +67,7 @@ import { LazyJobPage, LazyJobRunPage } from "./glue/LazyGlue";
 import { Home } from "./Home";
 import { LazyRolePage } from "./iam/LazyIam";
 import { KbPage } from "./kb/KbPage";
+import { CodeEditorPage } from "./lambda/CodeEditorPage";
 import { EDITOR_ON } from "./lambda/codeLinks";
 import { LazyRunPage } from "./lambda/run/LazyRunPage";
 import { LOADING } from "./look";
@@ -265,6 +267,7 @@ export function App() {
     return () => document.removeEventListener("keydown", keys);
   }, []);
 
+  const isInWorkspace = isReady && isWorkspace(currentRoute());
   const focus = shownFocus();
   const isInEditor = isServicePage() && currentRoute().args.editor === EDITOR_ON;
   const isAsking = Boolean(focus) && askOpen.value && !isInEditor;
@@ -277,12 +280,16 @@ export function App() {
   ].join("");
   return (
     <>
-      <Bar />
-      <div class={shell} style={askStyle(isAsking)}>
-        {isServicePage() ? <Side /> : null}
-        <Main />
-        {focus && isAsking ? <AskDrawer focus={focus} /> : null}
-      </div>
+      <Bar isSlim={isInWorkspace} />
+      {isInWorkspace ? (
+        <CodeEditorPage args={currentRoute().args} />
+      ) : (
+        <div class={shell} style={askStyle(isAsking)}>
+          {isServicePage() ? <Side /> : null}
+          <Main />
+          {focus && isAsking ? <AskDrawer focus={focus} /> : null}
+        </div>
+      )}
       <Tray />
       <Finder />
       <Notices />

@@ -28,14 +28,14 @@ export interface OpenFunction {
   marks: LineMark[];
 }
 
-/** The functions open, in order; the page's own (`own`) is already read. */
-export function useOpenFunctions(functions: string[], own: OpenFunction): OpenFunction[] {
-  const others = functions.filter((of) => of !== own.of);
+/** The functions open, in order; the page's own (`own`), when it has one, is already read. */
+export function useOpenFunctions(functions: string[], own: OpenFunction | null): OpenFunction[] {
+  const others = functions.filter((of) => of !== own?.of);
   const packages = useReads<CodePage>(others.map((of) => codeAddress(of, "")));
   const read = (of: string) => packages.get(codeAddress(of, ""));
   const marked = useReads<MarksPage>(others.filter((of) => isPythonPage(read(of)?.data)).map(marksAddress));
   return functions.map((of) => {
-    if (of === own.of) return own;
+    if (of === own?.of) return own;
     const { data = null, error = "" } = read(of) ?? {};
     return { of, page: data, error, marks: marked.get(marksAddress(of))?.data?.marks ?? NO_MARKS };
   });

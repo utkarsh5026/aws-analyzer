@@ -1,13 +1,13 @@
 /**
  * The editor's side: the files of every function open, a tree each under its name, and a search across all of their
- * code. A function's line folds its files, opens its handler beside the file in front, and closes it (the page's own
+ * code. A function's line folds its files, opens its handler beside the file in front, and closes it (a function page's own
  * stays). "Add a function" opens the box that finds another.
  */
 
 import { ChevronDown, ChevronRight, Columns2, Plus, X } from "lucide-preact";
 import { useMemo, useState } from "preact/hooks";
 import { filesWarned } from "../../lib/codeEditor";
-import { functionsOpen, withoutFunction } from "../../lib/codeWorkspace";
+import { functionLabel, functionsOpen, withoutFunction } from "../../lib/codeWorkspace";
 import { Icon } from "../Icon";
 import { B_NOTE, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
@@ -63,11 +63,17 @@ function RootLine({
         <Icon of={isOpen ? ChevronDown : ChevronRight} alone size={13} />
         <img src="static/icons/lambda.svg" alt="" width={15} height={15} />
         <span class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap" title={of}>
-          {of}
+          {functionLabel(of)}
         </span>
       </button>
       {isBesideReady ? (
-        <button type="button" class={ROOT_TOOL} aria-label={`Open ${of} beside`} title="Open beside" onClick={beside}>
+        <button
+          type="button"
+          class={ROOT_TOOL}
+          aria-label={`Open ${functionLabel(of)} beside`}
+          title="Open beside"
+          onClick={beside}
+        >
           <Icon of={Columns2} alone size={14} />
         </button>
       ) : null}
@@ -75,7 +81,7 @@ function RootLine({
         <button
           type="button"
           class={ROOT_TOOL}
-          aria-label={`Close ${of}`}
+          aria-label={`Close ${functionLabel(of)}`}
           title="Close this function"
           onClick={() => go(codeRoute(name, args, withoutFunction(name, args, of)))}
         >
@@ -118,7 +124,7 @@ export function FilesPanel({ name, args, open, main, onAdd }: SideProps & { main
         Add a function
         <kbd class="tw:ml-auto">Ctrl O</kbd>
       </button>
-      <FileFilter filter={filter} onFilter={setFilter} />
+      {open.length ? <FileFilter filter={filter} onFilter={setFilter} /> : null}
       {open.map((each) => (
         <Root
           key={each.of}
@@ -150,7 +156,7 @@ export function SearchPanel({ name, args }: Omit<SideProps, "open">) {
       {args.q
         ? functions.map((of) => (
             <div key={of}>
-              {others ? <h3 class={FOUND_IN}>{of}</h3> : null}
+              {others ? <h3 class={FOUND_IN}>{functionLabel(of)}</h3> : null}
               <SearchResults name={name} of={of} args={args} />
             </div>
           ))

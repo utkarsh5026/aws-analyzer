@@ -11,6 +11,7 @@ import {
   itemsThatFit,
   MOST_TABS,
   placeBeside,
+  showInItsTab,
   shownHash,
   showTab,
   startingTabs,
@@ -223,5 +224,22 @@ describe("stripItems and itemsThatFit", () => {
     expect(places(itemsThatFit(items, 2, 3))).toEqual([1, 2, 3]);
     expect(places(itemsThatFit(items, 5, 0))).toEqual([5]);
     expect(places(itemsThatFit(items, 5, 9))).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe("showInItsTab", () => {
+  const editor = "#/lambda_functions/editor?with=churn";
+  const isEditor = (hash: string) => hash.startsWith("#/lambda_functions/editor");
+  const page = "#/lambda_functions/@function/churn?tab=code&editor=1";
+  const left = "#/lambda_functions/@function/churn?tab=code";
+
+  it("opens one beside the tab it came from, which goes back to its page", () => {
+    const tabs = { hashes: [HOME, page], active: 1 };
+    expect(showInItsTab(tabs, editor, isEditor, left)).toEqual({ hashes: [HOME, left, editor], active: 2 });
+  });
+
+  it("joins the one that's open, and leaves Home alone", () => {
+    const tabs = { hashes: [HOME, "#/lambda_functions/editor?with=billing", left], active: 0 };
+    expect(showInItsTab(tabs, editor, isEditor, left)).toEqual({ hashes: [HOME, editor, left], active: 1 });
   });
 });

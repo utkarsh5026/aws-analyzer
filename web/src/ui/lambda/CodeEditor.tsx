@@ -1,21 +1,37 @@
 /**
- * The Code tab's full-window editor (editor=1 in the address), over the function's page, for reading one function's
- * code or several at once: the page's own and the ones added to it (with=), a tree of files each at the left, any of
+ * The code editor, in its two places: full window over a function's Code tab (editor=1 in the address), with that
+ * function's code, and on its own page (CodeEditorPage), under the row of tabs, with several functions' (with=). Adding
+ * a second function on the first moves them both to the second. A tree of files each at the left, any of
  * their files as tabs, a second file beside the first (beside=), and one box for files, lines, commands and functions
  * (CodePalette: Ctrl P, Ctrl O, Ctrl Shift P). Whichever pane was last clicked is what the outline, the status line, Find and the
  * chat are about. Each file is CodeMirror, read-only (CodeView): Ctrl F finds in it, Ctrl G goes to a line, and Ctrl or
  * Cmd and a click on a Python name, or F12, shows where it's defined. Its theme and size are the reader's
- * (EditorTheme). Esc closes the box, then what the agent has open, then the name's panel, then the editor.
+ * (EditorTheme). Esc closes the box, then what the agent has open, then the name's panel, then the full-window editor; the page of its own
+ * closes with its tab, so Esc never loses what's open.
  *
  * The agent is in the editor (ask/): select lines for the toolbar under them, Ctrl K to ask about them, Ctrl I for the
  * chat, which is a panel beside the code, a tab of its own or notes in the code. A conversation is about one function, so
  * with two functions side by side each pane has its own.
  */
 
-import { Code2, Columns2, Files, ListTree, Plus, Search, TriangleAlert, WrapText, X } from "lucide-preact";
+import {
+  ArrowUpRight,
+  Check,
+  Code2,
+  Columns2,
+  Copy,
+  Files,
+  ListTree,
+  type LucideIcon,
+  Plus,
+  Search,
+  TriangleAlert,
+  WrapText,
+  X,
+} from "lucide-preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodePage, LineMark, PageFile } from "../../api/code";
-import { CopyButton } from "../../blocks/actions";
+import { useCopied } from "../../blocks/actions";
 import type { Viewer } from "../../code/editor";
 import type { OutlineItem } from "../../code/outline";
 import { type CodeLines, type FailingLine, failingLines, placeOf } from "../../lib/codeAsk";
@@ -24,14 +40,27 @@ import { clampSideWidth, DEFAULT_SIDE_WIDTH } from "../../lib/codeLook";
 import { languageOf } from "../../lib/codeTree";
 import {
   besideFunction,
+  functionLabel,
   functionOption,
   functionsOpen,
+  NO_FUNCTION,
   readTab,
   shownFunction,
   tabKey,
+  tabsOfOpen,
   withFunction,
 } from "../../lib/codeWorkspace";
-import { codeChat, codeLook, setCodeChat, setCodeLook } from "../../state";
+import { functionPage } from "../../lib/pages";
+import {
+  closeShownTab,
+  codeChat,
+  codeLook,
+  editorFiles,
+  keepEditorFiles,
+  openInNewTab,
+  setCodeChat,
+  setCodeLook,
+} from "../../state";
 import { PanelEdge } from "../agent/PanelEdge";
 import { AgentMark } from "../agent/parts";
 import { Icon } from "../Icon";
@@ -66,27 +95,46 @@ const CM_OUTLINE_KIND = [
 const CM_OUTLINE_NAME =
   "aa-cm-outline-name tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:font-mono";
 const CODE_EDITOR = [
-  "aa-code-editor tw:fixed tw:inset-0 tw:z-60 tw:grid tw:grid-rows-[auto_minmax(0,1fr)_auto] tw:bg-page",
+  "aa-code-editor tw:fixed tw:inset-0 tw:z-60 tw:[&.aa-in-tab]:z-4 tw:[&.aa-in-tab]:top-[39px] tw:grid tw:grid-rows-[auto_minmax(0,1fr)_auto] tw:bg-page",
   "tw:text-ink tw:[outline:none] tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
   "tw:[&_kbd]:border-line-2 tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:text-muted",
   "tw:[&_kbd]:[font:.7rem_var(--mono)] tw:motion-reduce:[&_.cm-scroller]:[scroll-behavior:auto]",
 ].join(" ");
 const CE_HEAD = [
-  "aa-ce-head tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_12px] tw:py-2 tw:px-3.5 tw:border-b",
+  "aa-ce-head tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(200px,380px)_minmax(0,1fr)] tw:items-center tw:gap-3",
+  "tw:h-11 tw:pr-2.5 tw:pl-3.5 tw:border-b",
   "tw:border-b-line tw:bg-paper tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
   "tw:[&_kbd]:border-line-2 tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:text-muted",
   "tw:[&_kbd]:[font:.7rem_var(--mono)]",
 ].join(" ");
 const CE_GOTO = [
-  "aa-ce-goto tw:inline-flex tw:items-center tw:gap-2 tw:min-w-[min(320px,100%)]",
-  "tw:[margin-inline:auto] tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
+  "aa-ce-goto tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:whitespace-nowrap tw:hover:border-accent",
+  "tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:text-muted tw:[font:.82rem_var(--sans)] tw:cursor-pointer tw:[&_kbd]:ml-auto",
 ].join(" ");
-const CE_TOOLS = "aa-ce-tools tw:inline-flex tw:flex-wrap tw:gap-1.5";
+const CE_TOOLS = "aa-ce-tools tw:flex tw:items-center tw:justify-end tw:gap-1";
 const CE_TOOL = [
   "tw:inline-flex tw:items-center tw:gap-1 tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:text-ink tw:[font:.8rem_var(--sans)] tw:cursor-pointer tw:hover:bg-paper-2 tw:aria-pressed:bg-accent-soft",
   "tw:aria-pressed:border-accent tw:aria-pressed:text-accent-deep",
+].join(" ");
+const CE_ICON_TOOL = [
+  "tw:inline-grid tw:flex-none tw:place-items-center tw:w-8 tw:h-8 tw:p-0 tw:border-0 tw:rounded-lg tw:[background:none]",
+  "tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2 tw:hover:text-ink tw:aria-pressed:bg-accent-soft",
+  "tw:aria-pressed:text-accent-deep tw:aria-expanded:bg-paper-2 tw:aria-expanded:text-ink",
+].join(" ");
+const CE_WHO = "aa-ce-who tw:flex tw:items-center tw:gap-2.5 tw:min-w-0 tw:whitespace-nowrap";
+const CE_WHO_NAME = [
+  "tw:inline-flex tw:items-center tw:gap-1 tw:min-w-0 tw:text-ink tw:no-underline tw:hover:underline",
+  "tw:[&_strong]:overflow-hidden tw:[&_strong]:text-ellipsis",
+].join(" ");
+const CE_START = [
+  "aa-ce-start tw:grid tw:flex-1 tw:content-center tw:justify-items-center tw:gap-3 tw:p-8 tw:text-center tw:bg-surface",
+  "tw:[&_h2]:m-0 tw:[&_h2]:[font:600_1.25rem_var(--sans)] tw:[&_p]:m-0 tw:[&_p]:max-w-[44ch] tw:[&_p]:text-muted",
+].join(" ");
+const CE_START_GO = [
+  "tw:inline-flex tw:items-center tw:gap-1.5 tw:mt-1 tw:py-2 tw:px-4 tw:border-0 tw:rounded-lg tw:bg-accent",
+  "tw:text-surface tw:[font:600_.88rem_var(--sans)] tw:cursor-pointer",
 ].join(" ");
 const CE_BODY = "aa-ce-body tw:flex tw:min-w-0 tw:min-h-0";
 const CE_RAIL = [
@@ -105,6 +153,7 @@ const CE_SIDE_BODY = [
   "aa-ce-side-body tw:flex tw:flex-1 tw:flex-col tw:gap-2 tw:min-w-0 tw:py-2.5 tw:px-2 tw:overflow-auto",
   "tw:[scrollbar-width:thin]",
 ].join(" ");
+const CE_PANES = "aa-ce-panes tw:flex tw:flex-1 tw:min-w-0 tw:min-h-0";
 const CE_PANE = [
   "aa-ce-pane tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[auto_minmax(0,1fr)] tw:[flex:1_1_0]",
   "tw:min-w-0 tw:bg-surface",
@@ -148,18 +197,23 @@ const NAME_PANEL = "Where a name is defined";
 const NO_FILES: PageFile[] = [];
 const NO_BESIDE = { beside: "", besidefn: "" };
 
-let isAskingNext = false;
+const IN_TAB = { role: "region", "aria-label": "Code editor" } as const;
+const OVER_PAGE = { role: "dialog", "aria-modal": "true" } as const;
+
+const MOVES_NOTE = "A second function opens the code editor in a tab of its own, with this one's files.";
+
+let askingNext: string | null = null;
 
 /** Opens the Go to box with the editor the page opens next (Ctrl P on the Code tab). */
 export function goToWhenOpened(): void {
-  isAskingNext = true;
+  askingNext = "";
 }
 
 /** What the Go to box starts with when the editor opens with it; null to open without. */
 function takeAsking(): string | null {
-  const isAsking = isAskingNext;
-  isAskingNext = false;
-  return isAsking ? "" : null;
+  const asking = askingNext;
+  askingNext = null;
+  return asking;
 }
 
 type SidePanel = "files" | "search" | "outline" | "marks";
@@ -247,16 +301,21 @@ function FilePane({ pane, line, needle, wrap, ...rest }: PaneProps) {
 }
 
 interface CodeEditorProps {
+  /** The function whose page it's over, '' on the editor's own page. */
   name: string;
   args: Record<string, string>;
-  page: CodePage;
+  /** That function's package; null on the editor's own page. */
+  page: CodePage | null;
   marks: LineMark[];
 }
 
-/** The tabs, by lib/codeWorkspace.ts's keys: the file in front is always one, once it's known. */
-function useTabs(shown: string) {
-  const [tabs, setTabs] = useState<string[]>(() => withTab([], shown));
+/** The tabs, by lib/codeWorkspace.ts's keys: the file in front is always one, once it's known. `isKept` keeps them for the next visit. */
+function useTabs(shown: string, open: string[], isKept: boolean) {
+  const [tabs, setTabs] = useState<string[]>(() => withTab(isKept ? tabsOfOpen(editorFiles(), open) : [], shown));
   useEffect(() => setTabs((before) => withTab(before, shown)), [shown]);
+  useEffect(() => {
+    if (isKept) keepEditorFiles(tabs);
+  }, [tabs, isKept]);
   return [tabs, setTabs] as const;
 }
 
@@ -295,25 +354,108 @@ interface TabProps {
   onShow: () => void;
   /** Opens it beside; null when it's there already. */
   onBeside: (() => void) | null;
-  onClose: () => void;
+  /** Closes it; null for the only one of the editor's own page. */
+  onClose: (() => void) | null;
+}
+
+/** A tool of the header: its icon alone, its name and keys on hover. */
+function HeadTool({ icon, label, keys = "", isOn, onPress }: HeadToolProps) {
+  return (
+    <button
+      type="button"
+      class={CE_ICON_TOOL}
+      aria-label={label}
+      title={keys ? `${label} (${keys})` : label}
+      aria-pressed={isOn}
+      onClick={onPress}
+    >
+      <Icon of={icon} alone size={16} />
+    </button>
+  );
+}
+
+interface HeadToolProps {
+  icon: LucideIcon;
+  label: string;
+  keys?: string;
+  isOn?: boolean;
+  onPress: () => void;
+}
+
+function CopyFile({ text }: { text: string }) {
+  const [isCopied, copy] = useCopied();
+  return (
+    <HeadTool icon={isCopied ? Check : Copy} label={isCopied ? "Copied" : "Copy file"} onPress={() => copy(text)} />
+  );
+}
+
+/** Whose code is in front: on the editor's own page, its name opens the function's page in another tab. */
+function Whose({ pane, isLinked }: { pane: Pane; isLinked: boolean }) {
+  const about = pane.page?.function;
+  const target = functionPage(pane.of);
+  const name = <strong title={pane.of}>{functionLabel(pane.of) || "Code editor"}</strong>;
+  return (
+    <span class={CE_WHO}>
+      <Icon of={Code2} />
+      {isLinked && pane.of ? (
+        <a
+          class={CE_WHO_NAME}
+          href={target}
+          title="Open the function's page in another tab"
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            openInNewTab(target);
+          }}
+        >
+          {name}
+          <Icon of={ArrowUpRight} alone size={13} />
+        </a>
+      ) : (
+        <span class={CE_WHO_NAME}>{name}</span>
+      )}
+      <span class={QUIET}>{about?.runtime ?? about?.package_type}</span>
+      <span class={PILL}>Read-only</span>
+    </span>
+  );
+}
+
+/** The editor's own page with no function open. */
+function Start({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div class={CE_START}>
+      <h2>Read several functions together</h2>
+      <p>
+        Open any functions side by side, search all of their code at once, and ask about it. Nothing here can change
+        them.
+      </p>
+      <button type="button" class={CE_START_GO} onClick={onAdd}>
+        <Icon of={Plus} />
+        Add a function
+      </button>
+      <p class={QUIET}>
+        <kbd>Ctrl O</kbd> from anywhere in the editor does the same
+      </p>
+    </div>
+  );
 }
 
 function FileTab({ tab, isNamed, isOn, isWarned, href, onShow, onBeside, onClose }: TabProps) {
   const { of, file } = readTab(tab);
-  const label = isNamed ? `${baseName(file)} of ${of}` : baseName(file);
+  const label = isNamed ? `${baseName(file)} of ${functionLabel(of)}` : baseName(file);
   return (
     <span
       class={`${CE_TAB}${isOn ? " aa-on" : ""}`}
       onAuxClick={(event) => {
         if (event.button !== MIDDLE_BUTTON) return;
         event.preventDefault();
-        onClose();
+        onClose?.();
       }}
     >
       <a role="tab" aria-selected={isOn} href={href} title={isNamed ? `${of}: ${file}` : file} onClick={onShow}>
         <FileIcon kind={fileIconKind(file)} size={14} />
         {baseName(file)}
-        {isNamed ? <span class={CE_TAB_OF}>{of}</span> : null}
+        {isNamed ? <span class={CE_TAB_OF}>{functionLabel(of)}</span> : null}
         {isWarned ? (
           <span class="aa-code-warned tw:flex-none tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-warn" />
         ) : null}
@@ -329,17 +471,20 @@ function FileTab({ tab, isNamed, isOn, isWarned, href, onShow, onBeside, onClose
           <Icon of={Columns2} alone size={13} />
         </button>
       ) : null}
-      <button type="button" class={CE_TABTOOL} aria-label={`Close ${label}`} onClick={onClose}>
-        <Icon of={X} alone size={13} />
-      </button>
+      {onClose ? (
+        <button type="button" class={CE_TABTOOL} aria-label={`Close ${label}`} onClick={onClose}>
+          <Icon of={X} alone size={13} />
+        </button>
+      ) : null}
     </span>
   );
 }
 
-/** The full-window editor over the page: `page`'s file, or one of another function the address names, and beside=. */
+/** The editor: `page`'s file, or one of another function the address names, and beside=. */
 export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const functions = functionsOpen(name, args);
-  const open = useOpenFunctions(functions, { of: name, page, error: "", marks });
+  const open = useOpenFunctions(functions, page ? { of: name, page, error: "", marks } : null);
+  const isOwnTab = name === NO_FUNCTION;
   const mainOf = shownFunction(name, args);
   const besideOf = besideFunction(name, args);
   const main = usePane(mainOf, args.file ?? "", open, mainOf === name ? page : null);
@@ -347,9 +492,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const isTwo = besideOf !== "" && besideOf !== mainOf;
   const isNamed = functions.length > 1;
 
-  const [tabs, setTabs] = useTabs(tabKey(main));
+  const [tabs, setTabs] = useTabs(tabKey(main), functions, isOwnTab);
   const [panel, setPanel] = useState<SidePanel>("files");
-  const [asking, setAsking] = useState<string | null>(takeAsking);
+  const [asking, setAsking] = useState<string | null>(() => takeAsking() ?? (functions.length ? null : FUNCTION_MARK));
   const [besideLine, setBesideLine] = useState(0);
   const [side, setSide] = useState<Side>("main");
   const [wrap, flipWrap] = useWrap();
@@ -385,7 +530,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const needle = panel === "search" && args.regex !== REGEX_ON ? (args.q ?? "") : "";
   useLockedPage();
 
-  const close = () => go(closedRoute(name, args));
+  const close = () => (isOwnTab ? closeShownTab() : go(closedRoute(name, args)));
   const toMainLine = (to: number) => go(codeRoute(name, args, { line: String(to) }));
   const toBesideLine = (to: number) => {
     setBesideLine(to);
@@ -404,8 +549,18 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
       go(besideRoute(name, args, of, file));
     } else go(fileRoute(name, args, of, file, line));
   };
-  const addFunction = (of: string, isBeside: boolean) =>
+  const bringTabs = () => {
+    if (!isOwnTab) keepEditorFiles([...new Set([...editorFiles(), ...tabs])]);
+  };
+  const addFunction = (of: string, isBeside: boolean) => {
+    bringTabs();
     go(isBeside ? besideRoute(name, args, of, "") : fileRoute(name, args, of, ""));
+  };
+  const keepFunction = (of: string) => {
+    bringTabs();
+    if (!isOwnTab) askingNext = FUNCTION_MARK;
+    go(codeRoute(name, args, { with: withFunction(name, args, of) }));
+  };
   const keepTabs = (left: { tabs: string[]; shown: string }) => {
     setTabs(left.tabs);
     if (!left.shown) return close();
@@ -459,8 +614,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     setSide("beside");
   }, [beside.of, beside.file]);
   useEffect(() => {
-    const isOpen = (tab: string) => functions.includes(readTab(tab).of);
-    setTabs((before) => (before.every(isOpen) ? before : before.filter(isOpen)));
+    setTabs((before) => tabsOfOpen(before, functions));
   }, [functions.join(",")]);
 
   const chat = {
@@ -481,7 +635,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     else if (ask.change) ask.showChange(null);
     else if (ask.isOpen) ask.close();
     else if (args.symbol) go(codeRoute(name, args, { symbol: "", symbolfn: "" }));
-    else close();
+    else if (!isOwnTab) close();
   };
   const find = () => viewers.current[focusedSide]?.find();
   const flipSide = () => setCodeLook({ isSideOpen: !codeLook.value.isSideOpen });
@@ -528,7 +682,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     { label: "Smaller code", run: () => stepCodeSize(-1) },
     { label: "Close the other tabs", run: () => setTabs(withTab([], tabKey(main))) },
     { label: "Close the file beside", run: () => go(codeRoute(name, args, NO_BESIDE)) },
-    { label: "Close the editor", keys: "Esc", run: close },
+    { label: "Close the editor", keys: isOwnTab ? "Alt W" : "Esc", run: close },
   ];
   const look = themed();
   const width = sideWidth ?? DEFAULT_SIDE_WIDTH;
@@ -548,19 +702,14 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
 
   return (
     <div
-      class={CODE_EDITOR}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${name}'s code`}
+      class={`${CODE_EDITOR}${isOwnTab ? " aa-in-tab" : ""}`}
+      {...(isOwnTab ? IN_TAB : { ...OVER_PAGE, "aria-label": `${name}'s code` })}
       tabIndex={-1}
       ref={frame}
       {...look}
     >
       <header class={CE_HEAD}>
-        <Icon of={Code2} />
-        <strong>{focused.of}</strong>
-        <span class={QUIET}>{focused.page?.function.runtime ?? focused.page?.function.package_type}</span>
-        <span class={PILL}>Read-only</span>
+        <Whose pane={focused} isLinked={isOwnTab} />
         <button type="button" class={CE_GOTO} onClick={() => setAsking("")}>
           <Icon of={Search} />
           Go to file or line
@@ -573,20 +722,16 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
               Ask <kbd>Ctrl I</kbd>
             </button>
           ) : null}
-          <button type="button" class={CE_TOOL} onClick={find}>
-            <Icon of={Search} />
-            Find
-          </button>
-          <button type="button" class={CE_TOOL} aria-pressed={wrap} onClick={flipWrap}>
-            <Icon of={WrapText} />
-            Wrap
-          </button>
-          <ThemeMenu class={CE_TOOL} />
-          {focused.page?.source ? <CopyButton text={focused.page.source} label="Copy file" /> : null}
-          <button type="button" class={CE_TOOL} onClick={close}>
-            <Icon of={X} />
-            Close <kbd>Esc</kbd>
-          </button>
+          <HeadTool icon={Search} label="Find" keys="Ctrl F" onPress={find} />
+          <HeadTool icon={WrapText} label="Wrap" isOn={wrap} onPress={flipWrap} />
+          <ThemeMenu class={CE_ICON_TOOL} iconOnly />
+          {focused.page?.source ? <CopyFile text={focused.page.source} /> : null}
+          {isOwnTab ? null : (
+            <button type="button" class={CE_TOOL} onClick={close}>
+              <Icon of={X} />
+              Close <kbd>Esc</kbd>
+            </button>
+          )}
         </span>
       </header>
       <div class={CE_BODY}>
@@ -628,7 +773,8 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
             />
           </aside>
         ) : null}
-        <main class="aa-ce-panes tw:flex tw:flex-1 tw:min-w-0 tw:min-h-0">
+        {functions.length ? null : <Start onAdd={() => setAsking(FUNCTION_MARK)} />}
+        <main class={functions.length ? CE_PANES : "tw:hidden"}>
           <section
             class={`${CE_PANE}${focusedSide === "main" ? "" : " aa-ce-away"}`}
             aria-label={main.file}
@@ -648,7 +794,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                     href={fileRoute(name, args, of, file)}
                     onShow={() => setChatInFront(false)}
                     onBeside={tab === tabKey(beside) ? null : () => go(besideRoute(name, args, of, file))}
-                    onClose={() => keepTabs(withoutTab(tabs, tab, tabKey(main)))}
+                    onClose={isOwnTab && tabs.length === 1 ? null : () => keepTabs(withoutTab(tabs, tab, tabKey(main)))}
                   />
                 );
               })}
@@ -687,7 +833,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                   >
                     <FileIcon kind={fileIconKind(beside.file)} size={14} />
                     {baseName(beside.file)}
-                    {isNamed ? <span class={CE_TAB_OF}>{besideOf}</span> : null}
+                    {isNamed ? <span class={CE_TAB_OF}>{functionLabel(besideOf)}</span> : null}
                   </a>
                   <button
                     type="button"
@@ -733,7 +879,8 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
           commands={commands}
           onOpen={openFile}
           onAdd={addFunction}
-          onKeep={(of) => go(codeRoute(name, args, { with: withFunction(name, args, of) }))}
+          onKeep={keepFunction}
+          note={isOwnTab ? "" : MOVES_NOTE}
           onClose={() => setAsking(null)}
         />
       )}

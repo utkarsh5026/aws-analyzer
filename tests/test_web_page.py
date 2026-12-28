@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 
 import boto3
 import httpx
@@ -2058,6 +2059,16 @@ def _editor(page: Page, served: str, options: str = ""):
     return editor
 
 
+def _editor_tab(page: Page, served: str, options: str = ""):
+    """
+    The code editor's own page, once it's drawn.
+    """
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/editor{options}")
+    editor = page.locator(".aa-code-editor")
+    expect(editor).to_be_visible(timeout=20_000)
+    return editor
+
+
 def test_the_editor_holds_two_functions_side_by_side(page, served):
     editor = _editor(page, served)
     editor.get_by_role("button", name="Add a function").click()
@@ -2076,7 +2087,57 @@ def test_the_editor_holds_two_functions_side_by_side(page, served):
     editor.get_by_role("button", name="Close support-agent-actions", exact=True).click()
     expect(editor.locator(".aa-ce-beside")).to_have_count(0)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
-    assert "with=" not in _hash(page)
+    assert "support-agent-actions" not in _hash(page)
+
+
+def test_a_second_function_opens_the_code_editor_in_a_tab_of_its_own(page, served):
+    editor = _editor(page, served)
+    page.keyboard.press("Control+o")
+    page.keyboard.type("report-api")
+    expect(page.locator(".aa-goto")).to_contain_text("in a tab of its own", timeout=20_000)
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("index.mjs", timeout=20_000)
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
+    strip = page.locator(".aa-tabs")
+    expect(strip.get_by_role("tab", name="Code editor · 2")).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Escape")
+    expect(editor).to_be_visible()
+
+    strip.get_by_role("tab", name="orders-etl · code").click()
+    expect(page.locator(".aa-code-tab .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor).to_have_count(0)
+    page.get_by_role("button", name="Add to the code editor").click()
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
+
+    editor.get_by_role("link", name="orders-etl", exact=True).click()
+    expect(strip.get_by_role("tab", name="Code editor · 2")).to_have_attribute("aria-selected", "false")
+    strip.get_by_role("tab", name="Code editor · 2").click()
+    strip.get_by_role("button", name="Close Code editor · 2").click()
+    expect(editor).to_have_count(0)
+
+
+def test_functions_ticked_in_the_list_open_together_in_the_code_editor(page, served):
+    _open(page, served, "#/lambda_functions/list")
+    page.get_by_label("Pick orders-etl to read its code").check(timeout=20_000)
+    page.get_by_label("Pick report-api to read its code").check()
+    picked = page.get_by_label("Functions picked")
+    expect(picked).to_contain_text("2 functions picked")
+    picked.get_by_role("button", name="Open in the code editor").click()
+    editor = page.locator(".aa-code-editor")
+    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
+
+
+def test_the_code_editor_with_no_function_offers_to_add_one(page, served):
+    editor = _editor_tab(page, served)
+    expect(page.get_by_label("Add a function", exact=True)).to_be_focused(timeout=20_000)
+    page.keyboard.press("Escape")
+    expect(editor.get_by_role("heading", name="Read several functions together")).to_be_visible()
+    editor.locator(".aa-ce-start").get_by_role("button", name="Add a function").click()
+    page.keyboard.type("orders-etl")
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py", timeout=20_000)
 
 
 def test_several_functions_are_added_without_closing_the_box(page, served):
@@ -2086,7 +2147,7 @@ def test_several_functions_are_added_without_closing_the_box(page, served):
     page.keyboard.type("arn:aws:lambda:us-east-1:123456789012:function:support-agent-actions")
     expect(box.locator("li").first).to_contain_text("support-agent-actions", timeout=20_000)
     page.keyboard.press("Shift+Enter")
-    expect(box.locator("li").first).to_contain_text("Open")
+    expect(box.locator("li", has_text="support-agent-actions")).to_contain_text("Open")
     page.keyboard.type("report-api")
     box.get_by_role("button", name="Add report-api", exact=True).click()
     page.keyboard.press("Escape")
@@ -2096,7 +2157,8 @@ def test_several_functions_are_added_without_closing_the_box(page, served):
 
 
 def test_go_to_and_search_work_across_the_functions_open(page, served):
-    editor = _editor(page, served, "&with=support-agent-actions")
+    editor = _editor_tab(page, served, "?with=orders-etl,support-agent-actions")
+    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
     page.keyboard.press("Control+p")
     page.keyboard.type("tickets")
     expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions", timeout=20_000)
@@ -5913,7 +5975,17 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     expect(page.locator(".aa-watch-home")).to_contain_text("Watching 1: 1 needs attention")
 
 
-def test_what_happened_stays_behind_the_bell_until_its_looked_at(page, served, watched_queue):
+@pytest.fixture
+def empty_bell(served) -> None:
+    """
+    No notification left from an earlier test: they all share one server.
+    """
+    headers = {"X-AWS-Analyzer-Token": TOKEN}
+    with urlopen(Request(f"{served}/api/notifications", method="DELETE", headers=headers)) as answer:
+        assert answer.status < 300
+
+
+def test_what_happened_stays_behind_the_bell_until_its_looked_at(page, served, watched_queue, empty_bell):
     sqs = boto3.client("sqs", region_name="us-east-1")
     page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
     page.locator(".aa-pagetitle .aa-watch").click()
@@ -5995,7 +6067,7 @@ def test_a_call_left_to_run_is_told_by_nim_when_it_ends(page, served, held_invok
     expect(page.locator(".aa-bell-count")).to_have_count(0)
 
 
-def test_a_call_watched_to_its_end_isnt_told_again(page, served, held_invoke):
+def test_a_call_watched_to_its_end_isnt_told_again(page, served, held_invoke, empty_bell):
     _call_orders_etl(page, served)
     held_invoke.set()
     expect(page.locator(".aa-iv-command")).to_be_visible()

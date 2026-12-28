@@ -8,6 +8,7 @@ import { API_KIND, apiTabOf } from "./apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
 import { BEDROCK_TABS } from "./bedrock";
 import { S3 } from "./bucketPages";
+import { functionLabel, functionsOpen, isWorkspace, NO_FUNCTION } from "./codeWorkspace";
 import { ecsTabOf, SERVICE_KIND } from "./ecs";
 import { EXECUTION_KIND } from "./executionPage";
 import { FILE_KIND, uriOfPage } from "./filePage";
@@ -75,6 +76,7 @@ const PLACES: Record<string, string> = {
   "iam/roles": "Every IAM role in the account",
   "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
+  "lambda_functions/editor": "Several functions' code, read together",
   ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
   ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
   ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, `SageMaker · ${tab.label} tab`])),
@@ -118,6 +120,10 @@ function kindOf(route: Route): string {
 
 /** What an open tab is: its kind of place and the options its address holds. */
 export function openTabAbout(route: Route): OpenTabAbout {
+  if (isWorkspace(route)) {
+    const functions = functionsOpen(NO_FUNCTION, route.args).map(functionLabel);
+    return { kind: kindOf(route), facts: functions.length ? [{ label: "open", value: functions.join(", ") }] : [] };
+  }
   const facts = Object.entries(route.args)
     .filter(([label, value]) => !UNSAID.has(label) && value !== "")
     .map(([label, value]) => ({ label, value }));

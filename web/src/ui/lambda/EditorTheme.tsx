@@ -123,7 +123,7 @@ function SizePicker() {
 }
 
 /** The button that opens the panel of themes; `class` is the look of the bar it's in. Esc and a click elsewhere close it. */
-export function ThemeMenu({ class: look = "" }: { class?: string }) {
+export function ThemeMenu({ class: look = "", iconOnly = false }: { class?: string; iconOnly?: boolean }) {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -150,9 +150,17 @@ export function ThemeMenu({ class: look = "" }: { class?: string }) {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Esc from anything inside closes the panel; its buttons do the rest
     <span class="tw:relative tw:inline-flex" ref={box} onKeyDown={keyDown}>
-      <button type="button" class={look} ref={button} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
-        <Icon of={Palette} />
-        Theme
+      <button
+        type="button"
+        class={look}
+        ref={button}
+        aria-expanded={isOpen}
+        aria-label="Theme"
+        title="Theme and code size"
+        onClick={() => setOpen(!isOpen)}
+      >
+        {iconOnly ? <Icon of={Palette} alone size={16} /> : <Icon of={Palette} />}
+        {iconOnly ? null : "Theme"}
       </button>
       {isOpen ? (
         <div class={PANEL} ref={panel} role="dialog" aria-label="The editor's theme" tabIndex={-1}>

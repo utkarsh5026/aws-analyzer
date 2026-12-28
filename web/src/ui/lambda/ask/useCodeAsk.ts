@@ -16,7 +16,7 @@ import { type PageFocus, pageFocus } from "../../../lib/askFocus";
 import { type CodeLines, focusOnCode, isSameLines, linesOfTurn, placeOf } from "../../../lib/codeAsk";
 import type { ChatPlace } from "../../../lib/codeChat";
 import { type MentionedFile, mentionsIn } from "../../../lib/mentions";
-import { LAMBDA } from "../../../lib/pages";
+import { CODE_TAB, FUNCTION_KIND, LAMBDA } from "../../../lib/pages";
 import type { Route } from "../../../lib/route";
 import { codeChat, currentRoute, setCodeChat } from "../../../state";
 import { askedOf, useSessionAbout } from "../../agent/AskDrawer";
@@ -92,12 +92,13 @@ export interface CodeAsk {
   light: (lines: CodeLines | null) => void;
 }
 
-/** The page as if it were on `name`, for a function open in the editor beside the page's own. */
+/** The page as if it were on `name`'s code, whichever page the editor is on. */
 function routeOn(name: string): Route {
   const route = currentRoute();
   const { symbol, symbolfn, ...args } = route.args;
   const isSymbolHere = symbol && (symbolfn || route.name) === name;
-  return { ...route, name, args: isSymbolHere ? { ...args, symbol } : args };
+  const shown = isSymbolHere ? { ...args, symbol } : args;
+  return { service: LAMBDA, command: `@${FUNCTION_KIND}`, name, args: { ...shown, tab: CODE_TAB } };
 }
 
 function useFocus(name: string): PageFocus {

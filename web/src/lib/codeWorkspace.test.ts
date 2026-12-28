@@ -1,19 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { PageFile } from "../api/code";
 import {
+  asWorkspace,
   besideFunction,
   findEverywhere,
   functionAsked,
+  functionLabel,
   functionsOpen,
+  isWorkspace,
+  joinWorkspace,
   MOST_FUNCTIONS,
+  NO_FUNCTION,
   readTab,
   relatedFirst,
   shownFunction,
   tabKey,
+  tabsOfOpen,
   withFunction,
   withoutFunction,
-  withoutTabsOf,
+  workspaceRoute,
 } from "./codeWorkspace";
+import { parseRoute } from "./route";
 
 const HOME = "orders-etl";
 
@@ -55,12 +62,56 @@ describe("the functions open", () => {
   });
 });
 
+describe("the code editor's own page", () => {
+  it("has only the functions its address lists, the first in front", () => {
+    const args = { with: "churn,report-api" };
+    expect(functionsOpen(NO_FUNCTION, args)).toEqual(["churn", "report-api"]);
+    expect(shownFunction(NO_FUNCTION, args)).toBe("churn");
+    expect(functionsOpen(NO_FUNCTION, {})).toEqual([]);
+    expect(shownFunction(NO_FUNCTION, {})).toBe("");
+    expect(isWorkspace(parseRoute(workspaceRoute(args)))).toBe(true);
+    expect(isWorkspace(parseRoute("#/lambda_functions/list"))).toBe(false);
+  });
+
+  it("closes the function in front though no option names it", () => {
+    const args = { with: "churn,report-api", file: "app.py" };
+    expect(withoutFunction(NO_FUNCTION, args, "churn")).toEqual({ with: "report-api", fn: "", file: "", line: "" });
+  });
+
+  it("takes over what a function's page showed", () => {
+    const args = { tab: "code", editor: "1", file: "etl.py", beside: "db.py", with: "churn" };
+    const taken = asWorkspace(HOME, args);
+    expect(taken).toEqual({ file: "etl.py", beside: "db.py", besidefn: HOME, fn: HOME, with: "orders-etl,churn" });
+  });
+
+  it("joins the functions it has, the newest in front", () => {
+    const before = { with: "churn", fn: "churn", file: "a.py", line: "3" };
+    const joined = joinWorkspace(before, { with: "orders-etl", fn: HOME });
+    expect(joined).toEqual({ with: "churn,orders-etl", fn: HOME });
+    const again = joinWorkspace({ with: "churn,billing" }, { with: "churn", fn: "churn" });
+    expect(again).toEqual({ with: "churn,billing", fn: "churn" });
+    expect(joinWorkspace(before, { with: "orders-etl" })).toEqual({ ...before, with: "churn,orders-etl" });
+  });
+
+  it("makes room by closing the ones opened first, and their file beside", () => {
+    const many = Array.from({ length: MOST_FUNCTIONS }, (_, at) => `fn-${at}`);
+    const joined = joinWorkspace({ with: many.join(","), beside: "a.py", besidefn: "fn-0" }, { with: HOME, fn: HOME });
+    expect(joined.with?.split(",")).toEqual([...many.slice(1), HOME]);
+    expect(joined.besidefn).toBe("");
+  });
+
+  it("calls a function kept by its ARN by its name", () => {
+    expect(functionLabel("arn:aws:lambda:eu-west-1:123456789012:function:orders-etl")).toBe(HOME);
+    expect(functionLabel("churn")).toBe("churn");
+  });
+});
+
 describe("tabs of several functions", () => {
   it("tell two functions' files of one name apart", () => {
     const key = tabKey({ of: "churn", file: "src/app.py" });
     expect(readTab(key)).toEqual({ of: "churn", file: "src/app.py" });
     expect(tabKey({ of: "churn", file: "" })).toBe("");
-    expect(withoutTabsOf([key, "orders-etl/src/app.py"], "churn")).toEqual(["orders-etl/src/app.py"]);
+    expect(tabsOfOpen([key, "orders-etl/src/app.py"], [HOME])).toEqual(["orders-etl/src/app.py"]);
   });
 
   it("are found by name in every function, the one in front first", () => {

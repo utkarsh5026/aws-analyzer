@@ -1869,8 +1869,12 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
   closing Go to, then what the agent has open, then the name, then the editor. file=, line=, q=, symbol=, editor= and
-  beside= are in the address. **It reads several functions at once** (pure side `lib/codeWorkspace.ts`): with= lists the
-  others open, and fn=, besidefn= and symbolfn= say whose file is in front, whose is beside and whose name is looked up,
+  beside= are in the address. **It reads several functions at once** (pure side `lib/codeWorkspace.ts`), on
+  a page and tab of its own, `#/lambda_functions/editor` (`CodeEditorPage.tsx`, where `CodeEditor`'s `name` is '' and the
+  bar is only its row of tabs, `Bar`'s `isSlim`): a function's page has one open, and a second one, through
+  `codeLinks.ts`'s `go`, moves both there with `state.ts`'s `openInCodeEditor`, the one way to add to it (the list's
+  ticks and the Code tab's *Add to the code editor* use it too). There with= lists the functions
+  open, and fn=, besidefn= and symbolfn= say whose file is in front, whose is beside and whose name is looked up,
   each left out for the page's own; a tab is `<function>/<path>`. `useEditorPanes.ts` reads each function and pane,
   `CodeSide.tsx` is the trees and the search over all of them, and `CodePalette.tsx` the one box for files (Ctrl P),
   functions to add (Ctrl O, `+`) and commands (Ctrl Shift P, `>`): a new thing the editor does is a line in

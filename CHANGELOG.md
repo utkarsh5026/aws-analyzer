@@ -12,7 +12,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Added
 
 - ⚡ **Browser: read several Lambda functions in one editor**
-  - *Add a function*, or Ctrl O, opens others beside the first by name, ARN or console link, up to 8: a file tree each, tabs from any of them, two side by side.
+  - *Add a function*, or Ctrl O, opens others by name, ARN or console link, up to 12; or tick them in the Functions list. They share one *Code editor* tab, which keeps what's open when you leave it.
   - Ctrl P finds a file, and Ctrl Shift F searches the code, across every function open.
   - Ctrl Shift P lists what the editor can do, and Ctrl B folds the side panel, which you can drag wider.
 - 🎨 **Browser: themes for the code editor**
