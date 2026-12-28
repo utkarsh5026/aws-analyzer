@@ -23,9 +23,6 @@ export const PLAIN = "plain";
 export const BY_EXECUTION = "execution";
 export const BY_FAILURES = "failures";
 export const BY_TIMINGS = "timings";
-export const MOST_ZOOM = 2.5;
-export const LEAST_ZOOM = 0.25;
-
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
@@ -33,7 +30,6 @@ const PERCENT = 100;
 const CORNER = 9;
 const ARROW = 7;
 const ARROW_HALF = 0.62;
-const FIT_MARGIN = 24;
 
 /** One tab of a state machine's page: its address, what it says, and the command whose report it is. */
 export interface MachineTab {
@@ -351,18 +347,6 @@ export function arrowed(points: Point[]): { line: Point[]; head: string } {
   const half: Point = [-along[1] * ARROW * ARROW_HALF, along[0] * ARROW * ARROW_HALF];
   const head = `M${fixed([tipX, tipY])} L${fixed([base[0] + half[0], base[1] + half[1]])} L${fixed([base[0] - half[0], base[1] - half[1]])} Z`;
   return { line: [...points.slice(0, -1), [base[0] + along[0], base[1] + along[1]]], head };
-}
-
-/** The zoom that fits the whole graph in a box `width` by `height`, never past 1 (life size). */
-export function fitZoom(layout: FlowLayout, width: number, height: number): number {
-  if (!layout.width || !layout.height || width <= 0 || height <= 0) return 1;
-  const fits = Math.min((width - FIT_MARGIN) / layout.width, (height - FIT_MARGIN) / layout.height);
-  return clampZoom(Math.min(1, fits));
-}
-
-/** A zoom kept from LEAST_ZOOM to MOST_ZOOM. */
-export function clampZoom(zoom: number): number {
-  return Math.min(MOST_ZOOM, Math.max(LEAST_ZOOM, zoom));
 }
 
 /** The box a state's ring goes round: its own, or the Map or Parallel it's drawn in when it isn't drawn. */

@@ -26,6 +26,8 @@ It reads in two steps, so the names show at once: first the state machines and t
 
 Above the list is the region in a line: how many executions ran in 7 days, the share that didn't succeed and about what they cost a month. There's no menu of reports beside it: click a state machine's name and everything about it is in its page's tabs. An old link to a report, such as `graph` or `compare`, opens the page that took its place.
 
+Drag a state machine's graph from anywhere, a state included, to move it. *Full screen*, or `F`, gives it the whole window, with the state you click beside it; there the wheel zooms where you point, and on the page Ctrl and the wheel do. `0` fits it again and Esc goes back. An execution's path does the same, with its replay.
+
 On a state machine's *Overview*, **Where time goes** colours its graph by time and lists each state under it: its runs, its median and longest, its share of the time and its tries, then what would make it faster. *Copy as Mermaid*, on the *Definition* tab, copies the flow as a diagram for a README.
 
 ## Why a state machine fails { #failures }

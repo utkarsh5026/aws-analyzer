@@ -5,7 +5,6 @@ import {
   arrowed,
   BY_EXECUTION,
   BY_FAILURES,
-  clampZoom,
   colouringOf,
   DEFINITION_TAB,
   defaultColouring,
@@ -13,9 +12,6 @@ import {
   enclosing,
   executionRoute,
   failingAsks,
-  fitZoom,
-  LEAST_ZOOM,
-  MOST_ZOOM,
   machineLabelFor,
   machineName,
   machinePage,
@@ -338,14 +334,6 @@ describe("the graph's shapes", () => {
     ]);
     expect(head.startsWith("M0.0 100.0")).toBe(true);
     expect((line.at(-1) as [number, number])[1]).toBeLessThan(100);
-  });
-
-  it("fits the graph in its frame, never past life size", () => {
-    expect(fitZoom(LAYOUT, 2000, 2000)).toBe(1);
-    expect(fitZoom(LAYOUT, 424, 424)).toBe(0.5);
-    expect(fitZoom(LAYOUT, 0, 0)).toBe(1);
-    expect(clampZoom(10)).toBe(MOST_ZOOM);
-    expect(clampZoom(0)).toBe(LEAST_ZOOM);
   });
 });
 
