@@ -5,7 +5,8 @@
  * run. The call is a job: while it runs, the lines of the runs that began since it was sent arrive from the log every
  * couple of seconds; then the call itself, as the Overview draws a function: a verdict, a strip of numbers, where its
  * time went, its run's lines, the fixes and checks it passed, and beside them what it returned, the call's facts with
- * the AWS CLI command that makes it, and the calls made this session. The event is kept per function in localStorage.
+ * the AWS CLI command that makes it, and the calls made this session. Opened from a step of a Step Functions execution
+ * (its address names it), it starts from the event that step sent and compares then with now (FromExecution.tsx). The event is kept per function in localStorage.
  */
 
 import { CircleAlert, Play, RotateCcw, ShieldCheck, Upload } from "lucide-preact";
@@ -21,7 +22,7 @@ import {
   setupAddress,
   startInvoke,
 } from "../../api/invoke";
-import type { ExecutionView } from "../../api/stepfunctions";
+import type { StepEvent } from "../../api/stepfunctions";
 import type { RunInfo, Service } from "../../api/types";
 import { ActionsContext, CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
@@ -42,7 +43,7 @@ import {
   timeSplit,
   withCall,
 } from "../../lib/invoke";
-import { type AskedStep, askedStep, askedStepAddress } from "../../lib/invokeAgain";
+import { isSameEvent, openingQualifier, qualifierNote, stepEventAddress } from "../../lib/invokeAgain";
 import { actionLabel, overviewActionRoute } from "../../lib/overview";
 import { ERRORS_TAB, functionPage, LOGS_TAB, pageForAction } from "../../lib/pages";
 import { dollars } from "../../lib/performance";
@@ -668,12 +669,12 @@ function Notes({ notes }: { notes: InvokeNote[] }) {
   );
 }
 
-function Invoker(props: { service: Service; name: string; setup: InvokeSetup; from: AskedStep | null }) {
+function Invoker(props: { service: Service; name: string; setup: InvokeSetup; from: StepEvent | null }) {
   const { service, name, setup, from } = props;
   const firstQualifier = setup.qualifiers[0]?.name ?? "$LATEST";
   const [asked, setAsked] = useState<Composing>(() => ({
-    event: from?.step.event ?? firstEvent(keptEvent(name, storage()), setup.events),
-    qualifier: firstQualifier,
+    event: from?.event ?? firstEvent(keptEvent(name, storage()), setup.events),
+    qualifier: openingQualifier(setup, from),
     dryRun: false,
   }));
   const [calls, setCalls] = useState<MadeCall[]>(callsMade.get(name) ?? []);
@@ -707,9 +708,10 @@ function Invoker(props: { service: Service; name: string; setup: InvokeSetup; fr
     <ActionsContext.Provider value={actions}>
       {from ? (
         <Origin
-          asked={from}
-          wasEdited={asked.event !== from.step.event}
-          onReset={() => change({ ...asked, event: from.step.event })}
+          from={from}
+          notes={[from.note, qualifierNote(setup, from)]}
+          wasEdited={!isSameEvent(asked.event, from.event)}
+          onReset={() => change({ ...asked, event: from.event })}
         />
       ) : null}
       <Composer setup={setup} asked={asked} onChange={change} isRunning={isRunning} checking={checking} onSend={send} />
@@ -719,7 +721,7 @@ function Invoker(props: { service: Service; name: string; setup: InvokeSetup; fr
       <Notes notes={state.notes} />
       {isRunning && !state.page ? <Running state={state} timeout={setup.timeout_s} /> : null}
       {from && state.page && !state.page.dry_run ? (
-        <ThenNow asked={from} page={state.page} wasEdited={sentEvent.current !== from.step.event} />
+        <ThenNow from={from} page={state.page} wasEdited={!isSameEvent(sentEvent.current, from.event)} />
       ) : null}
       {state.page ? (
         <Result
@@ -742,18 +744,15 @@ function Invoker(props: { service: Service; name: string; setup: InvokeSetup; fr
 /** The Invoke tab of `name`'s page, with the event a step of an execution sent when `args` names one. */
 export function InvokeTab({ service, name, args }: { service: Service; name: string; args: Record<string, string> }) {
   const read = useRead<InvokeSetup>(setupAddress(name));
-  const execution = useRead<ExecutionView>(askedStepAddress(args));
-  const from = askedStep(execution.data, args, name);
-  const isReady = read.data && !execution.reading;
+  const sent = useRead<StepEvent>(stepEventAddress(args));
+  const isReady = read.data && !sent.reading;
   return (
     <div class={`${OV} aa-iv`}>
       {read.error ? <Trouble>{`Couldn't read what it runs: ${read.error}`}</Trouble> : null}
-      {askedStepAddress(args) && !execution.reading && !from ? (
-        <p class={`${B_NOTE} aa-b-warn`}>
-          {`Couldn't read the event that step sent${execution.error ? `: ${execution.error}` : "."}`}
-        </p>
+      {sent.error ? (
+        <p class={`${B_NOTE} aa-b-warn aa-iv-no-event`}>{`The step's event isn't filled in: ${sent.error}`}</p>
       ) : null}
-      {!isReady && (read.reading || execution.reading) ? (
+      {!isReady && (read.reading || sent.reading) ? (
         <Waiting service="lambda_functions">Reading its versions, aliases and recent runs…</Waiting>
       ) : null}
       {read.data && isReady ? (
@@ -761,7 +760,7 @@ export function InvokeTab({ service, name, args }: { service: Service; name: str
           {Object.entries(read.data.errors).map(([part, code]) => (
             <p key={part} class={`${B_NOTE} aa-b-warn`}>{`Couldn't read its ${part} (${code}).`}</p>
           ))}
-          <Invoker service={service} name={name} setup={read.data} from={from} />
+          <Invoker service={service} name={name} setup={read.data} from={sent.data} />
         </>
       ) : null}
       {read.data ? null : (

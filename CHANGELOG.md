@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔀 **Browser: run a step's Lambda function again** ([#587](https://github.com/utkarsh5026/aws-analyzer/pull/587))
+  - On an execution, *Run it again with this event* opens the function's Invoke tab with the event that step sent filled in. Nothing runs until you click Invoke.
+  - It picks the alias or version the step called, and puts how it went then beside how it went now.
+  - When it works, it says how to carry the execution on: the redrive command, or *Start again*.
 - 🤖 **Agent: searches every function's code at once** ([#583](https://github.com/utkarsh5026/aws-analyzer/pull/583))
   - Ask *Which functions use the customers table?* or *Does any other function have this bug?*: one search reads them all and says which it couldn't.
   - It finds every function that defines or uses a Python name too, and names the ones that run the very same code.

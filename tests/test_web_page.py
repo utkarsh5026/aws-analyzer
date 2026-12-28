@@ -3582,6 +3582,29 @@ def test_start_again_opens_the_start_tab_with_its_input_and_follows_the_new_exec
     expect(page.locator(".aa-sfn-exec", has_text="ord-again")).to_have_count(1)
 
 
+def test_a_steps_function_is_run_again_with_the_event_it_sent(page, served):
+    _open(page, served, "#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline&step=4")
+    page.locator(".aa-sfn-step .aa-sfn-invoke-again").click()
+    editor = page.locator(".aa-iv-editor .cm-content")
+    expect(editor).to_contain_text('"order_id": "88219"', timeout=20_000)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Invoke")
+    origin = page.locator(".aa-iv-origin")
+    expect(origin).to_contain_text("The event LoadOrders sent in ord-7f3a")
+    go, compared = page.locator(".aa-iv-go"), page.locator(".aa-iv-then-now")
+    expect(go).to_be_enabled(timeout=20_000)
+    expect(page.locator(".aa-iv-live, .aa-ov-verdict")).to_have_count(0)
+    go.click()
+    expect(compared).to_contain_text("It fails again, with the same error", timeout=20_000)
+    editor.fill('{"customer_id": "C-4471"}')
+    expect(origin).to_contain_text("edited")
+    go.click()
+    expect(compared).to_contain_text("It works with your edits", timeout=20_000)
+    origin.get_by_role("button", name="Put it back").click()
+    expect(editor).to_contain_text('"order_id": "88219"')
+    compared.get_by_role("link", name="Start ord-7f3a again").click()
+    expect(page.locator(".aa-sfn-start-input .cm-content")).to_contain_text('"order_id": "88219"', timeout=20_000)
+
+
 def test_a_call_you_may_not_make_is_stopped_before_it_runs(page, served, monkeypatch):
     refusal = ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no identity-based policy allows it"}},
                           "Invoke")

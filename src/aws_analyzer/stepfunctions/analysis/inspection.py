@@ -21,6 +21,7 @@ from .callees import execution_callees
 from .failures import REDRIVE_DAYS, can_redrive
 from .findings import FAILURE_RATE_WARN, execution_findings, redrive_command
 from .machine_overview import MachineVerdict
+from .run_again import RunAgain, run_again
 
 Finding = tuple[str, str]
 
@@ -83,8 +84,8 @@ class StepDetail:
     One step an execution took, as its panel on the page shows it: its place in the order entered, its state and
     type, how deep it sits (inside a Map or Parallel), how it went, when it was entered (seconds after the execution
     started) and how long it took, its tries, the Lambda function it called, its input and output (pretty JSON when
-    they are JSON, cut at DATA_MOST_CHARS, `cut` saying so), the event it sent its Lambda function (`event`, whole, or
-    '' when there's none or it's over DATA_MOST_CHARS), its error and cause, a Map's item count, and what it
+    they are JSON, cut at DATA_MOST_CHARS, `cut` saying so), how to run its Lambda function
+    again on its own (`again`, None when it called none), its error and cause, a Map's item count, and what it
     called (`calls`), by the names the history recorded.
     """
 
@@ -105,7 +106,7 @@ class StepDetail:
     cause: str = ""
     items: int | None = None
     calls: list[Callee] = field(default_factory=list)
-    event: str = ""
+    again: RunAgain | None = None
 
 
 @dataclass
@@ -228,23 +229,6 @@ def _attempt(number: int, attempt: Attempt, start: datetime | None) -> StepAttem
                        short_cause(attempt.cause), attempt.request_id)
 
 
-def event_sent(step: StepRun) -> str:
-    """
-    The event a step sent its Lambda function, as indented JSON: the Payload of a lambda:invoke task, which its
-    Parameters may have made out of the step's input, or the input itself for a task that names the function's ARN.
-    '' when it called no function, or the event is too long to be whole here.
-    """
-    if not step.function:
-        return ""
-    if step.parameters:
-        sent = loads(step.parameters)
-        payload = sent.get("Payload", {}) if isinstance(sent, dict) else {}
-        shown, is_cut = pretty_data(json.dumps(payload, ensure_ascii=False))
-    else:
-        shown, is_cut = pretty_data(step.input)
-    return "" if is_cut else shown
-
-
 def _step_detail(index: int, step: StepRun, detail: ExecutionDetail, start: datetime | None) -> StepDetail:
     shown_input, input_cut = pretty_data(step.input)
     shown_output, output_cut = pretty_data(step.output)
@@ -254,7 +238,7 @@ def _step_detail(index: int, step: StepRun, detail: ExecutionDetail, start: date
         offset=_at(step.entered, start), seconds=step.seconds, attempts=attempts, function=step.function,
         request_id=step.request_id, input=shown_input, output=shown_output, cut=input_cut or output_cut,
         error=step.error, cause=short_cause(step.cause, width=600), items=step.items,
-        calls=execution_callees(detail, step), event=event_sent(step),
+        calls=execution_callees(detail, step), again=run_again(step, detail.execution.arn),
     )
 
 

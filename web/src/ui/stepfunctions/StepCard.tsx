@@ -4,7 +4,7 @@
  * execution: where its verdict's button goes, and its commands to copy.
  */
 
-import { ExternalLink, Play } from "lucide-preact";
+import { ExternalLink } from "lucide-preact";
 import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
 import { lambdaRunRoute } from "../../lib/apiTabs";
 import { startedExecutionRoute } from "../../lib/callees";
@@ -20,6 +20,7 @@ import { GHOST, QUIET } from "../look";
 import { GROUP, type VerdictLink } from "../overview/Parts";
 import { CalleeName } from "./CalleeName";
 import { InputOutput, PartHead, StatusPill } from "./ExecutionParts";
+import { InvokeAgain, WhyNotAgain } from "./InvokeAgain";
 
 const TRY = [
   "aa-sfn-try tw:flex tw:items-start tw:gap-2.5 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:text-[.8rem]",
@@ -63,25 +64,16 @@ function LambdaRun({ view, step }: { view: ExecutionView; step: StepDetail }) {
   const route = step.request_id
     ? lambdaRunRoute(step.function, step.request_id)
     : pageRoute("lambda_functions", "function", step.function);
-  const again = invokeAgainPage(view, step);
   return (
     <div>
       <PartHead title={`${step.function}'s run`}>
-        {again ? (
-          <a
-            class={`${GHOST} aa-sfn-invoke-again tw:mr-1.5 tw:text-ink!`}
-            href={again}
-            title={`Opens ${step.function}'s Invoke tab with the event this step sent: you see and edit it first`}
-          >
-            <Icon of={Play} size={12} />
-            Run it again with this event
-          </a>
-        ) : null}
+        <InvokeAgain view={view} step={step} />
         <a class={GHOST} href={route}>
           {step.request_id ? "Open in Logs" : "Open the function"}
           <Icon of={ExternalLink} size={12} />
         </a>
       </PartHead>
+      <WhyNotAgain step={step} />
       {isFailed && view.lambda_run ? <RunLog run={view.lambda_run} /> : null}
       {isFailed && !view.lambda_run && view.lambda_note ? (
         <p class={QUIET}>{`Its log lines couldn't be shown here: ${view.lambda_note}.`}</p>

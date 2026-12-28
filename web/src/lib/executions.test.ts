@@ -58,7 +58,7 @@ function step(index: number, status: string, settings: Partial<StepDetail> = {})
     cause: "",
     items: null,
     calls: [],
-    event: "",
+    again: null,
     ...settings,
   };
 }
