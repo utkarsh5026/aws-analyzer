@@ -5,8 +5,8 @@
  * data, drawn with Recharts), Logs (RunsTab), Performance (lambda/PerformanceTab: its runs as data) and Cost
  * (lambda/CostTab: its cost worked out, and a memory what-if) and Code (lambda/CodeTab: its package's files, each
  * in colour, searched and with its Python names looked up), Changes (lambda/ChangesTab: what differs between two
- * of its versions, line by line) and Invoke (lambda/InvokeTab: runs it once with an event,
- * its log lines arriving while it runs) are the page's own; a tab with a command and no component
+ * of its versions, line by line) and Invoke (lambda/InvokeTab: runs it with events of
+ * your own, every call's log lines arriving while it runs) are the page's own; a tab with a command and no component
  * of its own would show that command's report. A call in a report about this function opens its tab here, so following a failure from
  * its cause to its run stays on one page. Its problems can each be looked into by the agent, whose case is drawn under
  * the verdict (investigate/Investigations).

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser: invoke a function many times at once and watch every call** ([#589](https://github.com/utkarsh5026/aws-analyzer/pull/589))
+  - The Invoke tab keeps several events side by side, each with a name: send one, or all of them, without waiting for the last to answer. Up to 10 run at once.
+  - Every call is a line on one clock, with its live log, the event it was sent and what it returned; or read all the logs as one stream.
+  - Leave the tab and come back: the calls went on, and they're still listed.
 - 🔀 **Browser: run a step's Lambda function again** ([#587](https://github.com/utkarsh5026/aws-analyzer/pull/587))
   - On an execution, *Run it again with this event* opens the function's Invoke tab with the event that step sent filled in. Nothing runs until you click Invoke.
   - It picks the alias or version the step called, and puts how it went then beside how it went now.
