@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🤖 **Agent: searches every function's code at once** ([#PENDING](https://github.com/utkarsh5026/aws-analyzer/pull/PENDING))
+- 🤖 **Agent: searches every function's code at once** ([#583](https://github.com/utkarsh5026/aws-analyzer/pull/583))
   - Ask *Which functions use the customers table?* or *Does any other function have this bug?*: one search reads them all and says which it couldn't.
   - It finds every function that defines or uses a Python name too, and names the ones that run the very same code.
   - In a notebook: `lam.search_all_code("customer_id")` and `lam.find_symbol_everywhere("load_orders")`.
