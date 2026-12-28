@@ -2110,11 +2110,37 @@ def test_a_second_function_opens_the_code_editor_in_a_tab_of_its_own(page, serve
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
     expect(editor.locator(".aa-ce-tab")).to_have_count(2)
 
-    editor.get_by_role("link", name="orders-etl", exact=True).click()
+    editor.get_by_role("button", name="Open orders-etl's page").click()
     expect(strip.get_by_role("tab", name="Code editor · 2")).to_have_attribute("aria-selected", "false")
     strip.get_by_role("tab", name="Code editor · 2").click()
     strip.get_by_role("button", name="Close Code editor · 2").click()
     expect(editor).to_have_count(0)
+
+
+def test_lambdas_tabs_go_between_the_functions_and_the_code_editor(page, served):
+    _open(page, served, "#/lambda_functions")
+    tabs = page.get_by_role("navigation", name="Lambda's pages")
+    tabs.get_by_role("link", name="Code editor").click()
+    box = page.locator(".aa-goto")
+    box.get_by_role("button", name="Add orders-etl", exact=True).click(timeout=20_000)
+    box.get_by_role("button", name="Add report-api", exact=True).click()
+    page.keyboard.press("Escape")
+    editor = page.locator(".aa-code-editor")
+    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
+    tabs.get_by_role("link", name="Functions").click()
+    expect(page.get_by_role("heading", name="Functions", exact=True)).to_be_visible()
+    tabs.get_by_role("link", name="Code editor 2").click()
+    expect(editor.get_by_label("Files in report-api's package")).to_be_visible(timeout=20_000)
+    expect(page.locator(".aa-tabs .aa-tab", has_text="Lambda")).to_have_count(1)
+
+
+def test_ctrl_k_finds_the_code_editor(page, served):
+    _open(page, served)
+    page.keyboard.press("Control+k")
+    page.keyboard.type("code editor")
+    expect(page.locator("#palette-list li").first).to_contain_text("Code editor")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-code-editor")).to_be_visible(timeout=20_000)
 
 
 def test_functions_ticked_in_the_list_open_together_in_the_code_editor(page, served):

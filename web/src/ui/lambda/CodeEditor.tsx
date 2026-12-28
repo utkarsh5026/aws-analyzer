@@ -15,7 +15,6 @@
  */
 
 import {
-  ArrowUpRight,
   Check,
   Code2,
   Columns2,
@@ -50,17 +49,7 @@ import {
   tabsOfOpen,
   withFunction,
 } from "../../lib/codeWorkspace";
-import { functionPage } from "../../lib/pages";
-import {
-  closeShownTab,
-  codeChat,
-  codeLook,
-  editorFiles,
-  keepEditorFiles,
-  openInNewTab,
-  setCodeChat,
-  setCodeLook,
-} from "../../state";
+import { closeShownTab, codeChat, codeLook, editorFiles, keepEditorFiles, setCodeChat, setCodeLook } from "../../state";
 import { PanelEdge } from "../agent/PanelEdge";
 import { AgentMark } from "../agent/parts";
 import { Icon } from "../Icon";
@@ -79,6 +68,7 @@ import { FilesPanel, SearchPanel } from "./CodeSide";
 import { SymbolPanel } from "./CodeSymbol";
 import { besideRoute, closedRoute, codeRoute, fileRoute, go, REGEX_ON } from "./codeLinks";
 import { stepCodeSize, ThemeMenu, themed } from "./EditorTheme";
+import { EditorTabs } from "./LambdaTabs";
 import { isPythonPage, type Pane, useOpenFunctions, usePane } from "./useEditorPanes";
 
 const CM_OUTLINE = [
@@ -102,7 +92,7 @@ const CODE_EDITOR = [
 ].join(" ");
 const CE_HEAD = [
   "aa-ce-head tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(200px,380px)_minmax(0,1fr)] tw:items-center tw:gap-3",
-  "tw:h-11 tw:pr-2.5 tw:pl-3.5 tw:border-b",
+  "tw:h-11 tw:[&>nav]:h-full tw:pr-2.5 tw:pl-3.5 tw:border-b",
   "tw:border-b-line tw:bg-paper tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
   "tw:[&_kbd]:border-line-2 tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:text-muted",
   "tw:[&_kbd]:[font:.7rem_var(--mono)]",
@@ -124,10 +114,6 @@ const CE_ICON_TOOL = [
   "tw:aria-pressed:text-accent-deep tw:aria-expanded:bg-paper-2 tw:aria-expanded:text-ink",
 ].join(" ");
 const CE_WHO = "aa-ce-who tw:flex tw:items-center tw:gap-2.5 tw:min-w-0 tw:whitespace-nowrap";
-const CE_WHO_NAME = [
-  "tw:inline-flex tw:items-center tw:gap-1 tw:min-w-0 tw:text-ink tw:no-underline tw:hover:underline",
-  "tw:[&_strong]:overflow-hidden tw:[&_strong]:text-ellipsis",
-].join(" ");
 const CE_START = [
   "aa-ce-start tw:grid tw:flex-1 tw:content-center tw:justify-items-center tw:gap-3 tw:p-8 tw:text-center tw:bg-surface",
   "tw:[&_h2]:m-0 tw:[&_h2]:[font:600_1.25rem_var(--sans)] tw:[&_p]:m-0 tw:[&_p]:max-w-[44ch] tw:[&_p]:text-muted",
@@ -389,31 +375,15 @@ function CopyFile({ text }: { text: string }) {
   );
 }
 
-/** Whose code is in front: on the editor's own page, its name opens the function's page in another tab. */
-function Whose({ pane, isLinked }: { pane: Pane; isLinked: boolean }) {
+/** Whose code it is, on a function's page. */
+function Whose({ pane }: { pane: Pane }) {
   const about = pane.page?.function;
-  const target = functionPage(pane.of);
-  const name = <strong title={pane.of}>{functionLabel(pane.of) || "Code editor"}</strong>;
   return (
     <span class={CE_WHO}>
       <Icon of={Code2} />
-      {isLinked && pane.of ? (
-        <a
-          class={CE_WHO_NAME}
-          href={target}
-          title="Open the function's page in another tab"
-          onClick={(event) => {
-            if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-            event.preventDefault();
-            openInNewTab(target);
-          }}
-        >
-          {name}
-          <Icon of={ArrowUpRight} alone size={13} />
-        </a>
-      ) : (
-        <span class={CE_WHO_NAME}>{name}</span>
-      )}
+      <strong class="tw:overflow-hidden tw:text-ellipsis" title={pane.of}>
+        {functionLabel(pane.of)}
+      </strong>
       <span class={QUIET}>{about?.runtime ?? about?.package_type}</span>
       <span class={PILL}>Read-only</span>
     </span>
@@ -490,7 +460,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const main = usePane(mainOf, args.file ?? "", open, mainOf === name ? page : null);
   const beside = usePane(besideOf, args.beside ?? "", open);
   const isTwo = besideOf !== "" && besideOf !== mainOf;
-  const isNamed = functions.length > 1;
+  const isNamed = isOwnTab || functions.length > 1;
 
   const [tabs, setTabs] = useTabs(tabKey(main), functions, isOwnTab);
   const [panel, setPanel] = useState<SidePanel>("files");
@@ -709,7 +679,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
       {...look}
     >
       <header class={CE_HEAD}>
-        <Whose pane={focused} isLinked={isOwnTab} />
+        {isOwnTab ? <EditorTabs /> : <Whose pane={focused} />}
         <button type="button" class={CE_GOTO} onClick={() => setAsking("")}>
           <Icon of={Search} />
           Go to file or line
@@ -864,7 +834,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
         cursor={cursor}
         lines={focused.page?.source ? focused.page.source.split("\n").length : 0}
         marks={focused.marks}
-        more={`${isNamed ? `${functions.length} functions open · ` : ""}${
+        more={`${functions.length > 1 ? `${functions.length} functions open · ` : ""}${
           focused.causesError
             ? "couldn't read its errors, so no line that failed is marked"
             : "select code to ask about it"

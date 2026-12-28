@@ -8,11 +8,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Resource, ResourceIndex, Service } from "../api/types";
 import { type Hit as CommandHit, findCommands } from "../lib/find";
-import { openRoute } from "../lib/pages";
+import { LAMBDA, openRoute } from "../lib/pages";
 import { readPasted } from "../lib/pasted";
 import { routeFor } from "../lib/route";
 import { rankResources } from "../lib/search";
-import { catalog, finderOpen, indexes, keepIndex } from "../state";
+import { catalog, finderOpen, indexes, keepIndex, openInCodeEditor } from "../state";
 import { ServiceIcon } from "./bits";
 import { useTypedPlaceholder } from "./typing";
 import { type S3Place, useS3Place } from "./useS3Place";
@@ -68,8 +68,28 @@ interface PlaceHit {
   place: S3Place;
 }
 
+/** A page of a service's found by its name, such as the code editor. */
+interface PageHit {
+  type: "page";
+  service: Service;
+  name: string;
+  about: string;
+  open: () => void;
+}
+
+const EDITOR_NAME = "Code editor";
+const EDITOR_ABOUT = "Read several Lambda functions' code together";
+
+function pageHits(services: Service[], query: string): PageHit[] {
+  const service = services.find((each) => each.key === LAMBDA);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = `lambda ${EDITOR_NAME} ${EDITOR_ABOUT}`.toLowerCase();
+  if (!service || !words.length || !words.every((word) => text.includes(word))) return [];
+  return [{ type: "page", service, name: EDITOR_NAME, about: EDITOR_ABOUT, open: () => openInCodeEditor({}) }];
+}
+
 type NamedHit = ResourceHit | ({ type: "command" } & CommandHit);
-type FinderHit = PlaceHit | NamedHit;
+type FinderHit = PlaceHit | PageHit | NamedHit;
 
 function placeHits(services: Service[], place: S3Place): PlaceHit[] {
   const service = services.find((each) => each.key === "s3");
@@ -122,6 +142,7 @@ function targetOf(hit: NamedHit): string {
 
 function keyOf(hit: FinderHit): string {
   if (hit.type === "place") return `p.${hit.place.uri}`;
+  if (hit.type === "page") return `g.${hit.name}`;
   return hit.type === "command"
     ? `c.${hit.service.key}.${hit.command.name}`
     : `r.${hit.service.key}.${hit.resource.kind}.${hit.resource.name}`;
@@ -130,6 +151,7 @@ function keyOf(hit: FinderHit): string {
 /** What a line says: its name, what kind of thing it is, and a sentence about it. */
 function wordsOf(hit: FinderHit): { name: string; what: string; about: string } {
   if (hit.type === "place") return { name: hit.place.uri, what: hit.place.kind, about: hit.place.about };
+  if (hit.type === "page") return { name: hit.name, what: hit.service.title, about: hit.about };
   if (hit.type === "command") {
     return { name: hit.command.name, what: hit.service.title, about: hit.command.about };
   }
@@ -185,7 +207,12 @@ export function Finder() {
     finderOpen.value = false;
     location.hash = route;
   });
-  const found: FinderHit[] = [...placeHits(services, place), ...resourceHits(services, query), ...commands];
+  const found: FinderHit[] = [
+    ...placeHits(services, place),
+    ...pageHits(services, query),
+    ...resourceHits(services, query),
+    ...commands,
+  ];
   const pastedNote = usePastedService(services, query);
   const note = found.length ? "" : pastedNote;
   const shownPick = clamp(picked, found.length - 1);
@@ -208,7 +235,8 @@ export function Finder() {
       return;
     }
     close();
-    location.hash = targetOf(hit);
+    if (hit.type === "page") hit.open();
+    else location.hash = targetOf(hit);
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {

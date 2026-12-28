@@ -4,10 +4,12 @@
  * stays). "Add a function" opens the box that finds another.
  */
 
-import { ChevronDown, ChevronRight, Columns2, Plus, X } from "lucide-preact";
+import { ArrowUpRight, ChevronDown, ChevronRight, Columns2, Plus, X } from "lucide-preact";
 import { useMemo, useState } from "preact/hooks";
 import { filesWarned } from "../../lib/codeEditor";
-import { functionLabel, functionsOpen, withoutFunction } from "../../lib/codeWorkspace";
+import { functionLabel, functionsOpen, NO_FUNCTION, withoutFunction } from "../../lib/codeWorkspace";
+import { functionPage } from "../../lib/pages";
+import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
 import { B_NOTE, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
@@ -75,6 +77,17 @@ function RootLine({
           onClick={beside}
         >
           <Icon of={Columns2} alone size={14} />
+        </button>
+      ) : null}
+      {name === NO_FUNCTION ? (
+        <button
+          type="button"
+          class={ROOT_TOOL}
+          aria-label={`Open ${functionLabel(of)}'s page`}
+          title="Open its page in another tab"
+          onClick={() => openInNewTab(functionPage(of))}
+        >
+          <Icon of={ArrowUpRight} alone size={14} />
         </button>
       ) : null}
       {of === name ? null : (

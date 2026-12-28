@@ -16,8 +16,10 @@ import { askWidthFrom } from "./lib/askWidth";
 import { type ChatLook, chatLookFrom } from "./lib/codeChat";
 import { type CodeLook, codeLookFrom } from "./lib/codeLook";
 import { isWorkspace, joinWorkspace, workspaceRoute } from "./lib/codeWorkspace";
+import { LIST_PAGE, listPage } from "./lib/functionList";
 import { mascotShownFrom } from "./lib/nim";
 import { designsFrom, type PageDesign, withDesign } from "./lib/pageDesign";
+import { LAMBDA } from "./lib/pages";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
 import { otherPlace, type SidePlace, sidePlaceFrom } from "./lib/sidePlace";
@@ -249,6 +251,18 @@ export function openInCodeEditor(incoming: Record<string, string>, stays = "") {
   const target = workspaceRoute(before ? joinWorkspace(before, incoming) : incoming);
   if (stays) history.replaceState(null, "", stays);
   changeTabs((now) => showInItsTab(now, target, isEditorTab, stays, isTabKept));
+}
+
+/** Shows the Lambda function list: the tab that has it, else a new one. */
+export function openFunctionList() {
+  const target = listPage("");
+  const isList = (each: string) => {
+    const { service, command } = parseRoute(each);
+    return service === LAMBDA && (command === "" || command === LIST_PAGE);
+  };
+  const at = tabs.value.hashes.findIndex(isList);
+  if (at > 0) switchToTab(at);
+  else openInNewTab(target);
 }
 
 /** Closes the tab shown. */
