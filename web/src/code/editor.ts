@@ -131,6 +131,12 @@ const LANGUAGES: Record<string, () => Promise<LanguageSupport>> = {
   yaml: () => import("@codemirror/lang-yaml").then((loaded) => loaded.yaml()),
 };
 
+/** CodeMirror leaves the browser's own selection alone while it isn't focused, and it would cover notes put between lines. */
+function forgetBrowserSelection(within: HTMLElement): void {
+  const selection = getSelection();
+  if (selection?.anchorNode && within.contains(selection.anchorNode)) selection.removeAllRanges();
+}
+
 const NOTE_KINDS = new Set(["warn", "info"]);
 const OUTLINE_PARSE_MS = 300;
 const TOP_MARGIN_PX = 8;
@@ -509,7 +515,10 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
       if (handlers.assist) showAssist(view, next);
     },
     reveal: (target) => reveal(view, target),
-    unselect: () => view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head) }),
+    unselect: () => {
+      view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head) });
+      forgetBrowserSelection(view.contentDOM);
+    },
     destroy: () => view.destroy(),
   };
 }

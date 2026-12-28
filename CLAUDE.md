@@ -1870,9 +1870,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
   closing Go to, then what the agent has open, then the name, then the editor. file=, line=, q=, symbol=, editor= and
   beside= are in the address. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
-  `useCodeAsk.ts` holds the lines selected, the card, the panel, the change shown and one conversation, the same session
-  as the Ask drawer (which `App.tsx` leaves out while editor=1); `AssistedFile.tsx` draws the toolbar, `AskCard` and
-  `ChangeBar` with `createPortal` into elements that `code/assist.ts` places in CodeMirror, and `useSelectionAsk.tsx` is
+  `useCodeAsk.ts` holds the lines selected, where the chat is, the question shown, the change shown and one
+  conversation, the same session as the Ask drawer (which `App.tsx` leaves out while editor=1). The chat has three
+  places (`lib/codeChat.ts`, kept as `aa-code-chat`): `AskPanel.tsx` beside the code, `AskTab.tsx` a tab of the editor
+  or all of it, and `CodeNotes.tsx`, the answer in the code, a note under each point's line; `ChatTools.tsx` moves it.
+  All three draw the parts of `QuietAnswer.tsx`, cut from the answer's markdown by the pure `lib/answerShape.ts`
+  (headline, a point per line, sections; an answer of another shape stays markdown), and `CodeToolkit`'s
+  instructions ask the model for that shape, so change them together. `AssistedFile.tsx` draws the toolbar, the notes
+  and `ChangeBar` with `createPortal` into elements that `code/assist.ts` places in CodeMirror, and
+  `useSelectionAsk.tsx` is
   the Code tab's toolbar, which opens the editor. A viewer gets all that only with `assist` in its handlers
   (`isEditor` adds `code/minimap.ts` and `code/headers.ts`, headers kept in view and hover details), so Step Functions'
   Definition tab stays plain. A question sent with a `lines` part (`etl.py:20-22`) in its focus is what ties an answer

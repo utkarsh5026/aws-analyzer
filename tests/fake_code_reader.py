@@ -63,23 +63,50 @@ def _says_why_it_fails(lines: dict[int, str], results: dict[str, dict[str, Any]]
     if cause is None:
         return f"No error in the last 24 hours comes from these lines [{errors['ref']}]."
     insert, put = _line_of(lines, _INSERT), _line_of(lines, _PUT)
-    return (f"**An order with no `customer_id` stops the run on line {put}** [{source}]. That happened {cause['count']} "
-            f"times in the last 24 hours [{errors['ref']}].\n\nThe warehouse insert on line {insert} has already run by "
-            "then, so when Lambda tries again the same orders can be inserted twice. The change skips those orders "
-            "before either insert: check that nobody needs them first.")
+    return (f"An order with no `customer_id` stops the run on line {put} [{source}]. That happened {cause['count']} "
+            f"times in the last 24 hours [{errors['ref']}].\n\n"
+            f"- **Line {insert}: the order is already in the warehouse by then.** When Lambda tries the event again, "
+            "it starts from the first order again, so the ones before the bad one can be inserted twice.\n"
+            f"- **Line {put}: a missing `customer_id` raises `KeyError`.** It's read with square brackets, so one bad "
+            "order ends the whole run and the orders after it are never saved.\n\n"
+            "### Before you use the change\n\nIt skips those orders before either save. Check that nobody needs them "
+            "first, and count "
+            "the skipped ones in the log so that a sudden rise is noticed.")
 
 
 def _says_how_to_speed_up(lines: dict[int, str], results: dict[str, dict[str, Any]]) -> str:
-    return (f"Line {_line_of(lines, _PUT)} sends DynamoDB one request per order [{results['function_source']['ref']}]. "
-            "`batch_writer()` sends up to 25 in one request, and sends again any that DynamoDB turns away.")
+    loop, put = _line_of(lines, _LOOP), _line_of(lines, _PUT)
+    return (f"Send the DynamoDB writes in batches of up to 25. Line {put} sends one request per order now "
+            f"[{results['function_source']['ref']}].\n\n"
+            f"- **Line {loop}: the loop stays as it is.** Only the DynamoDB write changes, so the orders are still read "
+            "and saved in the same order.\n"
+            f"- **Line {put}: `batch_writer()` groups the writes.** It collects them, sends each group in one "
+            "request, and sends again any that DynamoDB turns away.\n\n"
+            "### What to check first\n\nOne batch can't hold two items with the same key, so an order that is in the "
+            "file twice raises an error. The warehouse insert is still made one order at a time: that's the next "
+            "thing to group.")
 
 
 def _explains(lines: dict[int, str], results: dict[str, dict[str, Any]]) -> str:
     loop, opens = _line_of(lines, _LOOP), _line_of(lines, "with connect(")
-    return (f"This saves each order twice [{results['function_source']['ref']}]: into the warehouse on line "
-            f"{_line_of(lines, _INSERT)}, then into the DynamoDB table on line {_line_of(lines, _PUT)}.\n\n"
-            f"- The loop on line {loop} takes one order at a time.\n"
-            f"- Line {opens} opens a new database connection for every file, because it sits inside the loop over them.")
+    insert, put = _line_of(lines, _INSERT), _line_of(lines, _PUT)
+    return ("This saves every order twice: into the warehouse, then into DynamoDB "
+            f"[{results['function_source']['ref']}].\n\n"
+            f"- **Line {opens}: opens a database connection for each file.** It sits inside the loop over the files, "
+            "so an event with many files opens and closes many, one after another. Opening one takes longer than using it.\n"
+            f"- **Line {loop}: takes the orders one at a time.** Every order is handled by itself and nothing is grouped, so "
+            "the time it takes grows with the number of orders in the file.\n"
+            f"- **Line {insert}: saves the order in the warehouse.** This is a request over the network, and the "
+            "function waits for it to finish before it goes on.\n"
+            f"- **Line {put}: saves the same order in the DynamoDB table.** It's a second request for the same order, "
+            "and the function waits for this one too.\n\n"
+            "### Worth knowing\n\n"
+            f"- **The two saves aren't one transaction.** If line {put} fails, line {insert} has already saved the order, "
+            "and a retry saves it there again.\n"
+            "- **An order without a `customer_id` stops the whole file.** The key is read with square brackets, so the "
+            "orders after it are never saved.\n\n"
+            "### What I'd change first\n\nCheck the order before either save, so a bad one is skipped and printed "
+            "instead of stopping the run. Then group the DynamoDB writes, which saves the most time.")
 
 
 _READS = {"fail": ("function_errors", {"since": "24h"}), "fast": ("function_performance", {"since": "24h"})}

@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { AssistHandlers, AssistLook } from "../../../code/assist";
 import type { Viewer } from "../../../code/editor";
 import type { CodeLines, LineRange } from "../../../lib/codeAsk";
-import { BAR_HOST, useHost } from "./AssistedFile";
+import { BAR_HOST } from "./AssistedFile";
+import { useHost } from "./CodeNotes";
 import { AskBar } from "./parts";
 import { askWhenOpened } from "./useCodeAsk";
 

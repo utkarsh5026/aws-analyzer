@@ -1,7 +1,7 @@
 /**
  * A file in the full-window editor with the agent in it: the path to where the cursor is above the code, and in the
- * code the toolbar under a selection, the card under the lines asked about, the lines that failed, where there are
- * answers, and a suggested change. CodeMirror places those parts (code/assist.ts); they're drawn here, into elements of
+ * code the toolbar under a selection, the chat when it's written there (CodeNotes.tsx), the lines that failed, where
+ * there are answers, and a suggested change. CodeMirror places those parts (code/assist.ts); they're drawn here, into elements of
  * this component's.
  */
 
@@ -13,13 +13,21 @@ import type { LinePill } from "../../../code/assist";
 import type { Viewer, ViewerLook } from "../../../code/editor";
 import type { PathStep } from "../../../code/outline";
 import type { FailingLine } from "../../../lib/codeAsk";
-import { answeredIn, type CodeLines, changeFits, changeRows, type LineRange, linesWords } from "../../../lib/codeAsk";
+import {
+  answerAbout,
+  answeredIn,
+  type CodeLines,
+  changeFits,
+  changeRows,
+  isSameLines,
+  type LineRange,
+} from "../../../lib/codeAsk";
 import type { Piece } from "../../../lib/codeTree";
 import { Icon } from "../../Icon";
 import type { Cursor } from "../CodeParts";
 import { CodeView } from "../CodeView";
-import { AskCard } from "./AskCard";
 import { ChangeBar } from "./ChangeBar";
+import { HOST_CLASS, useCodeNotes, useHost } from "./CodeNotes";
 import { AskBar } from "./parts";
 import type { CodeAsk } from "./useCodeAsk";
 
@@ -30,16 +38,7 @@ const PATH = [
   "tw:[&_button]:cursor-pointer tw:[&_button:hover]:text-accent-deep tw:[&_button:last-child]:text-ink",
 ].join(" ");
 const WHY_FAILS = "Why does this fail?";
-const HOST_CLASS = "aa-cm-host-part";
 export const BAR_HOST = "aa-cm-bar-part";
-
-export function useHost(name: string): HTMLElement {
-  return useMemo(() => {
-    const host = document.createElement("div");
-    host.className = name;
-    return host;
-  }, [name]);
-}
 
 /** The file's name, then what the line shown is inside, each a click to its line. */
 function PathBar({ file, steps, onLine }: { file: string; steps: PathStep[]; onLine: (line: number) => void }) {
@@ -81,7 +80,10 @@ function useNewLines(change: CodeChange | null, language: string): { after: numb
 }
 
 interface AssistedFileProps {
+  name: string;
   file: string;
+  /** Whether it's the editor's main file, not the one beside it. */
+  isMain: boolean;
   look: ViewerLook;
   ask: CodeAsk;
   failing: FailingLine[];
@@ -90,10 +92,13 @@ interface AssistedFileProps {
   onCursor: (cursor: Cursor) => void;
   onViewer: (viewer: Viewer | null) => void;
   onGo: (lines: CodeLines) => void;
+  onUnselect: () => void;
 }
 
 export function AssistedFile({
+  name,
   file,
+  isMain,
   look,
   ask,
   failing,
@@ -102,65 +107,69 @@ export function AssistedFile({
   onCursor,
   onViewer,
   onGo,
+  onUnselect,
 }: AssistedFileProps) {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [steps, setSteps] = useState<PathStep[]>([]);
   const at = useRef(1);
   const barHost = useHost(BAR_HOST);
-  const cardHost = useHost(HOST_CLASS);
   const changeHost = useHost(`${HOST_CLASS} aa-cm-change-part`);
   const isHere = (lines: CodeLines | null) => (lines?.file === file ? lines : null);
-  const card = isHere(ask.card);
   const selected = isHere(ask.selected);
-  const cited = isHere(ask.cited);
+  const cited = isHere(ask.cited ?? ask.lit);
   const change = ask.change?.file === file ? ask.change : null;
   const fits = change !== null && changeFits(change, look.text);
   const added = useNewLines(fits ? change : null, look.language);
-  const hasBar = Boolean(selected) && !card && !ask.isPanelOpen;
   const answered = useMemo(
     () => answeredIn(ask.conversation.turns, file).filter((each) => each.last <= look.text.split("\n").length),
     [ask.conversation.turns, file, look.text],
   );
+  const rows = useMemo(() => (fits && change ? changeRows(change) : null), [fits, change]);
+  const changeEnd = change ? (rows?.end ?? 1) : null;
+  const notes = useCodeNotes({ ask, name, file, source: look.text, viewer, isMain, changeEnd, onGo, onUnselect });
+  const shownHere = ask.isOpen ? (notes.anchor ?? isHere(ask.shownLines)) : null;
+  const hasBar = selected !== null && !isSameLines(selected, shownHere);
   const pills = useMemo<LinePill[]>(
     () => [
       ...failing.map((each) => ({ line: each.line, text: each.label, kind: "failing" as const })),
       ...answered
-        .filter((each) => !card || each.last !== card.last)
+        .filter((each) => !shownHere || each.last !== shownHere.last)
         .map(({ last, count }) => ({
           line: last,
           text: `${count} answer${count === 1 ? "" : "s"} here`,
           kind: "answered" as const,
         })),
     ],
-    [failing, answered, card],
+    [failing, answered, shownHere?.last],
   );
-  const rows = useMemo(() => (fits && change ? changeRows(change) : null), [fits, change]);
 
   useEffect(() => {
     if (!viewer) return;
-    const under = [];
-    if (change) under.push({ line: rows?.end ?? 1, host: changeHost });
-    if (card) under.push({ line: Math.max(card.last, rows?.end ?? 0), host: cardHost });
+    const changed = changeEnd === null ? [] : [{ line: changeEnd, host: changeHost }];
     viewer.assist({
-      picked: card ?? selected,
-      cited,
+      picked: selected ?? shownHere,
+      cited: cited ?? notes.lit,
       pills,
       removed: rows?.removed ?? [],
       added,
-      under,
+      under: [...notes.above, ...changed, ...notes.below],
       bar: hasBar && selected ? { line: selected.last, host: barHost } : null,
     });
-  }, [viewer, look.text, card, selected, cited, pills, rows, added, change, hasBar]);
-
-  const isAnswered = !ask.conversation.asking;
-  useEffect(() => {
-    if (!viewer || !card) return;
-    const shown = setTimeout(() => viewer.reveal(cardHost));
-    return () => clearTimeout(shown);
-  }, [viewer, card, isAnswered, ask.conversation.turns.length]);
-  useEffect(() => {
-    if (card && ask.isNew && ask.canAsk) cardHost.querySelector("textarea")?.focus({ preventScroll: true });
-  }, [card, ask.isNew, ask.canAsk]);
+  }, [
+    viewer,
+    look.text,
+    selected,
+    shownHere,
+    cited,
+    notes.above,
+    notes.below,
+    notes.lit,
+    pills,
+    rows,
+    added,
+    change,
+    hasBar,
+  ]);
   useEffect(() => {
     if (viewer && change) viewer.reveal(change.start);
   }, [viewer, change]);
@@ -171,7 +180,8 @@ export function AssistedFile({
       return;
     }
     const lines = answered.findLast((each) => each.last === pill.line);
-    if (lines) ask.open({ file, first: lines.first, last: lines.last }, false);
+    const turn = lines && answerAbout(ask.conversation.turns, lines);
+    if (turn) ask.show(turn);
   };
   const onSelect = (range: LineRange | null) => ask.select(range ? { file, ...range } : null);
   const latest = useRef({ onPill, onSelect });
@@ -208,24 +218,13 @@ export function AssistedFile({
         ? createPortal(
             <AskBar
               disabled={Boolean(ask.conversation.asking)}
-              onOpen={() => ask.open(selected, true)}
+              onOpen={() => ask.open(selected)}
               onAsk={(question) => ask.ask(question, selected)}
             />,
             barHost,
           )
         : null}
-      {card
-        ? createPortal(
-            <AskCard
-              key={linesWords(card)}
-              ask={ask}
-              lines={card}
-              fileLines={look.text.split("\n").length}
-              onGo={onGo}
-            />,
-            cardHost,
-          )
-        : null}
+      {notes.parts}
       {change
         ? createPortal(<ChangeBar change={change} fits={fits} onHide={() => ask.showChange(null)} />, changeHost)
         : null}

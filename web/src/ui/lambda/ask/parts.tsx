@@ -1,24 +1,19 @@
 /**
- * What the editor's card, its panel and its toolbar share: the chip that names some lines, the toolbar under a
+ * What the editor's chat and its toolbar share: the numbers of some lines, the toolbar under a
  * selection, an answer's words with the lines they name as links into the code, and the button that shows a suggested
  * change there.
  */
 
-import { Code2, FileDiff, X } from "lucide-preact";
+import { FileDiff } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import type { AgentTurn } from "../../../api/agent";
 import { TextContext } from "../../../blocks/Markdown";
-import { type CodeLines, chipWords, linesNamed, QUICK_QUESTIONS } from "../../../lib/codeAsk";
+import { type CodeLines, type LineRange, linesNamed, linesWords, QUICK_QUESTIONS } from "../../../lib/codeAsk";
 import { AgentMark } from "../../agent/parts";
 import { Icon } from "../../Icon";
 import type { CodeAsk } from "./useCodeAsk";
 
-const LINES_CHIP = [
-  "aa-code-lines tw:inline-flex tw:items-center tw:gap-1.5 tw:py-px tw:px-2 tw:border tw:border-line-2 tw:rounded-[7px]",
-  "tw:bg-surface tw:text-ink tw:[font:.76rem/1.7_var(--mono)] tw:whitespace-nowrap",
-].join(" ");
-const CHIP_CLEAR = "tw:grid tw:p-0 tw:border-0 tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:text-ink";
 const BAR = [
   "aa-ask-bar tw:flex tw:items-center tw:gap-px tw:p-1 tw:border tw:border-line-2 tw:rounded-[11px] tw:bg-surface",
   "tw:[box-shadow:0_10px_30px_rgb(0_0_0_/_16%)] tw:whitespace-nowrap",
@@ -33,7 +28,7 @@ const BAR_OTHER = "tw:[background:none] tw:text-ink tw:hover:bg-accent-soft";
 const BAR_KEY =
   "tw:py-0 tw:px-[5px] tw:border tw:border-current tw:rounded-sm tw:opacity-75 tw:[font:.7rem_var(--mono)]";
 const LINE_LINK = [
-  "aa-line-link tw:py-0 tw:px-1.5 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-ink tw:underline tw:underline-offset-3",
+  "aa-line-link tw:py-0 tw:px-0 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-ink tw:underline tw:underline-offset-3",
   "tw:[font:inherit] tw:[font-size:.94em] tw:cursor-pointer tw:hover:bg-accent tw:hover:text-surface",
 ].join(" ");
 export const MAIN_BUTTON = [
@@ -45,17 +40,15 @@ export const ICON_BUTTON = [
   "tw:cursor-pointer tw:hover:bg-paper-2 tw:hover:text-ink tw:disabled:opacity-40 tw:disabled:cursor-default",
 ].join(" ");
 
-/** 'etl.py 19–23', with a ✕ when it can be left out. */
-export function LinesChip({ lines, onClear }: { lines: CodeLines; onClear?: () => void }) {
+const LINE_NUMBERS = "aa-ask-number tw:text-muted tw:whitespace-nowrap tw:[font:.76rem/1.65_var(--mono)]";
+
+/** '22' or '19–23', quietly; nothing for a question or a point about no lines. */
+export function LineNumbers({ lines }: { lines: LineRange | null }) {
+  if (!lines) return <span class={LINE_NUMBERS} />;
+  const { first, last } = lines;
   return (
-    <span class={LINES_CHIP} title={lines.file}>
-      <Icon of={Code2} size={13} />
-      {chipWords(lines)}
-      {onClear ? (
-        <button type="button" class={CHIP_CLEAR} aria-label="Ask without these lines" onClick={onClear}>
-          <Icon of={X} alone size={12} />
-        </button>
-      ) : null}
+    <span class={LINE_NUMBERS} title={linesWords(lines)}>
+      {last > first ? `${first}–${last}` : first}
     </span>
   );
 }
@@ -136,7 +129,7 @@ export function ChangeButtons({ turn, ask }: { turn: AgentTurn; ask: CodeAsk }) 
   const changes = turn.suggested ?? [];
   if (!changes.length) return null;
   return (
-    <p class="aa-ask-changes tw:flex tw:flex-wrap tw:gap-2 tw:mt-4 tw:mb-0">
+    <>
       {changes.map((change) => {
         const isShown = ask.change === change;
         const where = changes.length > 1 ? ` (line ${change.start})` : "";
@@ -149,10 +142,10 @@ export function ChangeButtons({ turn, ask }: { turn: AgentTurn; ask: CodeAsk }) 
             onClick={() => ask.showChange(isShown ? null : change)}
           >
             <Icon of={FileDiff} />
-            {isShown ? "Hide the change" : `Show the change in the code${where}`}
+            {isShown ? "Hide the change" : `Show the change${where}`}
           </button>
         );
       })}
-    </p>
+    </>
   );
 }

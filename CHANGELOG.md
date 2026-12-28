@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: put the code chat where you want it, and read it at a glance** ([#588](https://github.com/utkarsh5026/aws-analyzer/pull/588))
+  - Beside the code, as an editor tab, or written into the code with each point under its line. The three buttons at its top move the same conversation.
+  - Answers come in full, and type tells their parts apart: a large first sentence, a bold title per point, its explanation smaller and lighter.
+  - Drag the side panel's edge to resize it, and `Aa` makes the text bigger.
 - ⚡ **Browser: invoke a function many times at once and watch every call** ([#589](https://github.com/utkarsh5026/aws-analyzer/pull/589))
   - The Invoke tab keeps several events side by side, each with a name: send one, or all of them, without waiting for the last to answer. Up to 10 run at once.
   - Every call is a line on one clock, with its live log, the event it was sent and what it returned; or read all the logs as one stream.
@@ -28,7 +32,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The commands are aws-analyzer's own and only read: no program starts, nothing is written, and secrets are hidden first.
   - `AgentView(shell=False)` leaves it out.
 - 🤖 **Browser: ask the agent about code, in the code** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))
-  - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question. The answer opens under the lines.
+  - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question.
   - Type `@` to pick another file of the function to go with the question; `@db.py:20-30` names some of its lines.
   - A change it suggests is drawn in the file, old lines in red and new ones in green, for you to copy. Nothing is applied. Lines that failed in the last 24 hours are marked in the code; click one to ask why.
 - ⚡ **Browser: find your way in the code editor** ([#579](https://github.com/utkarsh5026/aws-analyzer/pull/579))

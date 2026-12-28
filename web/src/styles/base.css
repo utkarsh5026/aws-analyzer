@@ -41,6 +41,8 @@
   --right-side: 0px;
   --warn-soft: color-mix(in srgb, #ffb31a 15%, var(--surface));
   --warn-ring: color-mix(in srgb, #ffb31a 50%, var(--surface));
+  /* A line of code an answer points at. */
+  --line-lit: color-mix(in srgb, #ffb31a 24%, var(--surface));
 }
 
 :root[data-theme="dark"] {

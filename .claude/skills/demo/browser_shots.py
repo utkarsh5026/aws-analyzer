@@ -155,9 +155,10 @@ def _new_writer(page: Any) -> None:
     page.reload()
 
 
-def _ask_about_the_loop(page: Any) -> None:
+def _ask_about_the_loop(page: Any, question: str, headline: str) -> Any:
     """
-    Selects etl.py's lines 20 to 22 in the full-window editor and shows the faster code the agent suggests for them.
+    Selects etl.py's lines 20 to 22 in the full-window editor and asks one of the toolbar's questions about them; the
+    editor, once the answer that says `headline` is there.
     """
     editor = page.locator(".aa-code-editor")
     lines = editor.locator(".aa-cm .cm-line")
@@ -169,9 +170,27 @@ def _ask_about_the_loop(page: Any) -> None:
     page.mouse.down()
     page.mouse.move(end["x"] + 200, end["y"] + 8, steps=4)
     page.mouse.up()
-    page.locator(".aa-ask-bar").get_by_role("button", name="Make faster").click()
-    editor.get_by_role("button", name="Show the change in the code").click(timeout=READ_WITHIN_MS)
+    page.locator(".aa-ask-bar").get_by_role("button", name=question).click()
+    editor.locator(".aa-ask-headline", has_text=headline).wait_for(timeout=READ_WITHIN_MS)
+    return editor
+
+
+def _show_the_faster_loop(page: Any) -> None:
+    """
+    The faster code the agent suggests for the loop, drawn in the file.
+    """
+    editor = _ask_about_the_loop(page, "Make faster", "in batches")
+    editor.get_by_role("button", name="Show the change").click()
     editor.locator(".aa-cm-added").wait_for()
+
+
+def _show_the_notes(page: Any) -> None:
+    """
+    The loop explained in the code itself, the chat's first card at the top.
+    """
+    editor = _ask_about_the_loop(page, "Explain", "twice")
+    editor.get_by_role("button", name="In the code").click()
+    editor.locator(".aa-ask-note").first.wait_for()
 
 
 def _policy_pdf() -> bytes:
@@ -386,7 +405,8 @@ FIGURES = (
     Figure("vpcs", "#/vpc/vpcs"),
 )
 ONE_BY_ONE = (
-    Figure("code-ask", f"{FN}?tab=code&file=etl.py&editor=1", (_ask_about_the_loop,)),
+    Figure("code-ask", f"{FN}?tab=code&file=etl.py&editor=1", (_show_the_faster_loop,)),
+    Figure("code-notes", f"{FN}?tab=code&file=etl.py&editor=1", (_show_the_notes,)),
     Figure("chat-document", "#/bedrock_kb/chat", (
         _write_the_policy, *ASK_REFUNDS, click(".aa-chat-source"), button("See it in the document"),
         pause(3_000))),

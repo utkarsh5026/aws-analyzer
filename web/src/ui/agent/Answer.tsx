@@ -8,7 +8,7 @@
  */
 
 import { ArrowUpRight, Hand, RotateCcw } from "lucide-preact";
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { useContext, useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentPageInfo, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
@@ -93,6 +93,17 @@ export function Cites({
   );
 }
 
+/** What the agent says to do, a numbered list. */
+export function Fixes({ fixes, cites }: { fixes: AgentFinding[]; cites: (text: string) => JSX.Element }) {
+  return (
+    <ol class={FIXES}>
+      {fixes.map((finding, index) => (
+        <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
+      ))}
+    </ol>
+  );
+}
+
 /** One thing to do: its number, its headline, the command that shows more, its points and its sources. */
 function Fix({
   finding,
@@ -139,34 +150,40 @@ function Fix({
 }
 
 /** Notes on how the answer was reached (a fact no tool gave, a read that was cut short), quieter than the fixes. */
+export function NoteList({ findings }: { findings: AgentFinding[] }) {
+  return (
+    <ul class="tw:m-0 tw:pl-4.5 tw:flex tw:flex-col tw:gap-2 tw:text-[.88rem] tw:leading-[1.6] tw:max-w-[80ch]">
+      {findings.map((finding) => (
+        <li key={finding.message} class={finding.level === "warn" ? "tw:text-ink" : "tw:text-muted"}>
+          {finding.headline.length ? (
+            <span class="tw:font-medium">
+              <Prose parts={finding.headline} />.
+            </span>
+          ) : null}
+          {finding.points.map((point, index) => (
+            <span key={index} class="tw:text-muted">
+              {" "}
+              <Prose parts={point} />
+            </span>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Notes({ findings }: { findings: AgentFinding[] }) {
   if (!findings.length) return null;
   return (
     <section class="aa-ag-notes">
       <h3 class={HEADING}>About this answer</h3>
-      <ul class="tw:m-0 tw:pl-4.5 tw:flex tw:flex-col tw:gap-2 tw:text-[.88rem] tw:leading-[1.6] tw:max-w-[80ch]">
-        {findings.map((finding) => (
-          <li key={finding.message} class={finding.level === "warn" ? "tw:text-ink" : "tw:text-muted"}>
-            {finding.headline.length ? (
-              <span class="tw:font-medium">
-                <Prose parts={finding.headline} />.
-              </span>
-            ) : null}
-            {finding.points.map((point, index) => (
-              <span key={index} class="tw:text-muted">
-                {" "}
-                <Prose parts={point} />
-              </span>
-            ))}
-          </li>
-        ))}
-      </ul>
+      <NoteList findings={findings} />
     </section>
   );
 }
 
 /** The commands worth a closer look that no fix already opens. */
-function closerLooks(next: NextCall[], fixes: AgentFinding[]): NextCall[] {
+export function closerLooks(next: NextCall[], fixes: AgentFinding[]): NextCall[] {
   const opened = new Set(fixes.map((finding) => finding.call));
   return next.filter((each) => !opened.has(each.call));
 }
@@ -252,7 +269,7 @@ export function Asked({ question, command, focus = [] }: { question: string; com
 }
 
 /** The numbers under an answer, its model first, then how to copy it. */
-function Footer({ turn }: { turn: AgentTurn }) {
+export function Footer({ turn }: { turn: AgentTurn }) {
   return (
     <p class="aa-ag-numbers tw:m-0 tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:text-[.78rem] tw:text-muted">
       {turn.model ? <span class="tw:font-medium">{turn.model}</span> : null}
@@ -270,10 +287,63 @@ function Footer({ turn }: { turn: AgentTurn }) {
 }
 
 /** How an answer went, for the agent's mark beside it: glad only for the one that has just come. */
-function turnMood(trouble: string, isAsking: boolean, isFresh: boolean): Mood {
+export function turnMood(trouble: string, isAsking: boolean, isFresh: boolean): Mood {
   if (isAsking) return "asking";
   if (trouble) return moodOfError(trouble);
   return isFresh ? "cheering" : "";
+}
+
+/** What went wrong, with a way to ask again when that could help. */
+export function Trouble({ trouble, onRetry }: { trouble: string; onRetry?: (() => void) | undefined }) {
+  return (
+    <div class={`${TROUBLE} tw:mb-4 tw:flex tw:items-start tw:gap-3`}>
+      <p class="tw:m-0 tw:flex-1">{trouble}</p>
+      {onRetry ? (
+        <button type="button" class={`aa-ag-retry ${GHOST} tw:shrink-0`} onClick={onRetry}>
+          <RotateCcw size={14} aria-hidden="true" /> Try again
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+interface MadeProps {
+  turn: AgentTurn;
+  cites: (text: string) => JSX.Element;
+  openPage?: string;
+  onOpenPage?: ((page: AgentPageInfo) => void) | undefined;
+}
+
+/** What the agent made for the answer: its charts, pages and files. */
+export function Made({ turn, cites, openPage = "", onOpenPage }: MadeProps) {
+  return (
+    <>
+      {turn.charts.length ? (
+        <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+          {turn.charts.map((chart) => (
+            <figure key={chart.title} class="tw:m-0">
+              <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
+              <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : null}
+      {turn.pages?.length ? (
+        <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
+          {turn.pages.map((page) => (
+            <ArtifactCard key={page.id} page={page} isOpen={page.id === openPage} onOpen={onOpenPage} />
+          ))}
+        </div>
+      ) : null}
+      {turn.files?.length ? (
+        <div class="aa-ag-files tw:flex tw:flex-col tw:gap-3 tw:mt-6">
+          {turn.files.map((file) => (
+            <FileCard key={file.id} file={file} cites={cites} />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 interface AnsweredProps {
@@ -296,12 +366,10 @@ interface AnsweredProps {
   openPage?: string;
   /** Opens a page beside the conversation; without it, a page opens over the whole window. */
   onOpenPage?: ((page: AgentPageInfo) => void) | undefined;
-  /** What the place it's shown in adds under its words (the code editor: a change to see in the code). */
-  children?: ComponentChildren;
 }
 
 /** An answer without its question: its work, its words and what comes with them. */
-export function AnswerBody({
+function AnswerBody({
   turn,
   calls,
   watched,
@@ -314,7 +382,6 @@ export function AnswerBody({
   onMake,
   openPage = "",
   onOpenPage,
-  children,
   look = "document",
 }: AnsweredProps & { look?: MarkdownLook }) {
   const cites = useMemo(
@@ -347,16 +414,7 @@ export function AnswerBody({
             onPick={onCite}
           />
           <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
-            {trouble ? (
-              <div class={`${TROUBLE} tw:mb-4 tw:flex tw:items-start tw:gap-3`}>
-                <p class="tw:m-0 tw:flex-1">{trouble}</p>
-                {onRetry ? (
-                  <button type="button" class={`aa-ag-retry ${GHOST} tw:shrink-0`} onClick={onRetry}>
-                    <RotateCcw size={14} aria-hidden="true" /> Try again
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+            {trouble ? <Trouble trouble={trouble} onRetry={onRetry} /> : null}
             {turn.case ? (
               <MarkContext.Provider value={cites}>
                 <div class="tw:mb-5">
@@ -373,39 +431,11 @@ export function AnswerBody({
                 It stopped before it wrote an answer: what it read is in the steps above.
               </p>
             )}
-            {children}
-            {turn.charts.length ? (
-              <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-                {turn.charts.map((chart) => (
-                  <figure key={chart.title} class="tw:m-0">
-                    <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
-                    <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            ) : null}
-            {turn.pages?.length ? (
-              <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
-                {turn.pages.map((page) => (
-                  <ArtifactCard key={page.id} page={page} isOpen={page.id === openPage} onOpen={onOpenPage} />
-                ))}
-              </div>
-            ) : null}
-            {turn.files?.length ? (
-              <div class="aa-ag-files tw:flex tw:flex-col tw:gap-3 tw:mt-6">
-                {turn.files.map((file) => (
-                  <FileCard key={file.id} file={file} cites={cites} />
-                ))}
-              </div>
-            ) : null}
+            <Made turn={turn} cites={cites} openPage={openPage} onOpenPage={onOpenPage} />
             {fixes.length ? (
               <section class="aa-ag-fixes">
                 <h3 class={HEADING}>What to do</h3>
-                <ol class={FIXES}>
-                  {fixes.map((finding, index) => (
-                    <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
-                  ))}
-                </ol>
+                <Fixes fixes={fixes} cites={cites} />
               </section>
             ) : null}
             <Notes findings={notes} />
