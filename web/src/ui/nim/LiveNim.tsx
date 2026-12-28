@@ -37,11 +37,14 @@ interface LiveNimProps {
   size: number;
   /** It's saying something: its mouth moves and it nods along. */
   isTalking?: boolean;
+  /** What its mood tells was told before, so it only stands there as it ends. */
+  isTold?: boolean;
 }
 
-function Lively({ mood, size, isTalking }: LiveNimProps) {
+function Lively({ mood, size, isTalking, isTold }: LiveNimProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [isPetted, setPetted] = useState(false);
+  const [wasPetted, setWasPetted] = useState(false);
   useGaze(box);
   useIdle(box, mood);
   useEffect(() => {
@@ -49,13 +52,13 @@ function Lively({ mood, size, isTalking }: LiveNimProps) {
     const calm = window.setTimeout(() => setPetted(false), PETTED_MS);
     return () => window.clearTimeout(calm);
   }, [isPetted]);
+  const pet = () => {
+    setPetted(true);
+    setWasPetted(true);
+  };
+  const looks = ["aa-live-nim", isTalking ? "aa-talking" : "", isTold || wasPetted ? "aa-told" : ""];
   return (
-    <span
-      ref={box}
-      class={`aa-live-nim${isTalking ? " aa-talking" : ""}`}
-      aria-hidden="true"
-      onPointerDown={() => setPetted(true)}
-    >
+    <span ref={box} class={looks.filter(Boolean).join(" ")} aria-hidden="true" onPointerDown={pet}>
       <Nim mood={mood} size={size} isPetted={isPetted} isSettled />
     </span>
   );

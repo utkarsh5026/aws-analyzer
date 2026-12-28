@@ -76,7 +76,7 @@ const WORDS: Record<Standing, string> = {
 };
 const MOODS: Record<Standing, Mood> = {
   looking: "working",
-  found: "cheering",
+  found: "relieved",
   likely: "",
   not_found: "puzzled",
   harmless: "napping",

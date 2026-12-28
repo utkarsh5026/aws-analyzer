@@ -7,7 +7,7 @@
 
 import { Check, CircleHelp } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { useContext } from "preact/hooks";
+import { useContext, useRef } from "preact/hooks";
 import type { AgentCase, CaseFix, CaseNote } from "../../api/agent";
 import { CopyButton } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
@@ -160,10 +160,12 @@ function Findings({ found }: { found: AgentCase }) {
 export function CaseView(props: { found: AgentCase; isLive: boolean; actions?: ComponentChildren }) {
   const { found, isLive } = props;
   const standing = standingOf(found, isLive);
+  const sawTheWork = useRef(false);
+  if (isLive) sawTheWork.current = true;
   return (
     <div class="aa-iv-case tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
       <header class={HEAD}>
-        <LiveNim key={standing} mood={standingMood(standing)} size={NIM_SIZE} />
+        <LiveNim key={standing} mood={standingMood(standing)} size={NIM_SIZE} isTold={!sawTheWork.current} />
         <div class="tw:min-w-0">
           <span class={`aa-iv-standing ${PILL} ${PILL_TONES[standing]}`}>{standingWords(standing)}</span>
           <h2 class={TITLE}>{found.headline}</h2>

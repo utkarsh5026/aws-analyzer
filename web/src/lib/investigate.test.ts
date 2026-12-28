@@ -7,6 +7,7 @@ import {
   investigationsOf,
   isCaseCall,
   issuesOf,
+  standingMood,
   standingOf,
   standingWords,
   topLabel,
@@ -53,6 +54,11 @@ describe("a page's investigations", () => {
 });
 
 describe("how a case stands", () => {
+  it("leaves Nim relieved, not cheering, once the cause is found", () => {
+    expect(standingMood("looking")).toBe("working");
+    expect(standingMood("found")).toBe("relieved");
+  });
+
   it("was cut short when it still looks and nothing works on it", () => {
     const looking = { status: "looking" } as AgentCase;
     expect(standingOf(looking, true)).toBe("looking");
