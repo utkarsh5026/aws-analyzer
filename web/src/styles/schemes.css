@@ -1,11 +1,24 @@
 /* The colour schemes the top bar's Colours menu picks (lib/scheme.ts): <html data-scheme> names one, beside
-   data-theme. Terracotta is app.css's own colours, so it sets nothing. Each other scheme sets the same colours
-   app.css does, for light and then for dark; a dark rule names both attributes, so it wins over the light one. Each
+   data-theme. White is base.css's own colours, so it sets nothing. Each other scheme sets the same colours
+   base.css does, for light and then for dark; a dark rule names both attributes, so it wins over the light one. Each
    scheme also has its own colours for code (--code-*: the Code tab's editor), keywords in its accent. */
 
-:root[data-scheme] {
-  --ft-bucket: var(--accent);
-  --ft-folder: var(--accent);
+/* Terracotta: warm cream paper, as the guides are. */
+:root[data-scheme="terracotta"] {
+  --ink: #2b2622; --muted: #6e655c; --accent: #a85a26; --accent-deep: #8a4a1f; --accent-soft: #f6ece0;
+  --page: #f6f1e9; --paper: #fbf7f0; --paper-2: #efe7db; --surface: #fffdf9; --line: #e8dfd2; --line-2: #e1d6c6;
+  --bad: #a3241a; --bad-soft: #fcefed; --warn: #94620f; --ok: #2f8f7f; --focus: #a85a26; --shadow: 0 1px 2px rgba(43, 38, 34, .04);
+  --level-info: #2a6592; --log-id: #74569a;
+  --code-keyword: #a34a17; --code-function: #2d5f8b; --code-string: #2b7a5e; --code-number: #8c5a0a; --code-comment: #8a8075;
+  --code-type: #8a4f7d; --code-property: #5a6b7a; --code-meta: #a5475b; --code-operator: #7d7166; --code-found: #f6dc9b;
+}
+:root[data-scheme="terracotta"][data-theme="dark"] {
+  --ink: #ece4d9; --muted: #b3a89b; --accent: #e3a56c; --accent-deep: #f0bf8f; --accent-soft: #3a2e23;
+  --page: #24201c; --paper: #2a2520; --paper-2: #36302a; --surface: #2d2823; --line: #433b33; --line-2: #4a4239;
+  --bad: #f4b0a6; --bad-soft: #3d2724; --warn: #e6bf72; --ok: #6cc0ad; --focus: #e3a56c; --shadow: none;
+  --level-info: #8fc1e8; --log-id: #c6aeea;
+  --code-keyword: #f0a868; --code-function: #8ec1ea; --code-string: #6cc0ad; --code-number: #e6bf72; --code-comment: #948a7f;
+  --code-type: #d9a6cc; --code-property: #b4c2cf; --code-meta: #ee9aa9; --code-operator: #a99e92; --code-found: #6b5523;
 }
 
 /* Graphite: cool greys, one hot accent. */
@@ -248,7 +261,7 @@
 .aa-appearance { position: relative; flex: none; }
 .aa-appearance-button {
   display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-2);
-  border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer;
+  border-radius: 9px; background: var(--surface); color: var(--ink); cursor: pointer;
   transition: border-color .12s ease, background-color .12s ease;
 }
 .aa-appearance-button:hover, .aa-appearance-button.aa-on { border-color: var(--accent); }
@@ -256,9 +269,9 @@
 
 .aa-appearance-panel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(456px, calc(100vw - 32px));
-  box-sizing: border-box; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+  box-sizing: border-box; padding: 16px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface);
   color: var(--ink); box-shadow: 0 16px 40px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .06);
-  animation: aa-appear .14s ease-out;
+  max-height: calc(100vh - 72px); overflow-y: auto; animation: aa-appear .14s ease-out;
 }
 @keyframes aa-appear { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .aa-appearance-panel { animation: none; } }
@@ -266,7 +279,7 @@
 .aa-appearance-title { font-size: .95rem; font-weight: 600; }
 .aa-appearance-kept { color: var(--muted); font-size: .75rem; }
 .aa-appearance-head {
-  margin: 0 0 10px; color: var(--muted); font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  margin: 0 0 10px; color: var(--muted); font-size: .8rem; font-weight: 600;
 }
 .aa-appearance-about { margin: 14px 0 0; color: var(--muted); font-size: .78rem; }
 
@@ -278,7 +291,7 @@
   color: var(--ink); font: inherit; text-align: left; cursor: pointer;
 }
 .aa-ap-pic {
-  position: relative; display: flex; height: 64px; overflow: hidden; border-radius: 10px;
+  position: relative; display: flex; height: 64px; overflow: hidden; border-radius: 9px;
   box-shadow: 0 0 0 1px var(--line-2); transition: box-shadow .12s ease;
 }
 .aa-ap-choice:hover .aa-ap-pic { box-shadow: 0 0 0 1px var(--accent); }
@@ -317,8 +330,8 @@
   display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 7px; background: var(--sw-surface);
   box-shadow: 0 0 0 1px var(--sw-line);
 }
-.aa-mode-left .aa-mode-card { border-radius: 6px 0 0 0; }
-.aa-mode-right .aa-mode-card { border-radius: 0 6px 0 0; }
+.aa-mode-left .aa-mode-card { border-radius: 8px 0 0 0; }
+.aa-mode-right .aa-mode-card { border-radius: 0 8px 0 0; }
 .aa-mode-right .aa-tile-line { width: 50%; opacity: .5; }
 .aa-mode-button { display: block; width: 40%; height: 8px; border-radius: 3px; background: var(--sw-accent); }
 

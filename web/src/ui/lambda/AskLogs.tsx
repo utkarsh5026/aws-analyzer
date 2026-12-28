@@ -18,7 +18,7 @@ import { SmallTrouble } from "../nim/Said";
 
 const MARK_SIZE = 18;
 const STRIP = [
-  "aa-runs-asked tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_8px] tw:py-2 tw:px-3 tw:rounded-[10px]",
+  "aa-runs-asked tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_8px] tw:py-2 tw:px-3 tw:rounded-lg",
   "tw:bg-accent-soft tw:text-[.85rem]",
 ].join(" ");
 const PART = [
@@ -30,7 +30,7 @@ const DROP = [
   "tw:text-muted tw:hover:text-ink",
 ].join(" ");
 const MORE = [
-  "aa-runs-more tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_14px] tw:py-2.5 tw:px-3.5 tw:rounded-[10px]",
+  "aa-runs-more tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_14px] tw:py-2.5 tw:px-3.5 tw:rounded-lg",
   "tw:bg-warn-soft tw:text-[.88rem]",
 ].join(" ");
 const RAISE = [

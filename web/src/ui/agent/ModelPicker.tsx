@@ -23,7 +23,7 @@ const PROVIDER = [
   "aa-mp-provider tw:flex tw:items-center tw:gap-2 tw:w-full tw:py-2 tw:px-2 tw:border-0 tw:rounded-lg",
   "tw:[background:none] tw:font-sans tw:text-[.85rem] tw:text-left tw:text-muted tw:whitespace-nowrap tw:cursor-pointer",
   "tw:hover:text-ink tw:hover:bg-paper-2 tw:[&.aa-on]:bg-surface tw:[&.aa-on]:text-ink tw:[&.aa-on]:font-medium",
-  "tw:[&.aa-on]:[box-shadow:0_1px_2px_rgba(20,16,12,.12)]",
+  "tw:[&.aa-on]:[box-shadow:0_1px_2px_rgba(20,32,28,.12)]",
 ].join(" ");
 const STRIP = [
   "aa-mp-strip tw:[grid-column:1/-1] tw:flex tw:items-center tw:gap-2.5 tw:m-0 tw:py-2.5 tw:px-3.5 tw:border-t",

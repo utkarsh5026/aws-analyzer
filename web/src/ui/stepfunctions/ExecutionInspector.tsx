@@ -40,7 +40,7 @@ import { Fixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { TellWhenFinished } from "../watch/TellMe";
 import { CompareView } from "./CompareView";
-import { InputOutput, PartHead, StatusPill } from "./ExecutionParts";
+import { InputOutput, PartHead, RunningMark, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
 import { WaterfallRows } from "./Waterfall";
@@ -193,8 +193,7 @@ function ViewBar({ view, picks, onReplay }: { view: ExecutionView; picks: Picks;
         <CopyButton text={view.execution.arn} label="Copy ARN" />
         {view.console ? (
           <a class={GHOST} href={view.console} target="_blank" rel="noreferrer noopener">
-            Console
-            <Icon of={ExternalLink} size={12} />
+            Console <Icon of={ExternalLink} size={12} />
           </a>
         ) : null}
       </span>
@@ -216,7 +215,7 @@ function StepsView({ view, picks }: { view: ExecutionView; picks: Picks }) {
       <PartHead title="Where its time went">{`${secondsWords(view.marks.seconds)} · click a row for its step`}</PartHead>
       <WaterfallRows marks={view.marks} picked={step?.name ?? ""} onPick={pickByName} />
       <p class="tw:m-0 tw:mt-1 tw:text-[.74rem] tw:text-muted">
-        green ran · red failed · amber a try that was retried · hatched waiting to retry · orange still running
+        green ran · red failed · amber a try that was retried · hatched waiting to retry · <RunningMark /> still running
       </p>
       {view.steps_left_out ? (
         <p class={QUIET}>{`The first ${view.steps.length} steps are listed; ${view.steps_left_out} more aren't.`}</p>

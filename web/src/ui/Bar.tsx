@@ -32,7 +32,7 @@ import { useDetailsMenu } from "./useDetailsMenu";
 const JOB = [
   "aa-job tw:grid tw:grid-cols-[minmax(0,1fr)_auto]",
   "tw:[grid-template-areas:'call_stop'_'progress_stop'] tw:gap-[2px_10px] tw:items-center tw:py-2",
-  "tw:px-2.5 tw:rounded-[7px] tw:[.aa-job_+_&]:border-t tw:[.aa-job_+_&]:border-t-line",
+  "tw:px-2.5 tw:rounded-lg tw:[.aa-job_+_&]:border-t tw:[.aa-job_+_&]:border-t-line",
 ].join(" ");
 const JOB_CALL = [
   "aa-job-call tw:[grid-area:call] tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:text-ink",
@@ -48,8 +48,8 @@ const JOBS = [
 ].join(" ");
 const JOBS_LIST = [
   "aa-jobs-list tw:absolute tw:right-0 tw:top-[calc(100%_+_6px)] tw:z-30 tw:[&]:w-[min(520px,90vw)]",
-  "tw:m-0 tw:p-1.5 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
-  "tw:[box-shadow:0_8px_24px_rgba(43,38,34,.12)]",
+  "tw:m-0 tw:p-1.5 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
+  "tw:[box-shadow:0_8px_24px_rgba(20,32,28,.12)]",
 ].join(" ");
 const BAR = [
   "aa-bar tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
@@ -79,7 +79,7 @@ const FIND = [
   "aa-find tw:flex tw:items-center tw:gap-2.5 tw:[flex:0_1_360px] tw:min-w-[160px] tw:h-8 tw:ml-[30px]",
   "tw:mr-auto tw:pr-1.5 tw:pl-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
   "tw:text-[.85rem] tw:cursor-pointer tw:text-left tw:hover:border-accent tw:[&>span]:flex-1 tw:[&>span]:truncate",
-  "tw:[&_kbd]:py-0.5 tw:[&_kbd]:px-1.5 tw:[&_kbd]:border tw:[&_kbd]:border-line tw:[&_kbd]:rounded-[5px]",
+  "tw:[&_kbd]:py-0.5 tw:[&_kbd]:px-1.5 tw:[&_kbd]:border tw:[&_kbd]:border-line tw:[&_kbd]:rounded-sm",
   "tw:[&_kbd]:bg-paper tw:[&_kbd]:text-[.72rem] tw:[@media(max-width:820px)]:[&_kbd]:hidden",
 ].join(" ");
 const WHERE = [
@@ -88,7 +88,7 @@ const WHERE = [
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 /** The demo's pill: always in sight, so made-up numbers are never taken for an account's. */
-const DEMO = "aa-demo tw:px-2 tw:py-0.5 tw:rounded-full tw:bg-accent-soft tw:text-accent-deep tw:font-semibold";
+const DEMO = "aa-demo tw:text-accent-deep tw:font-semibold";
 
 const ASK = [
   "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",

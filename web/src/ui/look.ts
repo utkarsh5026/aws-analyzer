@@ -8,7 +8,7 @@ export const CHIP = [
   "tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
   "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:[.aa-runs-chips_&:disabled]:opacity-45",
   "tw:[.aa-runs-chips_&:disabled]:cursor-default tw:inline-flex tw:items-center tw:gap-[7px] tw:py-1",
-  "tw:px-3 tw:border tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-[.85rem] tw:cursor-pointer",
+  "tw:px-3 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-[.85rem] tw:cursor-pointer",
   "tw:[&_img]:w-4 tw:[&_img]:h-4 tw:[&_img]:rounded-[3px] tw:hover:border-accent tw:[&.aa-on]:bg-ink",
   "tw:[&:is(html_*).aa-on]:border-ink tw:[&.aa-on]:text-page tw:[.aa-s3-search_&]:py-[3px]",
   "tw:[.aa-s3-search_&]:px-2.5 tw:[.aa-s3-search_&]:[font:.78rem_var(--mono)]",
@@ -53,15 +53,15 @@ export const SEG = [
   "tw:[:where(&_button)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
   "tw:motion-reduce:[:where(&_button):is(html_*)]:[transition:none] tw:inline-flex tw:flex-none tw:m-0",
   "tw:p-0 tw:border tw:border-line-2 tw:rounded-lg tw:overflow-hidden tw:bg-surface",
-  "tw:[&_button]:py-[3px] tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:[background:none]",
+  "tw:[&_button]:min-h-[26px] tw:[&_button]:py-0 tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:[background:none]",
   "tw:[&_button]:text-muted tw:[&_button]:text-[.8rem] tw:[&_button]:cursor-pointer",
   "tw:[&_button.aa-on]:bg-ink tw:[&_button.aa-on]:text-page",
 ].join(" ");
 
 export const HEAD = [
   "aa-head tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
-  "tw:[:where(&)_a]:text-accent tw:[&_h1]:mt-0 tw:[&_h1]:mx-0 tw:[&_h1]:mb-1.5 tw:[&_h1]:text-[1.55rem]",
-  "tw:[&_h1]:font-semibold tw:[&_h1]:[letter-spacing:-.01em] tw:[&_h1_code]:text-[.92em]",
+  "tw:[:where(&)_a]:text-accent tw:[&_h1]:mt-0 tw:[&_h1]:mx-0 tw:[&_h1]:mb-1.5 tw:[&_h1]:text-[1.7rem]",
+  "tw:[&_h1]:font-semibold tw:[&_h1]:[letter-spacing:-.022em] tw:[&_h1_code]:text-[.92em]",
   "tw:[.aa-fl-top_&]:m-0 tw:[.aa-fl-top_&]:has-[section.aa-access]:basis-full",
 ].join(" ");
 
@@ -139,15 +139,15 @@ export const B_H = [
 ].join(" ");
 
 export const B_NOTE = [
-  "aa-b-note tw:m-0 tw:py-[7px] tw:px-3 tw:border-l-3 tw:border-l-line-2 tw:bg-paper",
-  "tw:[border-radius:0_8px_8px_0] tw:[&.aa-b-warn]:border-l-warn tw:[&.aa-b-ok]:border-l-ok",
+  "aa-b-note tw:m-0 tw:py-1",
+  "tw:[&.aa-b-warn_.aa-b-lead]:text-warn tw:[&.aa-b-ok_.aa-b-lead]:text-ok",
 ].join(" ");
 
 export const LEVEL = [
   "aa-level tw:[.aa-b-finding_&]:mt-0.5 tw:[:where(&).aa-level-info]:text-muted tw:[justify-self:start]",
-  "tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-full tw:text-[.74rem] tw:leading-[1.7]",
-  "tw:text-muted tw:[:where(&).aa-level-bad]:text-bad tw:[:where(&).aa-level-bad]:border-bad",
-  "tw:[:where(&).aa-level-warn]:text-warn tw:[:where(&).aa-level-warn]:border-warn",
+  "tw:text-[.74rem] tw:leading-[1.7]",
+  "tw:text-muted tw:[:where(&).aa-level-bad]:text-bad",
+  "tw:[:where(&).aa-level-warn]:text-warn",
   "tw:[.aa-ov-finding_&]:[align-self:flex-start]",
 ].join(" ");
 
@@ -163,19 +163,19 @@ export const B_WRAP = [
 ].join(" ");
 
 export const B_FOLD = [
-  "aa-b-fold tw:border tw:border-line tw:rounded-[9px] tw:py-1.5 tw:px-3",
+  "aa-b-fold tw:border tw:border-line tw:rounded-lg tw:py-1.5 tw:px-3",
   "tw:[&_>_summary]:cursor-pointer tw:[&_>_summary]:font-semibold tw:[&_>_summary]:text-[.92rem]",
   "tw:[&[open]_>_summary]:mb-2",
 ].join(" ");
 
 export const PILL = [
-  "aa-pill tw:inline-block tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-full tw:text-[.78rem]",
-  "tw:leading-[1.6] tw:whitespace-nowrap tw:[&.aa-tone-warn]:text-warn tw:[&.aa-tone-warn]:border-warn",
-  "tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-ok]:text-ok",
-  "tw:[&.aa-tone-ok]:border-ok tw:[.aa-run-row_&]:[justify-self:start]",
+  "aa-pill tw:inline-block tw:text-[.78rem]",
+  "tw:leading-[1.6] tw:whitespace-nowrap tw:[&.aa-tone-warn]:text-warn",
+  "tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-ok]:text-ok",
+  "tw:[.aa-run-row_&]:[justify-self:start]",
   "tw:[.aa-err-cause_&]:[grid-area:state] tw:[.aa-err-fate_&]:[align-self:flex-start]",
-  "tw:[.aa-err-fate.aa-tone-bad_&]:text-bad tw:[.aa-err-fate.aa-tone-bad_&]:border-bad",
-  "tw:[.aa-err-fate.aa-tone-warn_&]:text-warn tw:[.aa-err-fate.aa-tone-warn_&]:border-warn",
+  "tw:[.aa-err-fate.aa-tone-bad_&]:text-bad",
+  "tw:[.aa-err-fate.aa-tone-warn_&]:text-warn",
   "tw:[.aa-kb-file_&]:[justify-self:start] tw:[.aa-kb-file_&]:whitespace-nowrap",
 ].join(" ");
 
@@ -187,6 +187,9 @@ export const SR = [
 export const PAGETITLE = [
   "aa-pagetitle tw:flex tw:items-center tw:gap-3 tw:flex-wrap tw:[&_img]:w-7.5 tw:[&_img]:h-7.5",
   "tw:[&_img]:rounded-md",
+  "tw:[&_.aa-region-tag]:text-[.85rem] tw:[&_.aa-region-tag]:font-normal tw:[&_.aa-region-tag]:text-muted",
+  "tw:[&:is(html_*)_.aa-region-tag_img]:w-[18px] tw:[&:is(html_*)_.aa-region-tag_img]:h-[13px]",
+  "tw:[&:is(html_*)_.aa-region-tag_img]:rounded-[2px]",
 ].join(" ");
 
 export const PAGETABS = [
@@ -203,8 +206,8 @@ export const PAGETABS = [
 ].join(" ");
 
 export const LABEL = [
-  "aa-label tw:m-0 tw:text-muted tw:text-[.72rem] tw:font-semibold tw:[letter-spacing:.07em]",
-  "tw:uppercase tw:[.aa-browse_&]:pt-0 tw:[.aa-browse_&]:px-2 tw:[.aa-browse_&]:pb-2",
+  "aa-label tw:m-0 tw:text-muted tw:text-[.8rem] tw:font-semibold",
+  "tw:[.aa-browse_&]:pt-0 tw:[.aa-browse_&]:px-2 tw:[.aa-browse_&]:pb-2",
   "tw:[.aa-checked_&]:pt-0 tw:[.aa-checked_&]:px-2 tw:[.aa-checked_&]:pb-1.5 tw:[.aa-look-check_&]:mb-1",
 ].join(" ");
 
@@ -256,8 +259,16 @@ export const OV_ENTER = [
 ].join(" ");
 
 export const PLAN = [
-  "aa-plan tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:[&:is(html_*)_h3]:mt-0 tw:[&:is(html_*)_h3]:mx-0",
+  "aa-plan tw:[.aa-pagetabs_+_&]:mt-5 tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:[&:is(html_*)_h3]:mt-0 tw:[&:is(html_*)_h3]:mx-0",
   "tw:[&:is(html_*)_h3]:mb-2 tw:[&_h3]:text-[1rem] tw:[&_h3]:font-semibold",
 ].join(" ");
 
 export const PLAN_NOTE = "aa-plan-note tw:m-0 tw:text-muted tw:text-[.9rem]";
+
+/** The numbers a plan rests on, as one ruled row. */
+export const PLAN_CARDS = [
+  "aa-plan-cards",
+  "tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:gap-x-6 tw:m-0 tw:border-y tw:border-line-2",
+  "tw:[&_div]:py-3 tw:[&_dt]:text-muted tw:[&_dt]:text-[.78rem] tw:[&_dd]:mt-0.5 tw:[&_dd]:mx-0 tw:[&_dd]:mb-0",
+  "tw:[&_dd]:text-[1.35rem] tw:[&_dd]:leading-snug tw:[&_dd]:font-semibold tw:[&_dd]:[letter-spacing:-.02em]",
+].join(" ");

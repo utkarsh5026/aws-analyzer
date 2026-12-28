@@ -81,7 +81,7 @@ const ERR_DOT = [
   "tw:[&.aa-hover]:[box-shadow:0_0_0_3px_var(--accent-soft),0_0_0_4px_var(--accent)]",
 ].join(" ");
 const ERR_CAUSES = [
-  "aa-err-causes tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-err-causes tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[&_li_+_li]:border-t tw:[&_li_+_li]:border-t-line",
 ].join(" ");
 const ERR_CAUSE = [
@@ -89,7 +89,6 @@ const ERR_CAUSE = [
   "tw:[grid-template-areas:'message_count_state'_'meta_count_state'] tw:gap-[2px_12px] tw:items-center",
   "tw:w-full tw:py-2.5 tw:px-3 tw:border-0 tw:[background:none] tw:text-left tw:cursor-pointer",
   "tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
 ].join(" ");
 const ERR_CAUSE_MESSAGE = [
   "aa-err-cause-message tw:[grid-area:message] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap",
@@ -107,8 +106,8 @@ const ERR_RUNS_HEAD = [
   "tw:[&_[role='tablist']]:flex tw:[&_[role='tablist']]:gap-1.5",
 ].join(" ");
 const ERR_PANEL = [
-  "aa-err-panel tw:flex tw:flex-col tw:gap-2.5 tw:py-3.5 tw:px-4 tw:border tw:border-line tw:border-l-3",
-  "tw:border-l-accent tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)] tw:[&_h3]:mt-0",
+  "aa-err-panel tw:flex tw:flex-col tw:gap-2.5 tw:py-3.5 tw:px-4 tw:border tw:border-line",
+  "tw:rounded-lg tw:bg-surface tw:[&_h3]:mt-0",
   "tw:[&_h3]:mx-0 tw:[&_h3]:mb-1 tw:[&_h3]:text-[.86rem] tw:[&_h3]:font-semibold",
 ].join(" ");
 const ERR_ADVICE = [
@@ -126,7 +125,7 @@ const ERR_RANGE = [
   "tw:text-[.86rem]",
 ].join(" ");
 const ERR_CHART = [
-  "aa-err-chart tw:pt-3 tw:px-3.5 tw:pb-2.5 tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-err-chart tw:pt-3 tw:px-3.5 tw:pb-2.5 tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:select-none",
 ].join(" ");
 const ERR_BODY = [
@@ -135,7 +134,7 @@ const ERR_BODY = [
 ].join(" ");
 const ERR = [
   "aa-err tw:[.aa-pagetabs_+_&]:mt-4.5 tw:flex tw:flex-col tw:gap-3.5",
-  "tw:[&:is(html_*):is(html_*)_button]:[font:inherit] tw:[&:is(html_*):is(html_*)_button]:text-inherit",
+  "tw:[&:is(html_*):is(html_*)_button:where(:not(.aa-nim-ask))]:[font:inherit] tw:[&:is(html_*):is(html_*)_button:where(:not(.aa-nim-ask))]:text-inherit",
   "tw:[&:is(html_*):is(html_*)_:is(button,a):focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[&_:is(button,a):focus-visible]:[outline-offset:2px]",
   "tw:[&:is(html_*)_:is(button,a):focus-visible]:rounded-md",

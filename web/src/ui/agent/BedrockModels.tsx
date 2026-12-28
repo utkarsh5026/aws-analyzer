@@ -55,7 +55,7 @@ const SEGMENTS = "aa-mp-reach tw:inline-flex tw:gap-0.5 tw:p-0.5 tw:rounded-lg t
 const SEGMENT = [
   "tw:py-[3px] tw:px-2 tw:border-0 tw:rounded-md tw:[background:none] tw:font-sans tw:text-[.8rem] tw:text-muted",
   "tw:cursor-pointer tw:whitespace-nowrap tw:hover:text-ink tw:[&.aa-on]:bg-surface tw:[&.aa-on]:text-ink",
-  "tw:[&.aa-on]:font-medium tw:[&.aa-on]:[box-shadow:0_1px_2px_rgba(20,16,12,.12)]",
+  "tw:[&.aa-on]:font-medium tw:[&.aa-on]:[box-shadow:0_1px_2px_rgba(20,32,28,.12)]",
 ].join(" ");
 const SMALL = "tw:m-0 tw:text-[.78rem] tw:leading-[1.45] tw:text-muted";
 const EMPTY = "tw:p-3 tw:text-[.85rem] tw:text-muted";

@@ -73,7 +73,7 @@ const PF_BIN_BAR = [
   "tw:[&_span]:h-full tw:[&_span]:bg-line-2",
 ].join(" ");
 const PF_METER = [
-  "aa-pf-meter tw:relative tw:h-3.5 tw:rounded-[7px] tw:bg-paper tw:border tw:border-line",
+  "aa-pf-meter tw:relative tw:h-3.5 tw:rounded-lg tw:bg-paper tw:border tw:border-line",
   "tw:overflow-hidden tw:my-1.5 tw:mx-0",
 ].join(" ");
 const PF_METER_USED = [

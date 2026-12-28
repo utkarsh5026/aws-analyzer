@@ -61,7 +61,7 @@ const COST_TABLE = [
   "tw:[&_:is(th,td)]:py-1.5 tw:[&_:is(th,td)]:px-2 tw:[&_:is(th,td)]:border-b",
   "tw:[&_:is(th,td)]:border-b-line tw:[&_:is(th,td)]:text-left tw:[&_:is(th,td)]:[vertical-align:top]",
   "tw:[&_thead_th]:text-muted tw:[&_thead_th]:text-[.7rem] tw:[&_thead_th]:font-semibold",
-  "tw:[&_thead_th]:[letter-spacing:.05em] tw:[&_thead_th]:uppercase tw:[&_tbody_th]:font-semibold",
+  "tw:[&_tbody_th]:font-semibold",
   "tw:[&:is(html_*)_tbody_th]:[text-transform:capitalize] tw:[&_tbody_th]:whitespace-nowrap",
   "tw:[&_code]:[font:.76rem_var(--mono)] tw:[&_code]:[overflow-wrap:anywhere]",
 ].join(" ");
@@ -78,10 +78,10 @@ const COST_SLIDER = [
   "tw:[@media(max-width:720px)]:grid-cols-[minmax(0,1fr)]",
 ].join(" ");
 const OV_CARD = [
-  "aa-ov-card tw:flex tw:flex-col tw:gap-0.5 tw:py-2.5 tw:px-3 tw:border tw:border-line",
-  "tw:rounded-[10px] tw:bg-surface tw:[&_dt]:text-muted tw:[&_dt]:text-[.74rem] tw:[&_dd]:m-0",
+  "aa-ov-card tw:flex tw:flex-col tw:gap-0.5 tw:py-2.5 tw:border-t tw:border-line-2",
+  "tw:[&_dt]:text-muted tw:[&_dt]:text-[.74rem] tw:[&_dd]:m-0",
   "tw:[&_dd]:text-[1.05rem] tw:[&_dd]:font-semibold tw:[&_dd]:[font-variant-numeric:tabular-nums]",
-  "tw:[&.aa-tone-warn]:border-warn tw:[&.aa-tone-warn_dd]:text-warn tw:[&.aa-tone-bad]:border-bad",
+  "tw:[&.aa-tone-warn_dd]:text-warn",
   "tw:[&.aa-tone-bad_dd]:text-bad tw:[.aa-cost-outcome_&_span]:text-[.74rem]",
   "tw:[.aa-cost-outcome_&_span]:text-muted tw:[.aa-cost-outcome_&.aa-tone-warn_span]:text-warn",
 ].join(" ");
@@ -112,7 +112,7 @@ function Workings({ page }: { page: FunctionPage }) {
         <h2>{`Where the ${dollars(total)} goes`}</h2>
         <span>{`${page.prices} · CloudWatch's numbers for ${lastDays(page)}`}</span>
       </div>
-      <div class="aa-ov-split tw:flex tw:gap-0.5 tw:h-3.5 tw:rounded-[7px] tw:overflow-hidden" aria-hidden="true">
+      <div class="aa-ov-split tw:flex tw:gap-0.5 tw:h-3.5 tw:rounded-lg tw:overflow-hidden" aria-hidden="true">
         {parts.map((part, index) => (
           <span key={part.key} class={`${OV_PART} aa-ov-part-${index}`} style={{ flexGrow: part.share }} />
         ))}

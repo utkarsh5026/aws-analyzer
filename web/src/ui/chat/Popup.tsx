@@ -10,12 +10,12 @@ import { useOutsidePress } from "../useOutsidePress";
 
 /** A small box over the page: its border, corners and shadow. */
 export const POP = [
-  "tw:absolute tw:z-30 tw:border tw:border-line-2 tw:rounded-[14px] tw:bg-surface",
-  "tw:[box-shadow:0_18px_44px_-14px_rgba(20,16,12,.38)] tw:motion-safe:[animation:aa-rise_.16s_ease-out]",
+  "tw:absolute tw:z-30 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
+  "tw:[box-shadow:0_18px_44px_-14px_rgba(20,32,28,.38)] tw:motion-safe:[animation:aa-rise_.16s_ease-out]",
 ].join(" ");
 /** A button in the question box's row. */
 export const BOX_BUTTON = [
-  "tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:py-0 tw:px-2.5 tw:border-0 tw:rounded-[9px] tw:[background:none]",
+  "tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:py-0 tw:px-2.5 tw:border-0 tw:rounded-lg tw:[background:none]",
   "tw:font-sans tw:text-[.85rem] tw:text-ink tw:whitespace-nowrap tw:cursor-pointer",
   "tw:[transition:background-color_.12s_ease] tw:motion-reduce:[transition:none]",
   "tw:[&:hover:not(:disabled)]:bg-paper-2 tw:[&[aria-expanded=true]]:bg-paper-2",

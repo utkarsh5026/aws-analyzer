@@ -38,8 +38,8 @@ When the sign-in doesn't work, the page says so before anything else, with the c
 - **It ran out:** the `aws sso login` for your profile. Run it in a terminal, then press *Try again*: no restart.
 - **AWS refuses the key:** what's wrong with it, and where it's kept.
 
-![The page before it can read anything: Which AWS profile should it read with? Nothing says which of the profiles on this machine to use. Three to pick: acme-dev and acme-prod, IAM Identity Center in eu-west-1, and personal, access keys](../images/browser-sign-in-light.webp#only-light){ width="984" height="716" loading=lazy }
-![The page before it can read anything: Which AWS profile should it read with? Nothing says which of the profiles on this machine to use. Three to pick: acme-dev and acme-prod, IAM Identity Center in eu-west-1, and personal, access keys](../images/browser-sign-in-dark.webp#only-dark){ width="984" height="716" loading=lazy }
+![The page before it can read anything: Which AWS profile should it read with? Nothing says which of the profiles on this machine to use. Three to pick: acme-dev and acme-prod, IAM Identity Center in eu-west-1, and personal, access keys](../images/browser-sign-in-light.webp#only-light){ width="1280" height="720" loading=lazy }
+![The page before it can read anything: Which AWS profile should it read with? Nothing says which of the profiles on this machine to use. Three to pick: acme-dev and acme-prod, IAM Identity Center in eu-west-1, and personal, access keys](../images/browser-sign-in-dark.webp#only-dark){ width="1280" height="720" loading=lazy }
 
 Profiles come from your `~/.aws` files. No key ever reaches the page.
 { .muted }

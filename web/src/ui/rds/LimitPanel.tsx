@@ -43,7 +43,7 @@ const NOW_ROOM = 44;
 const SPARK = { width: 84, height: 26 };
 const TIP = [
   "aa-ov-tip tw:absolute tw:top-6 tw:pointer-events-none tw:bg-ink tw:text-surface tw:rounded-lg tw:py-1.5 tw:px-2.5",
-  "tw:text-[.78rem] tw:leading-[1.45] tw:max-w-[260px] tw:-translate-x-1/2 tw:shadow-[0_6px_20px_rgba(43,38,34,.18)]",
+  "tw:text-[.78rem] tw:leading-[1.45] tw:max-w-[260px] tw:-translate-x-1/2 tw:shadow-[0_6px_20px_rgba(20,32,28,.18)]",
   "tw:[&_strong]:block",
 ].join(" ");
 const WORDS = "tw:[&_text]:fill-muted tw:[&_text]:text-[11px]";
@@ -51,7 +51,7 @@ const DRAW = "tw:[stroke-dasharray:1] tw:motion-safe:[animation:aa-draw_1.1s_cub
 const PICK = [
   "aa-db-limit tw:grid tw:grid-cols-[minmax(0,1fr)_84px_3rem] tw:items-center tw:gap-3 tw:py-3 tw:px-4.5",
   "tw:text-ink! tw:no-underline tw:motion-safe:[transition:background-color_.15s] tw:hover:bg-paper",
-  "tw:border-l-2 tw:border-transparent tw:[&.aa-on]:bg-paper tw:[&.aa-on]:border-l-accent",
+  "tw:[&:is(html_*).aa-on]:bg-accent-soft",
 ].join(" ");
 const COLOURS = [
   "var(--accent)",

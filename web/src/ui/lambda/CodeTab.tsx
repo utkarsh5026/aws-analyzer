@@ -57,7 +57,7 @@ const CODE_OPEN = [
 ].join(" ");
 const CODE_EDITBOX = [
   "aa-code-editbox tw:h-[min(calc(100vh_-_230px),760px)] tw:min-h-[320px] tw:border tw:border-line",
-  "tw:rounded-[10px] tw:overflow-hidden tw:bg-surface",
+  "tw:rounded-lg tw:overflow-hidden tw:bg-surface",
 ].join(" ");
 const CODE = [
   "aa-code tw:grid tw:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] tw:gap-4.5 tw:[align-items:start]",

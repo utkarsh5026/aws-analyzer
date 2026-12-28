@@ -311,27 +311,22 @@ const WAYS_IN: { tab: string; words: string; says: string }[] = [
   { tab: CHANGES_TAB, words: "It worked before", says: "What changed around the day errors began." },
 ];
 const WAY_IN = [
-  "aa-api-way tw:flex tw:items-start tw:gap-3 tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
-  "tw:text-ink! tw:no-underline tw:hover:border-accent tw:motion-safe:[transition:border-color_.15s]",
+  "aa-api-way tw:group tw:min-w-0 tw:text-ink! tw:no-underline tw:[&_b]:underline tw:[&_b]:decoration-line-2",
+  "tw:[&_b]:underline-offset-4 tw:hover:[&_b]:decoration-current",
 ].join(" ");
 
 /** What someone comes here to do, each a click from the tab that does it. */
 function WaysIn({ page }: { page: Page }) {
   return (
     <nav
-      class={`aa-api-ways tw:grid tw:grid-cols-4 tw:gap-3 ${OV_ENTER}`}
+      class={`aa-api-ways tw:grid tw:grid-cols-4 tw:gap-x-9 ${OV_ENTER}`}
       style={{ "--aa-step": 1 }}
       aria-label="What do you want to do?"
     >
       {WAYS_IN.map((way) => (
         <a key={way.tab} class={WAY_IN} href={apiTabPage(page.api.name, way.tab, page.api.stage)}>
-          <span class="tw:text-accent tw:pt-0.5">
-            <Icon of={TAB_ICONS[way.tab] ?? List} size={18} />
-          </span>
-          <span class="tw:min-w-0">
-            <b class="tw:block tw:font-semibold tw:text-[.92rem]">{way.words}</b>
-            <span class="tw:text-muted tw:text-[.82rem]">{way.says}</span>
-          </span>
+          <b class="tw:block tw:font-semibold tw:text-[.92rem]">{way.words}</b>
+          <span class="tw:text-muted tw:text-[.82rem]">{way.says}</span>
         </a>
       ))}
     </nav>

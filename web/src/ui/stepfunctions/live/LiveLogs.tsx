@@ -31,12 +31,8 @@ const NIM_SIZE = 62;
 const NO_SIFT: Sift = { words: "", onlyProblems: false };
 
 const NOW = [
-  "aa-lx-now tw:flex tw:items-center tw:gap-4 tw:min-h-[84px] tw:py-1.5 tw:px-5 tw:rounded-xl tw:border",
-  "tw:border-line tw:bg-surface tw:motion-safe:[transition:background-color_.5s,border-color_.5s]",
-  "tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-bad]:border-[color-mix(in_srgb,var(--bad)_35%,var(--line))]",
-  "tw:[&.aa-tone-ok]:bg-[color-mix(in_srgb,var(--ok)_9%,var(--surface))]",
-  "tw:[&.aa-tone-ok]:border-[color-mix(in_srgb,var(--ok)_30%,var(--line))]",
-  "tw:[&.aa-tone-warn]:bg-warn-soft tw:[&.aa-tone-warn]:border-warn-ring",
+  "aa-lx-now tw:flex tw:items-center tw:gap-4 tw:min-h-[84px] tw:py-1.5 tw:border-y tw:border-line-2",
+  "tw:motion-safe:[transition:background-color_.5s]",
 ].join(" ");
 
 function rememberedLayout(): Layout {

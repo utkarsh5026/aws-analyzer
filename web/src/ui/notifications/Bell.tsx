@@ -39,8 +39,8 @@ const GOING = [
 ].join(" ");
 const PANEL = [
   "aa-bell-panel tw:absolute tw:right-0 tw:top-[calc(100%_+_8px)] tw:z-30 tw:flex tw:flex-col",
-  "tw:w-[min(500px,92vw)] tw:max-h-[min(80vh,760px)] tw:border tw:border-line tw:rounded-[14px] tw:bg-surface",
-  "tw:[box-shadow:0_18px_48px_rgba(43,38,34,.18)] tw:[:root[data-theme='dark']_&]:[box-shadow:0_18px_48px_rgba(0,0,0,.5)]",
+  "tw:w-[min(500px,92vw)] tw:max-h-[min(80vh,760px)] tw:border tw:border-line tw:rounded-lg tw:bg-surface",
+  "tw:[box-shadow:0_18px_48px_rgba(20,32,28,.18)] tw:[:root[data-theme='dark']_&]:[box-shadow:0_18px_48px_rgba(0,0,0,.5)]",
   "tw:motion-safe:[animation:aa-spring_.2s_cubic-bezier(.2,1.1,.3,1)] tw:[transform-origin:100%_0]",
 ].join(" ");
 const GROUP = [

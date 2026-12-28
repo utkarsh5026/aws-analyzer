@@ -45,7 +45,7 @@ const COLOURS: Record<FileState, string> = {
 };
 
 const SQUARE = [
-  "aa-an-square tw:block tw:p-0 tw:w-[22px] tw:h-[22px] tw:rounded-[5px] tw:border-0 tw:cursor-pointer",
+  "aa-an-square tw:block tw:p-0 tw:w-[22px] tw:h-[22px] tw:rounded-sm tw:border-0 tw:cursor-pointer",
   "tw:motion-safe:[transition:scale_.12s,opacity_.2s] tw:hover:scale-120 tw:hover:z-1 tw:relative",
   "tw:[&.aa-on]:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--ink)] tw:[&.aa-dim]:opacity-20",
 ].join(" ");

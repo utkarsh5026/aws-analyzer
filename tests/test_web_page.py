@@ -452,7 +452,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-results-head")).to_contain_text("functions in Lambda")
     expect(page.locator(".aa-home-tile", has_text="Lambda").locator(".aa-read")).to_have_count(1)
     expect(page.locator(".aa-home-tile", has_text="S3").locator(".aa-read")).to_have_count(0)
-    expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
+    expect(page.locator(".aa-home-tile", has_text="S3")).to_have_attribute("title", "A click reads its names, once")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
     expect(page.locator("#where")).to_have_text("us-east-1Read-only")
@@ -782,7 +782,7 @@ def test_a_maps_dots_are_left_out_when_less_motion_is_asked_for(page, served):
 def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):
     _open(page, served)
     page.locator(".aa-appearance-button").click()
-    expect(page.locator(".aa-tiles button")).to_have_count(11)
+    expect(page.locator(".aa-tiles button")).to_have_count(12)
     page.locator(".aa-tiles button", has_text="Deep teal").click()
     expect(page.locator("html")).to_have_attribute("data-scheme", "teal")
     expect(page.locator(".aa-tiles button", has_text="Deep teal")).to_have_attribute("aria-pressed", "true")

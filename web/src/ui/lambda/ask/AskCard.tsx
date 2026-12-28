@@ -23,12 +23,12 @@ import type { CodeAsk } from "./useCodeAsk";
 
 const CARD = [
   "aa-ask-card tw:max-w-[720px] tw:border tw:border-line-2 tw:rounded-[13px] tw:bg-paper",
-  "tw:[box-shadow:0_8px_26px_rgb(0_0_0_/_8%)] tw:motion-safe:[animation:aa-notice-in_.2s_ease-out]",
+  "tw:motion-safe:[animation:aa-notice-in_.2s_ease-out]",
 ].join(" ");
 const HEAD = "tw:flex tw:items-center tw:gap-2 tw:py-2 tw:pl-3 tw:pr-2.5";
 const QUESTIONS = [
   "aa-ask-quick tw:flex tw:flex-wrap tw:gap-1.5 tw:px-3 tw:pb-2.5 tw:[&_button]:py-1 tw:[&_button]:px-2.5",
-  "tw:[&_button]:border tw:[&_button]:border-line-2 tw:[&_button]:rounded-full tw:[&_button]:[background:none]",
+  "tw:[&_button]:border tw:[&_button]:border-line-2 tw:[&_button]:rounded-md tw:[&_button]:[background:none]",
   "tw:[&_button]:text-ink tw:[&_button]:[font:.8rem_var(--sans)] tw:[&_button]:cursor-pointer",
   "tw:[&_button:hover]:bg-accent-soft tw:[&_button:disabled]:opacity-50",
 ].join(" ");

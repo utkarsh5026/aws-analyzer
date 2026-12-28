@@ -26,7 +26,7 @@ const CODE_SYMBOLBOX = [
 ].join(" ");
 const CODE_SYMBOL = [
   "aa-code-symbol tw:flex tw:flex-col tw:gap-1.5 tw:py-2.5 tw:px-3 tw:border tw:border-line-2",
-  "tw:rounded-[10px] tw:bg-paper tw:[&_header]:flex tw:[&_header]:justify-between",
+  "tw:rounded-lg tw:bg-paper tw:[&_header]:flex tw:[&_header]:justify-between",
   "tw:[&_header]:items-center tw:[&_h3]:m-0 tw:[&_h3]:text-[.9rem] tw:[&_h4]:m-0 tw:[&_h4]:text-[.9rem]",
 ].join(" ");
 const CODE_DEF = [

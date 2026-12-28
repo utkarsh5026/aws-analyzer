@@ -22,8 +22,8 @@ const ROW = [
   "tw:no-underline tw:hover:bg-paper",
 ].join(" ");
 const HEAD = [
-  `${COLUMNS} tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold tw:uppercase`,
-  "tw:tracking-[.06em] tw:sticky tw:top-0 tw:z-1",
+  `${COLUMNS} tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold`,
+  " tw:sticky tw:top-0 tw:z-1",
 ].join(" ");
 const NUMBER = "tw:text-right tw:[font-variant-numeric:tabular-nums]";
 

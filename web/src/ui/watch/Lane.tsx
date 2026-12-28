@@ -19,10 +19,7 @@ import { StateDot } from "./WatchMarks";
 
 const LABEL_FLIPS_AT = 15;
 const LANE = `aa-watch-tile tw:group tw:relative tw:border-t tw:border-t-line ${RISE}`;
-const FACE = [
-  `aa-watch-face ${LANE_COLUMNS} tw:min-h-[68px]`,
-  "tw:[.aa-is-bad_>_&]:[background:linear-gradient(90deg,var(--bad-soft),var(--surface)_55%)]",
-].join(" ");
+const FACE = [`aa-watch-face ${LANE_COLUMNS} tw:min-h-[68px]`, "tw:[.aa-is-bad_>_&]:bg-bad-soft"].join(" ");
 const NAME = [
   "aa-watch-who tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:[&_img]:rounded-sm tw:[&_img]:flex-none",
   "tw:[&_a]:font-mono tw:[&_a]:font-semibold tw:[&_a]:text-[.88rem] tw:[&_a]:text-ink tw:[&_a]:no-underline",

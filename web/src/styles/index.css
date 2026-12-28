@@ -60,15 +60,30 @@
   --font-mono: var(--mono);
   --font-code: var(--code);
   --shadow-page: var(--shadow);
+  /* Round corners, rounder the bigger the box: a chip, a button or field, a panel, a dialog. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 }
 
 /* <kbd> anywhere on the page, the reports' own too. It sits in the utilities layer, after them, so a part's own
    rule for its keys wins only by being more specific, as it did before. */
 @layer utilities {
+  /* Controls beside a time picker are as tall as it is, whatever kind they are, so a toolbar has one line; so are
+     the quick look's buttons. */
+  :is(.aa-fl-controls, .aa-look-actions, :has(> .aa-tp), :has(> * > .aa-tp)) > :is(.aa-ghost, .aa-run, .aa-chip, input, select) {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 36px;
+  }
+
   kbd {
     padding: 1px 6px;
     border: 1px solid var(--line-2);
-    border-radius: 5px;
+    border-radius: 6px;
     background: var(--paper);
     font-family: var(--mono);
     font-size: .78em;

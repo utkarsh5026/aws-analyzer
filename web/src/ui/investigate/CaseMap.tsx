@@ -26,7 +26,7 @@ import { type Bound, Canvas } from "../connections/Canvas";
 import { Icon } from "../Icon";
 
 const CARD = [
-  "aa-iv-step tw:relative tw:z-2 tw:py-2.5 tw:px-3 tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface",
+  "aa-iv-step tw:relative tw:z-2 tw:py-2.5 tw:px-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:min-w-0 tw:text-[.84rem] tw:motion-safe:[transition:opacity_.18s,border-color_.18s]",
   "tw:motion-safe:[animation:aa-rise_.4s_cubic-bezier(.2,.7,.2,1)_both]",
   "tw:[&.aa-cause]:border-bad tw:[&.aa-cause]:bg-bad-soft tw:[&.aa-guess]:border-dashed tw:[&.aa-guess]:bg-paper",

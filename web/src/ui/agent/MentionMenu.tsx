@@ -21,7 +21,7 @@ const SCROLLER = ".cm-scroller";
 const MENU = [
   "aa-ag-files tw:absolute tw:left-0 tw:right-0 tw:z-10 tw:m-0 tw:p-1.5 tw:list-none tw:max-h-[240px]",
   "tw:overflow-y-auto tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:bottom-[calc(100%_+_8px)]",
-  "tw:[box-shadow:0_18px_40px_-18px_rgba(43,38,34,.4)] tw:[&.aa-below]:bottom-auto",
+  "tw:[box-shadow:0_18px_40px_-18px_rgba(0,0,0,.4)] tw:[&.aa-below]:bottom-auto",
   "tw:[&.aa-below]:top-[calc(100%_+_8px)]",
 ].join(" ");
 const OPTION = [

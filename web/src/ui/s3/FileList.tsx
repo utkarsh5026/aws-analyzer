@@ -26,11 +26,11 @@ const S3_ROW = [
   "tw:[.aa-s3-rows_&]:border-t-line tw:[.aa-s3-rows_&:is(html_*):hover]:bg-paper",
   "tw:[.aa-s3-rows_&:is(html_*):is(html_*).aa-on]:bg-accent-soft",
   "tw:[.aa-s3-rows_&:is(html_*).aa-over]:bg-accent-soft tw:[&.aa-over]:[box-shadow:inset_0_0_0_2px_var(--accent)]",
-  "tw:[.aa-s3-rows_&.aa-active]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&.aa-cold]:text-muted",
+  "tw:[&.aa-cold]:text-muted",
 ].join(" ");
 const S3_HEADER = [
   "aa-s3-header tw:bg-paper tw:[&]:text-muted tw:[&]:text-[.74rem] tw:font-semibold",
-  "tw:[letter-spacing:.05em] tw:uppercase tw:[&.aa-picking]:h-auto tw:[&.aa-picking]:min-h-9",
+  "tw:[&.aa-picking]:h-auto tw:[&.aa-picking]:min-h-9",
   "tw:[&.aa-picking]:bg-accent-soft tw:[&.aa-picking]:border-b tw:[&.aa-picking]:border-b-accent",
   "tw:[&.aa-picking:has(.aa-bad)]:bg-bad-soft tw:[&.aa-picking:has(.aa-bad)]:border-b-bad",
 ].join(" ");
@@ -60,7 +60,7 @@ const S3_OPEN = [
 ].join(" ");
 const S3_FULL = [
   "aa-s3-full tw:absolute tw:-top-1 tw:left-4.5 tw:z-5 tw:w-max tw:pt-[3px] tw:pr-2 tw:pb-1 tw:pl-1.5",
-  "tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface tw:[box-shadow:var(--shadow)] tw:text-ink",
+  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink",
   "tw:leading-[1.45] tw:whitespace-normal tw:[overflow-wrap:anywhere] tw:pointer-events-none",
   "tw:[animation:aa-s3-full-in_.12s_ease-out] tw:motion-reduce:[animation:none]",
 ].join(" ");
@@ -77,10 +77,7 @@ const S3_LABEL = [
   "tw:whitespace-nowrap",
 ].join(" ");
 const S3_CLASS = "aa-s3-class tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis";
-const S3_TABLE = [
-  "aa-s3-table tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
-  "tw:overflow-hidden",
-].join(" ");
+const S3_TABLE = ["aa-s3-table tw:border tw:border-line tw:rounded-lg tw:bg-surface", "tw:overflow-hidden"].join(" ");
 const S3_ROWS = "aa-s3-rows tw:relative tw:h-[max(320px,calc(100vh_-_230px))] tw:overflow-y-auto tw:[outline:none]";
 
 const ROW_HEIGHT = 36;

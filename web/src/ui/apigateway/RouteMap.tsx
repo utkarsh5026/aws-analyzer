@@ -30,7 +30,7 @@ const MAP = [
 ].join(" ");
 const CARD = [
   "aa-api-route tw:relative tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-x-2.5 tw:items-center",
-  "tw:rounded-[10px] tw:border tw:border-line-2 tw:bg-paper tw:py-1.5 tw:px-3 tw:min-w-0",
+  "tw:rounded-lg tw:border tw:border-line-2 tw:bg-paper tw:py-1.5 tw:px-3 tw:min-w-0",
   "tw:[&.aa-tone-bad]:border-[color-mix(in_srgb,var(--bad)_45%,var(--surface))] tw:[&.aa-tone-bad]:bg-bad-soft",
   "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
 ].join(" ");
@@ -46,12 +46,12 @@ const METHOD_LOOKS: Record<string, string> = {
   DELETE: "tw:text-bad tw:bg-[color-mix(in_srgb,var(--bad)_12%,var(--surface))]",
 };
 const BACKEND = [
-  "aa-api-backend tw:rounded-[10px] tw:border tw:border-line-2 tw:bg-paper tw:py-2 tw:px-3 tw:min-w-0",
+  "aa-api-backend tw:rounded-lg tw:border tw:border-line-2 tw:bg-paper tw:py-2 tw:px-3 tw:min-w-0",
   "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad]:bg-bad-soft",
   "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
 ].join(" ");
 const BACKEND_KIND = [
-  "tw:flex tw:items-center tw:gap-1.5 tw:text-[.6rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.07em]",
+  "tw:flex tw:items-center tw:gap-1.5 tw:text-[.6rem] tw:font-semibold",
   "tw:text-muted tw:[&_img]:w-3.5 tw:[&_img]:h-3.5 tw:[&_img]:rounded-[3px]",
 ].join(" ");
 const BACKEND_NAME = [

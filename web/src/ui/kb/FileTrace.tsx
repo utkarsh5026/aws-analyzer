@@ -29,7 +29,7 @@ const NUMBERS_STAGE = 3;
 const INDEX_STAGE = 4;
 const STAGES = [
   "aa-tr-stages tw:grid tw:grid-cols-[minmax(0,.82fr)_minmax(0,1.15fr)_minmax(0,.8fr)_minmax(0,1.35fr)]",
-  "tw:border tw:border-line tw:rounded-[14px] tw:bg-surface tw:overflow-hidden",
+  "tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:overflow-hidden",
 ].join(" ");
 const STAGE = [
   "aa-tr-stage tw:min-w-0 tw:py-4 tw:px-4.5 tw:[&+&]:border-l tw:[&+&]:border-line",
@@ -40,13 +40,13 @@ const PAIRS = [
   "tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:text-right tw:[&_dd]:[overflow-wrap:anywhere]",
 ].join(" ");
 const CHUNK = [
-  "aa-tr-chunk tw:block tw:w-full tw:text-left tw:py-2 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[9px]",
+  "aa-tr-chunk tw:block tw:w-full tw:text-left tw:py-2 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg",
   "tw:bg-paper tw:text-ink tw:font-sans tw:text-[.82rem] tw:cursor-pointer tw:hover:border-accent",
   "tw:aria-pressed:border-accent tw:aria-pressed:[box-shadow:inset_0_0_0_1px_var(--accent)]",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:2px]",
 ].join(" ");
 const ENTRY = [
-  "aa-tr-entry tw:m-0 tw:border tw:border-line-2 tw:rounded-[10px] tw:overflow-hidden tw:text-[.83rem]",
+  "aa-tr-entry tw:m-0 tw:border tw:border-line-2 tw:rounded-lg tw:overflow-hidden tw:text-[.83rem]",
   "tw:[&_div]:py-2 tw:[&_div]:px-3 tw:[&_div+div]:border-t tw:[&_div+div]:border-line tw:[&_dd]:m-0",
   "tw:[&_dd]:[overflow-wrap:anywhere] tw:[&_code]:[font:600_.78rem_var(--mono)] tw:[&_code]:[overflow-wrap:anywhere]",
 ].join(" ");

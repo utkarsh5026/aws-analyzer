@@ -15,7 +15,7 @@ const MEMORY_STRETCH = 2.2;
 
 const TABLE = [
   "aa-mx-procs tw:w-full tw:border-collapse tw:text-[.82rem]",
-  "tw:[&_th]:text-left tw:[&_th]:font-medium tw:[&_th]:text-[.7rem] tw:[&_th]:uppercase tw:[&_th]:[letter-spacing:.05em]",
+  "tw:[&_th]:text-left tw:[&_th]:font-medium tw:[&_th]:text-[.7rem]",
   "tw:[&_th]:text-muted tw:[&_th]:pt-0 tw:[&_th]:px-2 tw:[&_th]:pb-2 tw:[&_th]:border-b tw:[&_th]:border-line",
   "tw:[&_td]:py-2.25 tw:[&_td]:px-2 tw:[&_td]:border-b tw:[&_td]:border-line tw:[&_td]:align-middle",
   "tw:[&_tr:last-child_td]:border-b-0 tw:[&_tbody_tr:hover]:bg-paper",

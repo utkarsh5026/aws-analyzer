@@ -40,8 +40,7 @@ const PLAN_LINKS = [
   "tw:text-[.92rem] tw:[&_a]:text-accent tw:[&_a]:no-underline tw:[&_a]:inline-flex",
   "tw:[&_a]:items-center tw:[&_a:hover]:underline",
 ].join(" ");
-const PLAN_READONLY =
-  "aa-plan-readonly tw:py-0.5 tw:px-2.5 tw:rounded-full tw:bg-paper-2 tw:text-muted tw:text-[.8rem]";
+const PLAN_READONLY = "aa-plan-readonly tw:text-muted tw:text-[.8rem]";
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [HEALTH_TAB]: HeartPulse,

@@ -26,10 +26,9 @@ import { useRead } from "../useRead";
 const LAST_WORD_MS = 150;
 
 const CHIP = [
-  "aa-nim-ask tw:py-1 tw:px-3 tw:rounded-full tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-sans",
-  "tw:text-[.82rem] tw:font-medium tw:cursor-pointer tw:hover:border-accent tw:hover:text-accent-deep",
-  "tw:motion-safe:[transition:border-color_.15s,background-color_.15s]",
-  "tw:aria-expanded:border-accent tw:aria-expanded:bg-accent-soft tw:aria-expanded:text-accent-deep",
+  "aa-nim-ask tw:p-0 tw:border-0 tw:bg-transparent tw:text-muted tw:font-sans tw:underline",
+  "tw:text-[.82rem] tw:font-medium tw:cursor-pointer tw:decoration-line-2 tw:underline-offset-4 tw:hover:text-ink tw:hover:decoration-current",
+  "tw:aria-expanded:text-ink tw:aria-expanded:decoration-current",
 ].join(" ");
 /** The bubble goes across under Nim and the words, its tail (the `before`) under Nim. */
 const BUBBLE = [
@@ -110,7 +109,7 @@ function useSame(answer: NimAnswer | null): NimAnswer | null {
 export function Questions({ talk }: { talk: Talk }) {
   if (!talk.asks.length) return null;
   return (
-    <div class="aa-nim-asks tw:flex tw:flex-wrap tw:gap-1.5 tw:mt-2.5">
+    <div class="aa-nim-asks tw:flex tw:flex-wrap tw:gap-x-4.5 tw:gap-y-1.5 tw:mt-2.5">
       {talk.asks.map((ask) => (
         <button
           key={ask.question}

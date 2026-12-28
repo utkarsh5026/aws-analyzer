@@ -13,8 +13,8 @@ import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD } from "../look";
 import { WhoMark } from "./marks";
 
 const CARD = [
-  `aa-iam-trusted ${OV_PANEL} tw:grid tw:grid-cols-[38px_minmax(0,1fr)] tw:gap-3.5 tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad]:bg-bad-soft`,
-  "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
+  `aa-iam-trusted ${OV_PANEL} tw:grid tw:grid-cols-[38px_minmax(0,1fr)] tw:gap-3.5 tw:[&.aa-tone-bad]:border-bad`,
+  "tw:[&.aa-tone-warn]:border-warn-ring",
 ].join(" ");
 const PRE = [
   "tw:m-0 tw:max-h-[60vh] tw:overflow-auto tw:p-3 tw:rounded-lg tw:border tw:border-line tw:bg-paper tw:text-[.8rem]",

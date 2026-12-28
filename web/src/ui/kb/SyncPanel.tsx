@@ -40,10 +40,7 @@ const FILL = [
   "tw:absolute tw:inset-y-0 tw:left-0 tw:w-full tw:rounded-[3px] tw:bg-accent tw:[transform-origin:left]",
   "tw:motion-safe:[transition:scale_.6s_ease-out]",
 ].join(" ");
-const LOOK = [
-  "aa-kb-sync-look tw:mt-2.5 tw:py-3 tw:px-3.5 tw:rounded-lg tw:bg-paper tw:border-l-3 tw:border-l-line-2",
-  "tw:[&.aa-tone-ok]:border-l-ok tw:[&.aa-tone-warn]:border-l-warn tw:[&.aa-tone-bad]:border-l-bad",
-].join(" ");
+const LOOK = ["aa-kb-sync-look tw:mt-2.5 tw:py-3 tw:px-3.5 tw:rounded-lg tw:bg-paper"].join(" ");
 const COUNTS = [
   "tw:flex tw:flex-wrap tw:gap-x-6 tw:gap-y-2 tw:mt-2.5 tw:mb-0 tw:[&_dt]:text-muted tw:[&_dt]:text-[.74rem]",
   "tw:[&_dd]:m-0 tw:[&_dd]:font-semibold tw:[&_dd]:[font-variant-numeric:tabular-nums]",

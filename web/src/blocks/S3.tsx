@@ -50,14 +50,14 @@ const S3_PAGE = [
   "tw:[&_img]:rounded-md",
 ].join(" ");
 const S3_VIEWER = [
-  "aa-s3-viewer tw:max-w-[min(96vw,1100px)] tw:max-h-[94vh] tw:p-3 tw:border tw:border-line tw:rounded-[10px]",
+  "aa-s3-viewer tw:max-w-[min(96vw,1100px)] tw:max-h-[94vh] tw:p-3 tw:border tw:border-line tw:rounded-lg",
   "tw:bg-paper tw:text-ink tw:backdrop:[background:rgb(0_0_0/55%)]",
   "tw:[&_figure]:m-0 tw:[&_figure]:text-center tw:[&_img]:max-w-full tw:[&_img]:max-h-[80vh]",
   "tw:[&_img]:h-auto tw:[&_img]:[background:#fff] tw:[&_figcaption]:mt-1.5 tw:[&_figcaption]:text-muted",
   "tw:[&_figcaption]:text-[.82rem]",
 ].join(" ");
 const S3_FLOW = [
-  "aa-s3-flow tw:max-w-[46rem] tw:py-[18px] tw:px-[22px] tw:border tw:border-line tw:rounded-[10px]",
+  "aa-s3-flow tw:max-w-[46rem] tw:py-[18px] tw:px-[22px] tw:border tw:border-line tw:rounded-lg",
   "tw:bg-paper tw:leading-[1.6] tw:[&>*+*]:mt-2.5 tw:[&_ul]:m-0 tw:[&_ul]:pl-[1.4em]",
 ].join(" ");
 const S3_FLOW_P = "aa-s3-flow-p tw:m-0 tw:whitespace-pre-wrap";
@@ -69,7 +69,6 @@ const S3_FLOW_HEADS = [
 ];
 const S3_FLOW_PAGE = [
   "aa-s3-flow-page tw:pt-1.5 tw:border-t tw:border-dashed tw:border-line-2 tw:text-muted tw:text-[.78rem]",
-  "tw:[letter-spacing:.04em] tw:uppercase",
 ].join(" ");
 const S3_FLOW_TABLE = [
   "aa-s3-flow-table tw:overflow-x-auto tw:[&_table]:border-collapse tw:[&_table]:text-[.88rem]",
@@ -77,14 +76,13 @@ const S3_FLOW_TABLE = [
   "tw:[&_:is(th,td)]:text-left tw:[&_:is(th,td)]:align-top",
 ].join(" ");
 const S3_FIX_BUCKET =
-  "aa-s3-fix-bucket tw:py-[1px] tw:px-1.5 tw:border tw:border-line tw:rounded-[5px] tw:font-mono tw:text-[.74rem]";
+  "aa-s3-fix-bucket tw:py-[1px] tw:px-1.5 tw:border tw:border-line tw:rounded-sm tw:font-mono tw:text-[.74rem]";
 const S3_GRID = [
-  "aa-s3-grid tw:grid tw:overflow-x-auto tw:border tw:border-line tw:rounded-[10px] tw:text-[.85rem]",
+  "aa-s3-grid tw:grid tw:overflow-x-auto tw:border tw:border-line tw:rounded-lg tw:text-[.85rem]",
   "tw:[&>div]:min-w-0 tw:[&>div]:py-[7px] tw:[&>div]:px-2.5 tw:[&>div]:border-t tw:[&>div]:border-t-line",
 ].join(" ");
 const S3_GRID_HEAD = [
   "aa-s3-grid-head tw:[&:is(html_*)]:border-t-0 tw:text-muted tw:text-[.72rem] tw:font-semibold",
-  "tw:[letter-spacing:.05em] tw:uppercase",
 ].join(" ");
 const S3_GRID_BUCKET = [
   "aa-s3-grid-bucket tw:flex tw:flex-col tw:[&_b]:overflow-hidden tw:[&_b]:font-mono tw:[&_b]:text-ellipsis",
@@ -116,10 +114,7 @@ const S3_FIX_METER = [
   "aa-s3-fix-meter tw:flex tw:h-2 tw:mt-1.5 tw:mb-3 tw:rounded tw:overflow-hidden tw:bg-paper-2",
   "tw:[&_i]:border-r-2 tw:[&_i]:border-r-surface",
 ].join(" ");
-const S3_FIX_CARD = [
-  "aa-s3-fix tw:py-3 tw:px-3.5 tw:border tw:border-line tw:border-l-3 tw:border-l-warn tw:rounded-[10px]",
-  "tw:bg-paper tw:[&.aa-tone-bad]:border-l-bad",
-].join(" ");
+const S3_FIX_CARD = ["aa-s3-fix tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-lg", "tw:bg-paper"].join(" ");
 const S3_FIX_COUNT = [
   "aa-s3-fix-count tw:m-0 tw:text-[1.5rem] tw:font-semibold tw:leading-none tw:text-warn",
   "tw:[.aa-tone-bad_&]:text-bad tw:whitespace-nowrap",

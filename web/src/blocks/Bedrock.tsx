@@ -35,12 +35,9 @@ const BK_BAR = [
   "aa-bk-bar tw:inline-block tw:w-14 tw:h-1.5 tw:rounded-[3px] tw:bg-paper-2 tw:overflow-hidden",
   "tw:align-middle tw:[&_>_span]:block tw:[&_>_span]:h-full tw:[&_>_span]:bg-accent",
 ].join(" ");
-const BK_ANSWER = [
-  "aa-bk-answer tw:py-3 tw:px-4 tw:border tw:border-line tw:border-l-3 tw:border-l-accent",
-  "tw:rounded-[10px] tw:bg-surface",
-].join(" ");
+const BK_ANSWER = ["aa-bk-answer tw:py-3 tw:px-4 tw:border tw:border-line", "tw:rounded-lg tw:bg-surface"].join(" ");
 const BK_PASSAGE = [
-  "aa-bk-passage tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-bk-passage tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[.aa-bk-passage_+_&]:mt-2",
 ].join(" ");
 const BK_PASSAGE_HEAD = [
@@ -136,7 +133,7 @@ const BK_METADATA = [
 ].join(" ");
 const BK_SOURCES = [
   "aa-bk-sources tw:[&_h4]:mt-0 tw:[&_h4]:mx-0 tw:[&_h4]:mb-1.5 tw:[&_h4]:text-muted",
-  "tw:[&_h4]:text-[.72rem] tw:[&_h4]:font-semibold tw:[&_h4]:[letter-spacing:.06em] tw:[&_h4]:uppercase",
+  "tw:[&_h4]:text-[.72rem] tw:[&_h4]:font-semibold",
 ].join(" ");
 const BK_EXCHANGE = [
   "aa-bk-exchange tw:flex tw:flex-col tw:gap-2.5 tw:[.aa-bk-exchange_+_&]:mt-4.5",
@@ -492,7 +489,7 @@ function ResultLine({ row }: { row: ResultRow }) {
 /** A test run's questions: a line each, opening to what came back. */
 export function ResultsView({ block }: { block: ResultsBlock }) {
   return (
-    <section class="aa-bk-results tw:border tw:border-line tw:rounded-[10px] tw:bg-surface" aria-label="Questions">
+    <section class="aa-bk-results tw:border tw:border-line tw:rounded-lg tw:bg-surface" aria-label="Questions">
       {block.rows.map((row) => (
         <ResultLine key={row.number} row={row} />
       ))}

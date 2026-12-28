@@ -27,7 +27,7 @@ const AXIS = [
 ].join(" ");
 const TIP = [
   "aa-mx-tip tw:absolute tw:top-1 tw:pointer-events-none tw:bg-ink tw:text-surface tw:rounded-lg tw:py-1.5 tw:px-2.5",
-  "tw:text-[.76rem] tw:leading-[1.5] tw:whitespace-nowrap tw:-translate-x-1/2 tw:shadow-[0_6px_20px_rgba(43,38,34,.18)]",
+  "tw:text-[.76rem] tw:leading-[1.5] tw:whitespace-nowrap tw:-translate-x-1/2 tw:shadow-[0_6px_20px_rgba(20,32,28,.18)]",
 ].join(" ");
 const LEGEND = [
   "aa-mx-legend tw:flex tw:flex-wrap tw:gap-4.5 tw:mt-2 tw:text-[.78rem] tw:text-muted",

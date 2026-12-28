@@ -69,7 +69,7 @@ let kept: Listing | null = null;
 
 /** The list's four columns: the role with what's wrong, who can use it, what it can do and its last use. */
 const RL_GRID =
-  "tw:grid tw:items-center tw:gap-5 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,1fr)_6.5em]";
+  "tw:grid tw:items-center tw:gap-5 tw:px-4.5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,1fr)_6.5em]";
 const RL_HEAD = `aa-rl-head ${RL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const RL_ROW = [
   `aa-rl-row ${RL_GRID} tw:relative tw:min-h-14 tw:py-2 tw:leading-tight tw:border-t tw:border-t-line`,
@@ -78,8 +78,8 @@ const RL_ROW = [
 ].join(" ");
 const RL_WHY = "tw:block tw:mt-1 tw:truncate tw:text-[.8rem] tw:text-muted";
 const RL_GROUP = [
-  "aa-rl-group tw:m-0 tw:py-2 tw:px-5 tw:bg-paper tw:border-t tw:border-t-line tw:text-[.72rem] tw:font-semibold",
-  "tw:uppercase tw:text-muted tw:[letter-spacing:.07em]",
+  "aa-rl-group tw:m-0 tw:py-2 tw:px-4.5 tw:bg-paper tw:border-t tw:border-t-line tw:text-[.72rem] tw:font-semibold",
+  "tw:text-muted",
 ].join(" ");
 const RL_FOOT = "aa-rl-foot tw:m-0 tw:text-[.8rem] tw:text-muted";
 const LEFT = "tw:[&]:text-left";

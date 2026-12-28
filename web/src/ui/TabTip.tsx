@@ -19,8 +19,8 @@ const TIP_HEAD = [
   "tw:[&_strong]:text-[.95rem] tw:[&_strong]:font-semibold",
 ].join(" ");
 const TIP_BADGE = [
-  "aa-tip-badge tw:ml-auto tw:py-[1px] tw:px-2 tw:rounded-full tw:bg-accent-soft tw:text-accent-deep",
-  "tw:text-[.7rem] tw:font-semibold tw:[letter-spacing:.03em] tw:uppercase tw:whitespace-nowrap",
+  "aa-tip-badge tw:ml-auto tw:text-accent-deep",
+  "tw:text-[.7rem] tw:font-semibold tw:whitespace-nowrap",
 ].join(" ");
 const TIP_SHOWS = [
   "aa-tip-shows tw:mt-[7px] tw:mx-0 tw:mb-0 tw:p-0 tw:list-none tw:[&_li]:relative tw:[&_li]:pl-3.5",
@@ -48,7 +48,7 @@ const TIP = [
   "aa-tip tw:[--aa-tip-arrow:50%] tw:fixed tw:inset-auto tw:m-0 tw:z-50 tw:w-max",
   "tw:max-w-[min(320px,calc(100vw_-_24px))] tw:pt-3 tw:px-3.5 tw:pb-[11px] tw:border tw:border-line-2",
   "tw:rounded-xl tw:bg-surface tw:text-ink",
-  "tw:[box-shadow:0_10px_28px_rgba(43,38,34,.14),0_2px_6px_rgba(43,38,34,.06)]",
+  "tw:[box-shadow:0_10px_28px_rgba(20,32,28,.14),0_2px_6px_rgba(20,32,28,.06)]",
   "tw:[font:400_.84rem/1.5_var(--sans)] tw:text-left tw:pointer-events-none tw:overflow-visible",
   "tw:[&:not(.aa-tip-on)]:hidden tw:[&.aa-tip-on]:[animation:aa-tip-in_.14s_ease-out]",
   "tw:[&::before]:[content:''] tw:[&::before]:absolute tw:[&::before]:-top-1.5",

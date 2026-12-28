@@ -25,7 +25,7 @@ const BAR_GAP = 0.25;
 const TIP = [
   "aa-ov-tip tw:absolute tw:top-0 tw:pointer-events-none tw:bg-ink tw:text-surface tw:rounded-lg tw:py-1.5 tw:px-2.5",
   "tw:text-[.78rem] tw:leading-[1.45] tw:whitespace-nowrap tw:-translate-x-1/2",
-  "tw:shadow-[0_6px_20px_rgba(43,38,34,.18)] tw:[&_strong]:block",
+  "tw:shadow-[0_6px_20px_rgba(20,32,28,.18)] tw:[&_strong]:block",
 ].join(" ");
 const AXIS =
   "tw:[&_text]:fill-muted tw:[&_text]:text-[11px] tw:[&_line]:stroke-line tw:[&_line]:[stroke-dasharray:2_4]";

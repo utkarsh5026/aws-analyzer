@@ -20,7 +20,7 @@ const HANDLED = "color-mix(in srgb, var(--accent) 38%, var(--paper-2))";
 const TIP = [
   "aa-mx-tip tw:absolute tw:bottom-full tw:left-1/2 tw:-translate-x-1/2 tw:mb-1 tw:z-2 tw:py-1.5 tw:px-2.5",
   "tw:rounded-lg tw:bg-surface tw:border tw:border-line-2 tw:text-[.76rem] tw:whitespace-nowrap tw:pointer-events-none",
-  "tw:shadow-[0_4px_16px_rgba(43,38,34,.12)]",
+  "tw:shadow-[0_4px_16px_rgba(20,32,28,.12)]",
 ].join(" ");
 const BAR = [
   "tw:block tw:flex-1 tw:min-w-0 tw:max-w-[11px] tw:rounded-t-[2px] tw:origin-bottom",

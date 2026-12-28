@@ -29,7 +29,7 @@ import { FileIcon } from "../FileIcon";
 import { Segments } from "./Segments";
 
 const TREE = [
-  "aa-ar-tree tw:py-1 tw:px-0 tw:border tw:border-line tw:rounded-[9px] tw:bg-surface tw:max-h-[340px]",
+  "aa-ar-tree tw:py-1 tw:px-0 tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:max-h-[340px]",
   "tw:overflow-auto",
 ].join(" ");
 const LINE = [
@@ -43,10 +43,10 @@ const NAME = [
   "tw:[font-feature-settings:'calt'_0,'liga'_0]",
 ].join(" ");
 const TAG = [
-  "aa-ar-tag tw:flex-none tw:py-px tw:px-2 tw:rounded-full tw:text-[.75rem] tw:font-semibold tw:whitespace-nowrap",
-  "tw:text-muted tw:[&.aa-new]:text-ok tw:[&.aa-new]:[background:color-mix(in_srgb,var(--ok)_13%,var(--surface))]",
-  "tw:[&.aa-taken]:text-warn tw:[&.aa-taken]:[background:color-mix(in_srgb,var(--warn)_14%,var(--surface))]",
-  "tw:[&.aa-bad]:text-bad tw:[&.aa-bad]:bg-bad-soft tw:[&.aa-there]:bg-paper-2",
+  "aa-ar-tag tw:flex-none tw:text-[.75rem] tw:font-semibold tw:whitespace-nowrap",
+  "tw:text-muted tw:[&.aa-new]:text-ok",
+  "tw:[&.aa-taken]:text-warn",
+  "tw:[&.aa-bad]:text-bad",
 ].join(" ");
 const SIZE = "aa-ar-size tw:flex-none tw:w-[66px] tw:text-right tw:text-muted tw:text-[.79rem] tw:whitespace-nowrap";
 const TWIST = [
@@ -60,7 +60,7 @@ const CLASH = [
 ].join(" ");
 const FILTERS = "aa-ar-filters tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:mb-2";
 const FILTER = [
-  "aa-ar-filter tw:py-[3px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-[.8rem]",
+  "aa-ar-filter tw:py-[3px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-[.8rem]",
   "tw:cursor-pointer tw:hover:border-accent tw:[&:is(html_*)[aria-pressed=true]]:border-accent",
   "tw:[&[aria-pressed=true]]:bg-accent-soft",
 ].join(" ");

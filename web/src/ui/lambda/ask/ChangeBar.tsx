@@ -7,7 +7,7 @@ import { GHOST } from "../../look";
 
 const BAR = [
   "aa-change-bar tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:max-w-[720px] tw:py-2 tw:pr-2.5 tw:pl-3.5",
-  "tw:border tw:border-line-2 tw:rounded-[13px] tw:bg-paper tw:[box-shadow:0_8px_26px_rgb(0_0_0_/_8%)]",
+  "tw:border tw:border-line-2 tw:rounded-[13px] tw:bg-paper",
 ].join(" ");
 
 function endsSentence(text: string): string {

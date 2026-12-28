@@ -65,7 +65,7 @@ import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { TellWhenFinished } from "../watch/TellMe";
 import { CompareView } from "./CompareView";
-import { InputOutput, StatusPill } from "./ExecutionParts";
+import { InputOutput, RunningMark, StatusPill } from "./ExecutionParts";
 import { LiveLogs } from "./live/LiveLogs";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
@@ -174,8 +174,7 @@ function Controls(props: { route: Route; view: ExecutionView | null; reading: bo
       {view ? <CopyButton text={view.execution.arn} label="Copy ARN" /> : null}
       {view?.console ? (
         <a class={GHOST} href={view.console} target="_blank" rel="noreferrer noopener">
-          Console
-          <Icon of={ExternalLink} size={12} />
+          Console <Icon of={ExternalLink} size={12} />
         </a>
       ) : null}
       <span class="tw:ml-auto" />
@@ -270,7 +269,7 @@ function TimePanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
         onPick={(name) => picks.pick(stepNamed(view.steps, name))}
       />
       <p class="tw:m-0 tw:mt-1 tw:text-[.74rem] tw:text-muted">
-        green ran · red failed · amber a try that was retried · hatched waiting to retry · orange still running
+        green ran · red failed · amber a try that was retried · hatched waiting to retry · <RunningMark /> still running
       </p>
       {view.steps_left_out ? (
         <p class={QUIET}>{`The first ${view.steps.length} steps are listed; ${view.steps_left_out} more aren't.`}</p>

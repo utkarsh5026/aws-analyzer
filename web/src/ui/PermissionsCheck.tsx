@@ -12,7 +12,7 @@ import { Icon } from "./Icon";
 import { B_PRE, GHOST, QUIET } from "./look";
 
 const BOX = [
-  "aa-pf tw:mt-3 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-[9px] tw:bg-surface tw:text-[.87rem]",
+  "aa-pf tw:mt-3 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:text-[.87rem]",
   "tw:[&_summary]:cursor-pointer tw:[&_h3]:m-0 tw:[&_h3]:text-[.92rem] tw:[&_h3]:font-semibold",
   "tw:[&_h3]:flex tw:[&_h3]:gap-2 tw:[&_h3]:items-start",
 ].join(" ");

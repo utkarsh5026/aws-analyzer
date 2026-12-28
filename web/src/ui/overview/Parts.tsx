@@ -33,28 +33,23 @@ const WIRE_HEIGHT = 26;
 const VERDICT_NIM = 72;
 
 export const VERDICT = [
-  "aa-ov-verdict tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-3.5 tw:items-center tw:py-4 tw:px-4.5",
-  "tw:rounded-xl tw:border tw:border-line tw:bg-surface",
-  "tw:[&.aa-tone-bad]:border-[color-mix(in_srgb,var(--bad)_20%,var(--line))]",
-  "tw:[&.aa-tone-bad]:[background:linear-gradient(100deg,var(--bad-soft),var(--surface)_70%)]",
-  "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:[background:linear-gradient(100deg,var(--warn-soft),var(--surface)_70%)]",
-  "tw:[&.aa-tone-ok]:[background:linear-gradient(100deg,color-mix(in_srgb,var(--ok)_9%,var(--surface)),var(--surface)_70%)]",
+  "aa-ov-verdict tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-x-8 tw:gap-y-3.5 tw:items-center tw:pt-2.5 tw:pb-3.5",
 ].join(" ");
 export const BUTTON = [
   "aa-ov-go tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1.5 tw:px-3 tw:rounded-lg tw:border tw:border-line-2",
   "tw:bg-surface tw:text-ink tw:text-[.84rem] tw:font-medium tw:no-underline tw:whitespace-nowrap",
-  "tw:motion-safe:[transition:border-color_.15s,background-color_.15s,translate_.15s] tw:hover:border-accent",
-  "tw:motion-safe:hover:-translate-y-px tw:[&.aa-primary]:bg-accent tw:[&.aa-primary]:border-accent",
+  "tw:motion-safe:[transition:border-color_.15s,background-color_.15s] tw:hover:border-accent",
+  "tw:[&.aa-primary]:bg-accent tw:[&.aa-primary]:border-accent",
   "tw:[&.aa-primary]:text-surface tw:[&.aa-primary:hover]:bg-accent-deep",
 ].join(" ");
 export const STRIP = [
-  "aa-ov-strip tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:m-0 tw:bg-surface tw:border",
-  "tw:border-line tw:rounded-xl tw:overflow-hidden",
+  "aa-ov-strip tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:m-0 tw:border-y",
+  "tw:border-line-2 tw:overflow-hidden",
 ].join(" ");
 export const STAT = [
-  "aa-ov-stat tw:pt-3 tw:px-4 tw:pb-2.5 tw:min-w-0 tw:[&+&]:border-l tw:[&+&]:border-line tw:[&_dt]:text-[.76rem]",
-  "tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:mt-px tw:[&_dd]:text-[1.3rem] tw:[&_dd]:font-semibold",
-  "tw:[&_dd]:[letter-spacing:-.01em] tw:[&_dd]:[font-variant-numeric:tabular-nums]",
+  "aa-ov-stat tw:py-3.5 tw:px-4.5 tw:[&:is(html_*):first-child]:pl-0 tw:min-w-0 tw:[&+&]:border-l tw:[&+&]:border-line tw:[&_dt]:text-[.76rem]",
+  "tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:mt-px tw:[&_dd]:text-[1.75rem] tw:[&_dd]:leading-[1.15] tw:[&_dd]:font-semibold",
+  "tw:[&_dd]:[letter-spacing:-.03em] tw:[&_small]:[letter-spacing:0] tw:[&_dd]:[font-variant-numeric:tabular-nums]",
   "tw:[&_small]:ml-1.5 tw:[&_small]:text-[.76rem] tw:[&_small]:font-normal tw:[&_small]:text-muted",
   "tw:[&.aa-tone-bad_dd]:text-bad tw:[&.aa-tone-warn_dd]:text-warn",
 ].join(" ");
@@ -64,26 +59,25 @@ export const METER_FILL = [
   "tw:[transform-origin:left] tw:motion-safe:[animation:aa-grow-right_1.2s_cubic-bezier(.2,.7,.2,1)_.4s_both]",
 ].join(" ");
 export const GROUP = [
-  "aa-ov-group tw:flex tw:items-center tw:gap-2 tw:mt-1 tw:mb-2 tw:text-[.72rem] tw:font-semibold tw:uppercase",
-  "tw:[letter-spacing:.07em] tw:text-muted tw:after:flex-1 tw:after:h-px tw:after:bg-line",
+  "aa-ov-group tw:mt-1 tw:mb-2.5 tw:text-[1.02rem] tw:font-semibold tw:text-ink",
+  "tw:[letter-spacing:-.01em]",
 ].join(" ");
 export const FIX = [
-  "aa-ov-fix tw:bg-surface tw:border tw:border-line tw:rounded-[10px]",
-  "tw:motion-safe:[transition:border-color_.15s,box-shadow_.2s] tw:hover:border-line-2",
-  "tw:hover:shadow-[0_4px_16px_rgba(43,38,34,.06)]",
+  "aa-ov-fix tw:bg-surface tw:border tw:border-line tw:rounded-lg",
+  "tw:motion-safe:[transition:border-color_.15s] tw:hover:border-line-2",
 ].join(" ");
 export const FIX_FACE = [
   "aa-ov-fix-face tw:grid tw:grid-cols-[26px_minmax(0,1fr)_auto_16px] tw:gap-x-3 tw:gap-y-0.5 tw:items-start tw:w-full",
   "tw:py-3 tw:px-3.5 tw:border-0 tw:bg-transparent tw:text-left tw:text-ink tw:font-sans tw:cursor-pointer",
-  "tw:rounded-[10px] tw:[.aa-later_&]:py-2.5",
+  "tw:rounded-lg tw:[.aa-later_&]:py-2.5",
 ].join(" ");
 export const RANK = [
-  "aa-ov-rank tw:grid tw:place-items-center tw:w-[22px] tw:h-[22px] tw:rounded-full tw:font-mono tw:text-[.72rem]",
-  "tw:font-semibold tw:bg-paper-2 tw:text-muted tw:[.aa-first_&]:bg-bad-soft tw:[.aa-first_&]:text-bad",
+  "aa-ov-rank tw:text-[1.02rem] tw:leading-snug",
+  "tw:font-semibold tw:text-muted tw:[.aa-first_&]:text-bad",
 ].join(" ");
 export const IMPACT = [
-  "aa-ov-impact tw:col-start-3 tw:row-start-1 tw:py-px tw:px-2 tw:rounded-full tw:text-[.74rem] tw:font-medium",
-  "tw:whitespace-nowrap tw:bg-paper-2 tw:text-muted tw:[.aa-first_&]:bg-bad-soft tw:[.aa-first_&]:text-bad",
+  "aa-ov-impact tw:col-start-3 tw:row-start-1 tw:text-[.74rem] tw:font-medium",
+  "tw:whitespace-nowrap tw:text-muted tw:[.aa-first_&]:text-bad",
 ].join(" ");
 export const CHEVRON = [
   "tw:col-start-4 tw:row-start-1 tw:justify-self-end tw:pt-0.5 tw:text-muted tw:motion-safe:[transition:rotate_.25s_ease]",
@@ -99,8 +93,8 @@ export const FIX_INNER = [
 ].join(" ");
 export const PASSING = [
   "aa-ov-passing tw:flex tw:flex-wrap tw:gap-1.5 tw:m-0 tw:p-0 tw:list-none tw:[&_li]:inline-flex",
-  "tw:[&_li]:items-center tw:[&_li]:gap-1 tw:[&_li]:py-0.5 tw:[&_li]:pl-2 tw:[&_li]:pr-2.5 tw:[&_li]:rounded-full",
-  "tw:[&_li]:text-[.8rem] tw:[&_li]:[background:color-mix(in_srgb,var(--ok)_9%,var(--surface))]",
+  "tw:[&_li]:items-center tw:[&_li]:gap-1 tw:[&_li]:py-0.5 tw:[&_li]:pr-3",
+  "tw:[&_li]:text-[.84rem] tw:[&_li]:text-muted",
   "tw:[&_svg]:text-ok",
 ].join(" ");
 
@@ -110,7 +104,7 @@ export const NODE = [
   "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
 ].join(" ");
 export const NODE_KIND = [
-  "aa-ov-node-kind tw:text-[.66rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.06em] tw:text-muted",
+  "aa-ov-node-kind tw:text-[.74rem] tw:font-medium tw:text-muted",
   "tw:[.aa-tone-bad_&]:text-bad tw:[.aa-tone-warn_&]:text-warn",
 ].join(" ");
 export const NODE_NAME = [
@@ -126,7 +120,7 @@ export const COST_ROWS = [
   "aa-ov-cost-rows tw:grid tw:grid-cols-[10px_1fr_auto] tw:gap-x-2.5 tw:gap-y-1 tw:items-center tw:m-0",
   "tw:p-0 tw:text-[.84rem] tw:[&_i]:w-2 tw:[&_i]:h-2 tw:[&_i]:rounded-[2px] tw:[&_dd]:m-0 tw:[&_dd]:text-right",
 ].join(" ");
-export const COST_BAR = "aa-ov-cost-bar tw:flex tw:h-2.5 tw:gap-0.5 tw:my-2.5 tw:rounded-[5px] tw:overflow-hidden";
+export const COST_BAR = "aa-ov-cost-bar tw:flex tw:h-2.5 tw:gap-0.5 tw:my-2.5 tw:rounded-sm tw:overflow-hidden";
 export const GROW_RIGHT = [
   "tw:[transform-origin:left] tw:motion-safe:[animation:aa-grow-right_1s_cubic-bezier(.2,.7,.2,1)_both]",
   "tw:[animation-delay:.5s]",
@@ -381,11 +375,13 @@ export function VerdictPanel({
       <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
         <LiveNim key={shownMood} mood={shownMood} size={VERDICT_NIM} isTalking={talk.isTalking} />
         <div class="tw:min-w-0">
-          <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.08rem] tw:font-semibold tw:leading-snug">
+          <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.65rem] tw:font-semibold tw:leading-[1.2] tw:[letter-spacing:-.022em] tw:[text-wrap:balance]">
             {verdict.headline}
           </h2>
           {verdict.detail ? (
-            <p class="aa-ov-verdict-detail tw:mt-0.5 tw:mb-0 tw:text-muted tw:text-[.88rem]">{verdict.detail}</p>
+            <p class="aa-ov-verdict-detail tw:mt-1.5 tw:mb-0 tw:max-w-[70ch] tw:text-muted tw:text-[.95rem]">
+              {verdict.detail}
+            </p>
           ) : null}
           <Questions talk={talk} />
         </div>

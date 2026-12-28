@@ -46,7 +46,7 @@ function Life({ row }: { row: DeadLetterRow }) {
   if (!row.messages || row.oldest_s === null || row.left_s === null) return null;
   return (
     <div class="aa-mx-life tw:mb-4">
-      <div class="tw:h-2.5 tw:rounded-[5px] tw:bg-paper-2 tw:overflow-hidden" aria-hidden="true">
+      <div class="tw:h-2.5 tw:rounded-sm tw:bg-paper-2 tw:overflow-hidden" aria-hidden="true">
         <i
           class={`tw:block tw:h-full tw:bg-bad ${GROW_RIGHT}`}
           style={{ width: `${lifeUsed(row.oldest_s, row.kept_s) * PERCENT}%` }}

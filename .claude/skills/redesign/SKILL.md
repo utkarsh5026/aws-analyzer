@@ -59,9 +59,9 @@ Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge 
 - **Answer first.** A verdict panel opens the page: one sentence in bold that says what's wrong or that it's fine
   ("Failing 7× more often since it was changed 3d ago"), the numbers behind it in one line under it, and one or two
   buttons for what to do next, the first filled (`aa-primary`). Nim beside it has the verdict's weather
-  (`VerdictPanel`). Tone the panel only by a soft wash of `--bad` / `--warn`, never a border stripe. The sentence comes from the
+  (`VerdictPanel`). It's large type on the page itself: no box, no wash, no stripe. The sentence comes from the
   server (`overview_verdict` is the pattern: priority-ordered, each case honest about what was read).
-- **One strip of numbers, not a grid of cards.** One bordered row split by hairlines, each cell a small label, a big
+- **One strip of numbers, not a grid of cards.** One row between two ruled lines, split by hairlines, each cell a small label, a big
   number that counts up (`useCountUp`), a small unit or share beside it, and a sparkline or a meter under it. Red or
   amber only for a number a warning on the page is about. A number that wasn't read shows `—`; a resource with nothing
   to count shows fewer cells, not zeros everywhere.
@@ -71,13 +71,13 @@ Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge 
   axis (`niceTop`, `axisTicks`); a crosshair and tooltip that say the day in words. When there's nothing to draw, say
   so in a sentence in the panel instead of drawing an empty frame.
 - **Fixes as a numbered list.** Warnings under "Fix first", the first one open; notes under "When you have time".
-  Each row: its number, the finding's headline, its cost or impact as a small chip on the right, a chevron. The body
+  Each row: its number, the finding's headline, its cost or impact as a word on the right, a chevron. The body
   opens with a height transition and holds the points, the commands whole in a code block with Copy, and links to
   where on the page it's shown. Never cut a command in a pill.
 - **A side column at a glance**, sticky: the second chart (small), how it's wired (boxes and short animated wires, a
   clashing one in red with a word on why), and where the money goes (one bar of its parts, a row each, and one
   sentence naming the part that's most of it).
-- **Say what passed.** A row of quiet chips with a check ("No throttles", "Not open to anyone"), so the reader knows
+- **Say what passed.** A row of quiet words with a check ("No throttles", "Not open to anyone"), so the reader knows
   what was checked and found fine. From the server (`passing_checks`), only for what was read.
 - **Calm.** Few borders, hairlines rather than boxes inside boxes, one accent (`--accent`), red only for a real
   problem, muted text for everything secondary. Both themes: check the dark one, where a box filled with `--ink`
@@ -138,6 +138,14 @@ The Lambda function page's other tabs were done this way too (`PerformanceTab.ts
 When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than
 importing across services, as `Parts.tsx` was when the knowledge base's Overview came. A page whose main chart has
 nothing to draw (no files, no calls) puts the next most telling picture there instead, never an empty frame.
+
+## What not to put back
+
+The whole app was cleared of these in one go (December 2026): a stripe down the edge of a card, a note or a picked row; a
+gradient behind a verdict; a pill round every status; labels in spaced capitals; a grid of cards for a few numbers or
+links; a sparkle icon for anything clever; a glow round a search box. Before adding a class, look for the shared look
+that does the job (`ui/look.ts`'s `PILL`, `LEVEL`, `B_NOTE`, `PLAN_CARDS`; `ui/listLook.ts`; `ui/overview/Parts.tsx`),
+and check the page in White, in dark and in one coloured scheme.
 
 ## Done means
 

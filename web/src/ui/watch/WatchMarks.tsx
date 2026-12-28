@@ -20,7 +20,7 @@ const DOT = [
   "tw:[&.aa-is-ok]:bg-ok tw:[&.aa-is-quiet]:bg-ok tw:[&.aa-is-warn]:bg-warn tw:[&.aa-is-bad]:bg-bad",
 ].join(" ");
 const COUNT = [
-  "aa-watch-count tw:flex-none tw:min-w-4.5 tw:h-4.5 tw:px-1 tw:rounded-full tw:bg-bad tw:text-surface tw:grid",
+  "aa-watch-count tw:flex-none tw:min-w-4.5 tw:h-4.5 tw:px-1 tw:rounded-sm tw:bg-bad tw:text-surface tw:grid",
   "tw:[place-items:center] tw:text-[.7rem] tw:font-semibold tw:leading-none",
 ].join(" ");
 const TAB = [
@@ -33,9 +33,9 @@ const TAB_LINK = [
   "tw:text-[.84rem] tw:[.aa-tab.aa-on_&]:text-ink tw:[.aa-tab.aa-on_&]:font-semibold",
 ].join(" ");
 const HOME = [
-  "aa-watch-home tw:flex tw:items-center tw:gap-3 tw:w-fit tw:mx-auto tw:py-1.5 tw:px-3.5 tw:border tw:border-line",
-  "tw:rounded-full tw:bg-surface tw:text-ink tw:no-underline tw:text-[.88rem] tw:hover:border-accent",
-  "tw:[&.aa-bad]:[border-color:var(--bad)]",
+  "aa-watch-home tw:flex tw:items-center tw:gap-3 tw:w-fit tw:mb-3",
+  "tw:text-ink tw:no-underline tw:text-[.88rem] tw:hover:underline tw:underline-offset-4",
+  "tw:[&.aa-bad]:text-bad",
 ].join(" ");
 
 /** A watched thing's state as a dot. */

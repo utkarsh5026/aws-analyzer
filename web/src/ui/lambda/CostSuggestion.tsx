@@ -6,7 +6,7 @@
  * isn't turned on (with the command that turns it on).
  */
 
-import { Sparkle } from "lucide-preact";
+import { TrendingDown } from "lucide-preact";
 import type { SuggestionPage } from "../../api/function";
 import { Prose } from "../../blocks/actions";
 import { LAMBDA } from "../../lib/pages";
@@ -15,10 +15,8 @@ import { GHOST } from "../look";
 import { useRead } from "../useRead";
 
 const CARD = [
-  "aa-cost-aws tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_16px] tw:mb-3 tw:py-2.5 tw:px-3.5 tw:border",
-  "tw:border-line tw:rounded-[10px] tw:bg-paper tw:text-[.86rem]",
-  "tw:[&.aa-tone-ok]:border-[color-mix(in_srgb,var(--ok)_45%,var(--line))]",
-  "tw:[&.aa-tone-warn]:border-warn-ring",
+  "aa-cost-aws tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_16px] tw:mb-3 tw:py-3 tw:border-y tw:border-line-2",
+  "tw:text-[.88rem]",
 ].join(" ");
 const WORDS = "tw:flex-1 tw:min-w-[260px] tw:m-0 tw:leading-normal";
 const MARK = "tw:shrink-0 tw:text-muted tw:[.aa-tone-ok_&]:text-ok tw:[.aa-tone-warn_&]:text-warn";
@@ -42,7 +40,7 @@ export function CostSuggestion({ name, current, asked, onUse }: Props) {
     return (
       <section class={CARD} aria-label="What AWS suggests">
         <span class={MARK}>
-          <Icon of={Sparkle} />
+          <Icon of={TrendingDown} size={17} />
         </span>
         <span class={`${WORDS} tw:text-muted`}>
           <Prose parts={page.note_parts} shortCli />
@@ -55,7 +53,7 @@ export function CostSuggestion({ name, current, asked, onUse }: Props) {
   return (
     <section class={`${CARD}${words.tone ? ` aa-tone-${words.tone}` : ""}`} aria-label="What AWS suggests">
       <span class={MARK}>
-        <Icon of={Sparkle} />
+        <Icon of={TrendingDown} size={17} />
       </span>
       <p class={WORDS}>
         <b>{words.headline}.</b> <span class="tw:text-muted">{words.detail}</span>

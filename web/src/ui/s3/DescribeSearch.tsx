@@ -31,7 +31,7 @@ const WAITING =
   "aa-s3-describing tw:flex tw:items-center tw:gap-2 tw:mt-0 tw:mx-0 tw:mb-2.5 tw:text-muted tw:text-[.84rem]";
 const INPUT = "aa-s3-words tw:[.aa-s3-find_&]:[font:.88rem_var(--sans)]";
 const KEY = [
-  "aa-s3-enter tw:flex-none tw:py-[1px] tw:px-1.5 tw:border tw:border-line-2 tw:rounded-[5px] tw:text-muted",
+  "aa-s3-enter tw:flex-none tw:py-[1px] tw:px-1.5 tw:border tw:border-line-2 tw:rounded-sm tw:text-muted",
   "tw:text-[.7rem]",
 ].join(" ");
 export const DESCRIBE_BUTTON = [

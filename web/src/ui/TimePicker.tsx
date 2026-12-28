@@ -80,8 +80,8 @@ const TP_LEGEND_TODAY = [
 const TP_HINT = "aa-tp-hint tw:mt-1 tw:mx-0 tw:mb-0 tw:[&]:text-muted tw:text-[.84rem] tw:[&.aa-tp-warn]:text-warn";
 const TP_SIDE_BODY = "aa-tp-side-body tw:flex tw:flex-col tw:gap-1.5";
 const TP_KICKER = [
-  "aa-tp-kicker tw:pt-0 tw:px-2 tw:pb-1 tw:text-muted tw:text-[.7rem] tw:[letter-spacing:.06em]",
-  "tw:uppercase tw:[.aa-tp-side-body_&]:p-0",
+  "aa-tp-kicker tw:pt-0 tw:px-2 tw:pb-1 tw:text-muted tw:text-[.7rem]",
+  "tw:[.aa-tp-side-body_&]:p-0",
 ].join(" ");
 const TP_TOKEN = [
   "aa-tp-token tw:inline-flex tw:items-center tw:gap-0.5 tw:pt-0.5 tw:pr-[3px] tw:pb-0.5 tw:pl-2.5",
@@ -92,7 +92,7 @@ const TP_TOKEN = [
 ].join(" ");
 const TP_WARN = "aa-tp-warn tw:[&]:text-bad";
 const TP_NOTE = [
-  "aa-tp-note tw:mt-1.5 tw:mx-0 tw:mb-0 tw:py-2 tw:px-2.5 tw:border tw:border-line tw:rounded-[9px]",
+  "aa-tp-note tw:mt-1.5 tw:mx-0 tw:mb-0 tw:py-2 tw:px-2.5 tw:border tw:border-line tw:rounded-lg",
   "tw:bg-paper tw:text-muted tw:text-[.8rem]",
 ].join(" ");
 const TP = [
@@ -106,8 +106,8 @@ const TP = [
 ].join(" ");
 const TP_FIELD = [
   "aa-tp-field tw:[.aa-tp_&]:flex tw:[.aa-tp_&]:items-center tw:[.aa-tp_&]:gap-2.5",
-  "tw:[.aa-tp_&]:min-h-11 tw:[.aa-tp_&]:py-[5px] tw:[.aa-tp_&]:px-3 tw:[.aa-tp_&]:border",
-  "tw:[.aa-tp_&]:border-line-2 tw:[.aa-tp_&]:rounded-[10px] tw:[.aa-tp_&]:bg-surface",
+  "tw:[.aa-tp_&]:min-h-9 tw:[.aa-tp_&]:py-[3px] tw:[.aa-tp_&]:px-3 tw:[.aa-tp_&]:border",
+  "tw:[.aa-tp_&]:border-line-2 tw:[.aa-tp_&]:rounded-lg tw:[.aa-tp_&]:bg-surface",
   "tw:[.aa-tp_&]:text-ink tw:[.aa-tp_&:is(html_*)]:[font:inherit] tw:[.aa-tp_&]:text-left",
   "tw:[.aa-tp_&]:cursor-pointer tw:[.aa-tp_&:hover:not(:disabled)]:border-accent",
   "tw:[.aa-tp.aa-open_&]:border-accent tw:[.aa-tp_&:focus-visible]:[outline:2px_solid_var(--focus)]",
@@ -118,8 +118,8 @@ const TP_DETAIL =
   "aa-tp-detail tw:text-muted tw:text-[.76rem] tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis";
 const TP_POP = [
   "aa-tp-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:mt-1.5 tw:w-[min(860px,calc(100vw_-_32px))]",
-  "tw:grid tw:grid-cols-[200px_minmax(0,1fr)] tw:border tw:border-line-2 tw:rounded-[14px]",
-  "tw:bg-surface tw:[box-shadow:0_12px_32px_rgba(20,16,12,.16)] tw:overflow-hidden",
+  "tw:grid tw:grid-cols-[200px_minmax(0,1fr)] tw:border tw:border-line-2 tw:rounded-lg",
+  "tw:bg-surface tw:[box-shadow:0_12px_32px_rgba(20,32,28,.16)] tw:overflow-hidden",
   "tw:[@media(max-width:680px)]:fixed tw:[@media(max-width:680px)]:top-auto",
   "tw:[@media(max-width:680px)]:left-2 tw:[@media(max-width:680px)]:right-2",
   "tw:[@media(max-width:680px)]:bottom-[calc(8px_+_env(safe-area-inset-bottom,0px))]",
@@ -150,7 +150,7 @@ const TP_PRESET = [
   "tw:[.aa-tp_&.aa-on]:font-semibold tw:[@media(max-width:680px)]:[.aa-tp_&_code]:hidden",
 ].join(" ");
 const TP_MODES = [
-  "aa-tp-modes tw:flex tw:p-[3px] tw:rounded-[10px] tw:bg-paper-2 tw:[&_button]:min-h-8",
+  "aa-tp-modes tw:flex tw:p-[3px] tw:rounded-lg tw:bg-paper-2 tw:[&_button]:min-h-8",
   "tw:[&_button]:py-0 tw:[&_button]:px-3 tw:[&_button]:border-0 tw:[&_button]:rounded-lg",
   "tw:[&_button]:[background:transparent] tw:[&_button]:text-ink tw:[&_button]:[font-style:inherit]",
   "tw:[&_button]:[font-variant:inherit] tw:[&_button]:[font-weight:inherit]",
@@ -162,7 +162,7 @@ const TP_MODES = [
 const TP_TYPE = [
   "aa-tp-type tw:[&:is(input)]:[flex:1_1_240px] tw:[&:is(input)]:min-w-0 tw:[&:is(input)]:min-h-9",
   "tw:[&:is(input)]:py-1.5 tw:[&:is(input)]:px-2.5 tw:[&:is(input)]:border",
-  "tw:[&:is(input)]:border-line-2 tw:[&:is(html_*):is(input)]:rounded-[9px] tw:[&:is(input)]:bg-page",
+  "tw:[&:is(input)]:border-line-2 tw:[&:is(html_*):is(input)]:rounded-lg tw:[&:is(input)]:bg-page",
   "tw:[&:is(input)]:text-ink tw:[&:is(input)]:[font:.84rem_var(--mono)]",
   "tw:[&:is(html_*):is(html_*):is(html_*):focus:is(input)]:[outline:none]",
   "tw:[&:focus:is(input)]:border-accent",
@@ -173,7 +173,7 @@ const TP_FOOT = [
 ].join(" ");
 const TP_APPLY = [
   "aa-tp-apply tw:[.aa-tp_&]:min-h-9 tw:[.aa-tp_&]:py-0 tw:[.aa-tp_&]:px-4.5 tw:[.aa-tp_&]:border-0",
-  "tw:[.aa-tp_&]:rounded-[9px] tw:[.aa-tp_&]:bg-accent tw:[.aa-tp_&]:text-surface",
+  "tw:[.aa-tp_&]:rounded-lg tw:[.aa-tp_&]:bg-accent tw:[.aa-tp_&]:text-surface",
   "tw:[.aa-tp_&]:[font-style:inherit] tw:[.aa-tp_&]:[font-variant:inherit]",
   "tw:[.aa-tp_&]:text-[length:inherit] tw:[.aa-tp_&]:leading-[inherit]",
   "tw:[.aa-tp_&]:[font-family:inherit] tw:[.aa-tp_&]:font-semibold tw:[.aa-tp_&]:cursor-pointer",
@@ -481,8 +481,8 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], l
         onClick={() => (isOpen ? close(false) : open())}
       >
         <Icon of={CalendarDays} size={17} />
-        <span class="aa-tp-face tw:flex tw:flex-col tw:min-w-0 tw:leading-[1.25]">
-          <span class="aa-tp-label tw:font-semibold tw:text-[.92rem] tw:whitespace-nowrap">{shown.label}</span>
+        <span class="aa-tp-face tw:flex tw:items-baseline tw:gap-2 tw:min-w-0 tw:leading-[1.25]">
+          <span class="aa-tp-label tw:font-semibold tw:text-[.88rem] tw:whitespace-nowrap">{shown.label}</span>
           <span class={TP_DETAIL}>{shown.detail}</span>
         </span>
         <Icon of={ChevronDown} />

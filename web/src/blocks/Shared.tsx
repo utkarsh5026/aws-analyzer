@@ -20,34 +20,25 @@ const B_TITLE = [
   "tw:[&:is(html_*):is(html_*)_h2]:m-0 tw:[&_h2]:text-[1.25rem] tw:[&_h2]:font-semibold",
   "tw:[&_h2]:[letter-spacing:-.01em] tw:[&_h2]:leading-[1.3]",
 ].join(" ");
-const B_BADGE = [
-  "aa-b-badge tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-full tw:text-muted tw:text-[.7rem]",
-  "tw:font-semibold tw:[letter-spacing:.05em] tw:leading-[1.8] tw:uppercase",
-].join(" ");
 const B_SUB = [
   "aa-b-sub tw:[&:is(html_*)]:mt-[3px] tw:[&:is(html_*)]:mx-0 tw:[&:is(html_*)]:mb-0 tw:text-muted",
   "tw:text-[.9rem]",
 ].join(" ");
 const B_CARD = [
-  "aa-b-card tw:[&:is(html_*)]:m-0 tw:py-[9px] tw:px-3 tw:border tw:border-line tw:rounded-[9px]",
-  "tw:bg-paper tw:[&_dt]:text-muted tw:[&_dt]:text-[.74rem] tw:[&_dt]:font-semibold",
-  "tw:[&_dt]:[letter-spacing:.05em] tw:[&_dt]:uppercase tw:[&:is(html_*):is(html_*)_dd]:mt-0.5",
-  "tw:[&:is(html_*):is(html_*)_dd]:mx-0 tw:[&:is(html_*):is(html_*)_dd]:mb-0 tw:[&_dd]:text-[1.15rem]",
-  "tw:[&_dd]:font-semibold tw:[&_dd]:leading-[1.35] tw:[&.aa-tone-warn]:border-warn",
-  "tw:[&.aa-tone-warn_dd]:text-warn tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad_dd]:text-bad",
+  "aa-b-card tw:[&:is(html_*)]:m-0 tw:flex tw:items-baseline tw:justify-between tw:gap-4 tw:py-[9px] tw:border-b tw:border-b-line",
+  "tw:[&_dt]:text-muted tw:[&_dt]:text-[.88rem]",
+  "tw:[&:is(html_*):is(html_*)_dd]:m-0 tw:[&_dd]:text-[.95rem] tw:[&_dd]:text-right",
+  "tw:[&_dd]:font-semibold tw:[&_dd]:leading-[1.35]",
+  "tw:[&.aa-tone-warn_dd]:text-warn tw:[&.aa-tone-bad_dd]:text-bad",
   "tw:[&.aa-tone-ok_dd]:text-ok",
 ].join(" ");
 const B_VERDICT = [
-  "aa-b-verdict tw:py-2.5 tw:px-3.5 tw:[border-top-width:1px] tw:[border-top-style:solid]",
-  "tw:border-t-line-2 tw:[border-right-width:1px] tw:[border-right-style:solid] tw:border-r-line-2",
-  "tw:[border-bottom-width:1px] tw:[border-bottom-style:solid] tw:border-b-line-2",
-  "tw:[border-left-style:solid] tw:border-l-line-2 tw:[border-left-width:3px] tw:rounded-[9px]",
-  "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-warn]:border-warn tw:[&.aa-tone-ok]:border-ok",
+  "aa-b-verdict tw:py-1 tw:[&.aa-tone-bad_.aa-b-verdict-head]:text-bad tw:[&.aa-tone-warn_.aa-b-verdict-head]:text-warn",
   "tw:[&:is(html_*):is(html_*)_p]:m-0",
 ].join(" ");
 const STEP_RUN = [
   "aa-step-run tw:mr-2 tw:whitespace-nowrap tw:opacity-100 tw:py-0 tw:px-2 tw:border tw:border-line-2",
-  "tw:rounded-[5px] tw:bg-surface tw:text-accent tw:text-[.75rem] tw:leading-[1.6] tw:cursor-pointer",
+  "tw:rounded-sm tw:bg-surface tw:text-accent tw:text-[.75rem] tw:leading-[1.6] tw:cursor-pointer",
   "tw:hover:border-accent tw:[.aa-b-step-do_&]:mr-0",
 ].join(" ");
 const B_NEXT = [
@@ -64,10 +55,7 @@ function levelClass(level: string): string {
 export function Title({ block }: { block: TitleBlock }) {
   return (
     <header class={B_TITLE}>
-      <h2>
-        {block.badge ? <span class={B_BADGE}>{block.badge}</span> : null}
-        {block.text}
-      </h2>
+      <h2>{block.text}</h2>
       {block.sub_parts.length ? (
         <p class={B_SUB}>
           <Prose parts={block.sub_parts} />
@@ -80,7 +68,7 @@ export function Title({ block }: { block: TitleBlock }) {
 /** The few numbers that matter, a card each, coloured only when a warning in the report is about it. */
 export function Cards({ block }: { block: CardsBlock }) {
   return (
-    <dl class="aa-b-cards tw:grid tw:grid-cols-[repeat(auto-fit,minmax(128px,1fr))] tw:gap-2.5 tw:mb-0">
+    <dl class="aa-b-cards tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] tw:gap-x-11 tw:border-t tw:border-t-line-2 tw:mb-0">
       {block.items.map((card) => (
         <div key={card.label} class={card.tone ? `${B_CARD} aa-tone-${card.tone}` : B_CARD}>
           <dt>{card.label}</dt>
@@ -97,7 +85,7 @@ export function Cards({ block }: { block: CardsBlock }) {
 export function Verdict({ block }: { block: VerdictBlock }) {
   return (
     <div class={`${B_VERDICT} aa-tone-${block.tone || "bad"}`} role="status">
-      <p class="aa-b-verdict-head tw:font-semibold tw:text-[1.02rem]">
+      <p class="aa-b-verdict-head tw:font-semibold tw:text-[1.2rem] tw:leading-snug tw:[letter-spacing:-.012em]">
         <Prose parts={block.headline_parts} />
       </p>
       {block.detail_parts.length ? (

@@ -31,7 +31,7 @@ const B_TABLE = [
   "aa-b-table tw:w-full tw:[border-collapse:collapse] tw:text-[.88rem] tw:[&_th]:sticky tw:[&_th]:top-0",
   "tw:[&_th]:z-1 tw:[&_th]:py-1.5 tw:[&_th]:px-2.5 tw:[&_th]:border-b tw:[&_th]:border-b-line-2",
   "tw:[&_th]:bg-paper tw:[&_th]:text-muted tw:[&_th]:text-[.72rem] tw:[&_th]:font-semibold",
-  "tw:[&_th]:[letter-spacing:.05em] tw:[&_th]:text-left tw:[&_th]:uppercase tw:[&_th]:whitespace-nowrap",
+  "tw:[&_th]:text-left tw:[&_th]:whitespace-nowrap",
   "tw:[&_td]:py-[5px] tw:[&_td]:px-2.5 tw:[&_td]:border-t tw:[&_td]:border-t-line",
   "tw:[&_td]:[vertical-align:top] tw:[&_tbody_tr:first-child_td]:border-t-0",
   "tw:[&_tbody_tr:hover_td]:bg-paper",
@@ -200,7 +200,7 @@ function TableBody({ table }: { table: TableBlock }) {
     <>
       <div
         ref={scroller}
-        class="aa-b-scroll tw:relative tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-[9px]"
+        class="aa-b-scroll tw:relative tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-lg"
       >
         <table class={B_TABLE}>
           <Head table={table} sort={sort} onSort={onSort} />

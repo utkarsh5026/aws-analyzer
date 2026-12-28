@@ -36,7 +36,7 @@ const B_PARTLIST = [
   "tw:[&_button.aa-on::after]:[transform-origin:0_0] tw:[&_button.aa-on]:font-semibold",
 ].join(" ");
 const B_PARTWARN = [
-  "aa-b-partwarn tw:flex-none tw:min-w-5 tw:py-0 tw:px-1.5 tw:border tw:border-warn tw:rounded-full",
+  "aa-b-partwarn tw:flex-none tw:min-w-5",
   "tw:text-warn tw:text-[.72rem] tw:font-semibold tw:leading-[1.5] tw:text-center",
 ].join(" ");
 const B_PARTNAV = [

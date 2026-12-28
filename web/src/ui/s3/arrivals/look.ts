@@ -4,7 +4,7 @@ export const AR_TITLE =
   "aa-ar-title tw:m-0 tw:text-[1.06rem] tw:leading-[1.35] tw:font-semibold tw:[text-wrap:balance]";
 export const AR_SUB = "aa-ar-sub tw:mt-1 tw:mx-0 tw:mb-0 tw:text-muted tw:text-[.85rem] tw:[overflow-wrap:anywhere]";
 export const AR_LABEL = "aa-ar-label tw:mt-4 tw:mx-0 tw:mb-1.5 tw:text-[.84rem] tw:font-semibold tw:text-muted";
-export const AR_CARD = "aa-ar-card tw:mt-3 tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-[9px] tw:bg-surface";
+export const AR_CARD = "aa-ar-card tw:mt-3 tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-lg tw:bg-surface";
 /** A button that reads as a link in a sentence. */
 export const AR_LINK = [
   "aa-ar-link tw:p-0 tw:border-0 tw:[background:none] tw:[font:inherit] tw:text-accent tw:cursor-pointer",

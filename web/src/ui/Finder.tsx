@@ -33,7 +33,7 @@ const PALETTE = [
   "tw:[:where(&)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:[&[hidden]]:hidden",
   "tw:[&_input::-webkit-search-cancel-button]:[filter:grayscale(1)]",
   "tw:[&_input::-webkit-search-cancel-button]:opacity-50 tw:fixed tw:inset-0 tw:z-20 tw:flex",
-  "tw:justify-center tw:items-start tw:pt-[12vh] tw:[background:rgba(43,38,34,.32)] tw:[&_input]:w-full",
+  "tw:justify-center tw:items-start tw:pt-[12vh] tw:[background:rgba(20,32,28,.32)] tw:[&_input]:w-full",
   "tw:[&_input]:py-3.5 tw:[&_input]:px-4.5 tw:[&_input]:border-0 tw:[&_input]:border-b",
   "tw:[&_input]:border-b-line tw:[&_input]:[background:none] tw:[&_input]:text-ink",
   "tw:[&_input]:text-[1rem] tw:[&_input]:[outline:none] tw:[&_ul]:max-h-[52vh] tw:[&_ul]:m-0",

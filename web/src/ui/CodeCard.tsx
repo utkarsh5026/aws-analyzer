@@ -13,7 +13,7 @@ import { CodeText } from "./Coloured";
 import { Icon } from "./Icon";
 
 const CARD = [
-  "aa-cc tw:min-w-0 tw:overflow-hidden tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface",
+  "aa-cc tw:min-w-0 tw:overflow-hidden tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:shadow-page",
 ].join(" ");
 const STRIP = [

@@ -61,12 +61,12 @@ const S3_LINE = [
   "tw:[.aa-s3-search_&]:text-right",
 ].join(" ");
 const S3_PROBLEM = [
-  "aa-s3-problem tw:flex tw:items-center tw:gap-5 tw:mt-2 tw:mx-0 tw:mb-3.5 tw:py-3 tw:px-4 tw:border tw:border-line tw:border-l-3",
-  "tw:border-l-bad tw:rounded-[10px] tw:bg-surface tw:[&_p]:my-1 tw:[&_p]:mx-0",
+  "aa-s3-problem tw:flex tw:items-center tw:gap-5 tw:mt-2 tw:mx-0 tw:mb-3.5 tw:py-3 tw:px-4 tw:border tw:border-line",
+  "tw:rounded-lg tw:bg-surface tw:[&_p]:my-1 tw:[&_p]:mx-0",
 ].join(" ");
 const S3_PROBLEM_HEAD = "aa-s3-problem-head tw:font-semibold";
 const S3_EMPTY = [
-  "aa-s3-empty tw:p-7 tw:border tw:border-dashed tw:border-line-2 tw:rounded-[10px] tw:text-muted",
+  "aa-s3-empty tw:p-7 tw:border tw:border-dashed tw:border-line-2 tw:rounded-lg tw:text-muted",
   "tw:text-center",
 ].join(" ");
 const S3_CLASS = [

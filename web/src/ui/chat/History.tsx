@@ -26,7 +26,7 @@ const TITLE = [
   "tw:[&_span]:font-normal tw:[&_span]:text-muted tw:[&_span]:text-[.76rem]",
 ].join(" ");
 const LINE = [
-  "tw:flex tw:items-baseline tw:gap-2.5 tw:w-full tw:py-2 tw:px-2.5 tw:border-0 tw:rounded-[9px] tw:[background:none]",
+  "tw:flex tw:items-baseline tw:gap-2.5 tw:w-full tw:py-2 tw:px-2.5 tw:border-0 tw:rounded-lg tw:[background:none]",
   "tw:font-sans tw:text-left tw:text-ink tw:cursor-pointer tw:[&:hover:not(:disabled)]:bg-paper-2",
   "tw:disabled:cursor-default tw:disabled:opacity-55",
 ].join(" ");

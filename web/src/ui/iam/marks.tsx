@@ -19,7 +19,7 @@ const WHO_ICONS: Record<string, LucideIcon> = {
   deleted: UserX,
 };
 const TILE = [
-  "aa-iam-who tw:inline-grid tw:flex-none tw:place-items-center tw:rounded-[5px] tw:bg-paper-2 tw:text-muted",
+  "aa-iam-who tw:inline-grid tw:flex-none tw:place-items-center tw:rounded-sm tw:bg-paper-2 tw:text-muted",
   "tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-warn]:bg-warn-soft",
   "tw:[&.aa-tone-warn]:text-warn",
 ].join(" ");

@@ -84,8 +84,8 @@ Every log group that wrote about the request gets a bar on one clock, so you see
 The *Log groups* tab says what each log group keeps, for how long, and what that costs, the dearest first.
 { .gist }
 
-![The Log groups tab: a verdict that says what logs cost a month and that 12 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](../images/browser-log-groups-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![The Log groups tab: a verdict that says what logs cost a month and that 12 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](../images/browser-log-groups-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The Log groups tab: a verdict that says what logs cost a month and that 13 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](../images/browser-log-groups-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Log groups tab: a verdict that says what logs cost a month and that 13 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](../images/browser-log-groups-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 The log groups on demo data, the dearest one open.
 { .muted }

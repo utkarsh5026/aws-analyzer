@@ -34,14 +34,13 @@ const CMD_TITLE = "aa-cmd-title tw:flex-1 tw:min-w-0";
 const CMDS = [
   "aa-cmds tw:flex tw:flex-col tw:gap-[1px] tw:[&_h4]:mt-3.5 tw:[&_h4]:mr-0 tw:[&_h4]:mb-[3px]",
   "tw:[&_h4]:ml-2 tw:[&_h4]:text-muted tw:[&_h4]:text-[.7rem] tw:[&_h4]:font-semibold",
-  "tw:[&_h4]:[letter-spacing:.06em] tw:[&_h4]:uppercase",
 ].join(" ");
 const CMDS_LABEL = [
   "aa-cmds-label tw:mr-0 tw:mb-[3px] tw:ml-2 tw:text-muted tw:text-[.7rem] tw:font-semibold",
-  "tw:[letter-spacing:.06em] tw:uppercase tw:mt-0.5",
+  "tw:mt-0.5",
 ].join(" ");
 const SIDE_FOLD = [
-  "aa-side-fold tw:flex-none tw:py-[1px] tw:px-2 tw:border tw:border-line-2 tw:rounded-[7px]",
+  "aa-side-fold tw:flex-none tw:py-[1px] tw:px-2 tw:border tw:border-line-2 tw:rounded-lg",
   "tw:bg-surface tw:text-muted tw:text-[.85rem] tw:cursor-pointer tw:hover:text-ink",
   "tw:[.aa-rail_&]:mb-1.5 tw:[@media(max-width:820px)]:[.aa-rail_&:is(html_*)]:mt-0",
   "tw:[@media(max-width:820px)]:[.aa-rail_&:is(html_*)]:mr-1.5",
@@ -50,7 +49,7 @@ const SIDE_FOLD = [
 ].join(" ");
 const SIDE_MOVE = [
   "aa-side-move tw:flex tw:flex-none tw:items-center tw:justify-center tw:w-10 tw:h-10 tw:mt-auto tw:p-0 tw:border-0",
-  "tw:rounded-[9px] tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2 tw:hover:text-ink",
+  "tw:rounded-lg tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2 tw:hover:text-ink",
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 const SIDE = [
@@ -82,17 +81,12 @@ const RAIL = [
 const SVC = [
   "aa-svc tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
   "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:flex tw:items-center tw:justify-center",
-  "tw:w-10 tw:h-10 tw:rounded-[9px] tw:text-ink tw:no-underline tw:[&_img]:w-6 tw:[&_img]:h-6",
+  "tw:w-10 tw:h-10 tw:rounded-lg tw:text-ink tw:no-underline tw:[&_img]:w-6 tw:[&_img]:h-6",
   "tw:[&:is(html_*)_img]:rounded-sm tw:[&_img]:flex-none tw:hover:bg-paper-2",
-  "tw:[&:is(html_*).aa-on]:bg-surface tw:[&_img]:[transition:filter_.15s,opacity_.15s]",
+  "tw:[&:is(html_*).aa-on]:bg-accent-soft tw:[&_img]:[transition:filter_.15s,opacity_.15s]",
   "tw:motion-reduce:[&_img]:[transition:none]",
   "tw:[&:not(.aa-on,:hover,:focus-visible)_img]:[filter:grayscale(1)] tw:[&:not(.aa-on,:hover,:focus-visible)_img]:opacity-65",
-  "tw:[&.aa-on]:[box-shadow:var(--shadow),inset_0_0_0_1px_var(--line-2)] tw:relative",
-  "tw:[&.aa-on::after]:absolute tw:[&.aa-on::after]:[content:''] tw:[&.aa-on::after]:-left-2",
-  "tw:[&.aa-on::after]:top-2 tw:[&.aa-on::after]:bottom-2 tw:[&.aa-on::after]:w-[3px]",
-  "tw:[&.aa-on::after]:rounded-full tw:[&.aa-on::after]:bg-accent",
-  "tw:[@media(min-width:821px)]:[.aa-on-right_&.aa-on::after]:left-auto",
-  "tw:[@media(min-width:821px)]:[.aa-on-right_&.aa-on::after]:-right-[7px]",
+  "tw:relative",
 ].join(" ");
 const PANEL = [
   "aa-panel tw:flex-1 tw:min-w-0 tw:pt-3 tw:px-2.5 tw:pb-10 tw:overflow-y-auto",
