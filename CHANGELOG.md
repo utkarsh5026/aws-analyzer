@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🤖 **Browser: ask the agent beside every page**
+- 🤖 **Browser: ask the agent beside every page** ([#597](https://github.com/utkarsh5026/aws-analyzer/pull/597))
   - *Ask the agent* opens a panel on the right on every service's pages and lists. It starts with what the page says and questions about it.
   - Rest the pointer on a run, an execution or a line in a list and click *Ask about this*, and your next question is about that row.
   - Click a number in the answer, and the row it's about lights up on the page.
