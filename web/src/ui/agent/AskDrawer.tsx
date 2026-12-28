@@ -377,6 +377,7 @@ function Drawer({ focus: addressed }: { focus: PageFocus }) {
   const scope = { service: focus.service, target };
   const ask = (question: string) => {
     conversation.ask(question, scope, asked);
+    pointedAt.value = [];
   };
   const isReady = Boolean(setup?.model.ready);
   const own = commandsFor(startingCommands(setup?.commands ?? []), focus.service);

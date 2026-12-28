@@ -4830,7 +4830,9 @@ def test_a_citation_lights_the_row_it_is_about(page, served):
     drawer.locator(".aa-ag-answer").first.wait_for()
     page.locator("[data-ask]", has_text="orders-etl").first.wait_for(timeout=20_000)
 
-    drawer.locator(".aa-ag-cite", has_text="3").first.click()
+    calls = _newest_session().answers[-1].calls
+    read = next(call for call in calls if call.name == "function_errors" and "orders-etl" in call.args.values())
+    drawer.locator(".aa-ag-cite", has_text=str(read.ref)).first.click()
     expect(page.locator("[data-ask-lit]")).to_contain_text("orders-etl")
 
 
