@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser: invoke a function many times at once and watch every call** ([#589](https://github.com/utkarsh5026/aws-analyzer/pull/589))
+  - The Invoke tab keeps several events side by side, each with a name: send one, or all of them, without waiting for the last to answer. Up to 10 run at once.
+  - Every call is a line on one clock, with its live log, the event it was sent and what it returned; or read all the logs as one stream.
+  - Leave the tab and come back: the calls went on, and they're still listed.
 - 🤖 **Agent: searches every function's code at once** ([#583](https://github.com/utkarsh5026/aws-analyzer/pull/583))
   - Ask *Which functions use the customers table?* or *Does any other function have this bug?*: one search reads them all and says which it couldn't.
   - It finds every function that defines or uses a Python name too, and names the ones that run the very same code.

@@ -98,7 +98,8 @@ function clockTime(iso: string): string {
   return `${when.toLocaleString("en-GB", { hour12: false })}.${ms}`;
 }
 
-function LineBody({ line }: { line: RunLine }) {
+/** What a line says: its text with a traceback's frames marked, its fields and numbers as chips. */
+export function LineBody({ line }: { line: RunLine }) {
   if (line.numbers) {
     return (
       <span class={LOG_CHIPS}>
@@ -130,7 +131,7 @@ function LineBody({ line }: { line: RunLine }) {
   );
 }
 
-function lineLevel(line: RunLine): string {
+export function lineLevel(line: RunLine): string {
   return line.level || (line.error ? "error" : "");
 }
 

@@ -145,19 +145,27 @@ export function keepUpload(ended: EndedUpload) {
 }
 
 /**
- * Says that the part of the page calling it follows something the reader started, by its notification's ID ('' for
- * nothing): its end is drawn there, so while that's on screen it isn't told in the corner too.
+ * Says that the part of the page calling it follows things the reader started, by their notifications' IDs: their ends
+ * are drawn there, so while that's on screen they aren't told in the corner too.
  */
-export function useFollowedHere(id: string) {
+export function useAllFollowedHere(ids: string[]) {
+  const key = ids.join("\n");
   useEffect(() => {
-    if (!id) return;
-    followedHere.value = [...followedHere.value, id];
+    if (!key) return;
+    const mine = key.split("\n");
+    followedHere.value = [...followedHere.value, ...mine];
     expectNews();
     return () => {
-      const at = followedHere.value.indexOf(id);
-      followedHere.value = followedHere.value.filter((_, index) => index !== at);
+      const left = [...followedHere.value];
+      for (const id of mine) left.splice(left.indexOf(id), 1);
+      followedHere.value = left;
     };
-  }, [id]);
+  }, [key]);
+}
+
+/** useAllFollowedHere for one thing, '' for nothing. */
+export function useFollowedHere(id: string) {
+  useAllFollowedHere(id ? [id] : []);
 }
 
 /** Marks as looked at what's in sight, and takes what was looked at out of the corner. */

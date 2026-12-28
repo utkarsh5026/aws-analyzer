@@ -3539,7 +3539,17 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
     assert "request=" in _hash(page)
 
 
-def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served):
+@pytest.fixture
+def no_calls(served) -> None:
+    """
+    The calls other tests made to orders-etl and report-api are forgotten, since the server keeps them.
+    """
+    for name in ("orders-etl", "report-api"):
+        httpx.delete(f"{served}/api/lambda_functions/functions/{name}/invoke/calls",
+                     headers={"X-AWS-Analyzer-Token": TOKEN})
+
+
+def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served, no_calls):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
     expect(page.locator(".aa-iv-event", has_text="SQS message")).to_be_visible(timeout=20_000)
     editor = page.locator(".aa-iv-editor .cm-content")
@@ -3554,10 +3564,54 @@ def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served)
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Line 22 of etl.py")
     expect(page.locator(".aa-iv-log .aa-log-lv-error")).to_be_visible()
     expect(page.locator(".aa-iv-command")).to_contain_text("aws lambda invoke --function-name orders-etl")
-    expect(page.locator(".aa-iv-history li")).to_have_count(1)
+    expect(page.locator(".aa-iv-board .aa-iv-row")).to_have_count(1)
     page.locator(".aa-ov-verdict").get_by_role("link", name="in Logs").click()
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
     assert "request=" in _hash(page)
+
+
+def test_several_inputs_run_side_by_side_and_each_call_keeps_what_it_was_sent(page, served, no_calls, held_invoke):
+    _open(page, served, "#/lambda_functions/@function/report-api?tab=invoke")
+    editor = page.locator(".aa-iv-editor .cm-content")
+    tabs = page.locator(".aa-iv-input")
+    expect(editor).to_be_visible(timeout=20_000)
+    editor.fill('{"customer_id": "c-1"}')
+    page.locator(".aa-iv-rename").click()
+    page.locator(".aa-iv-name").fill("Order 42")
+    page.locator(".aa-iv-name").press("Enter")
+    page.locator(".aa-iv-new").click()
+    editor.fill('{"order_id": 43}')
+    page.locator(".aa-iv-rename").click()
+    page.locator(".aa-iv-name").fill("No customer")
+    page.locator(".aa-iv-name").press("Enter")
+    expect(tabs).to_have_text([re.compile("Order 42"), re.compile("No customer")])
+
+    page.get_by_role("button", name="Invoke all 2 inputs").click()
+    monitor = page.locator(".aa-iv-monitor")
+    expect(monitor.locator("h2")).to_have_text("2 running")
+    expect(page.locator(".aa-iv-together")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".aa-iv-go")).to_be_enabled()
+    editor.fill('{"order_id": 44}')
+
+    held_invoke.set()
+    expect(monitor.locator("h2")).to_have_text("1 of 2 calls failed", timeout=20_000)
+    expect(monitor).to_contain_text("No customer: Failed with KeyError: 'customer_id'")
+    whose = page.locator(".aa-iv-stream .aa-iv-whose")
+    expect(whose.filter(has_text="Order 42").first).to_be_visible()
+    whose.filter(has_text="No customer").first.click()
+    expect(page.locator(".aa-iv-log .aa-log-lv-error")).to_be_visible()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("KeyError")
+    monitor.get_by_role("button", name="Input", exact=True).click()
+    expect(page.locator(".aa-iv-sent")).to_contain_text("43")
+    page.locator(".aa-iv-edit").click()
+    expect(tabs).to_have_count(3)
+    expect(editor).to_contain_text("43")
+
+    page.reload()
+    expect(tabs).to_have_count(3, timeout=20_000)
+    expect(monitor.locator("h2")).to_have_text("1 of 2 calls failed")
+    page.locator(".aa-iv-clear").click()
+    expect(monitor).to_have_count(0)
 
 
 def test_start_again_opens_the_start_tab_with_its_input_and_follows_the_new_execution(page, served):

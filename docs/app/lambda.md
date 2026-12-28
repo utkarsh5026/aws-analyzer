@@ -304,3 +304,35 @@ Below them, what happened to the failed events (lost, kept in a dead-letter queu
 ??? more "What it reads"
 
     `GET /api/lambda_functions/functions/<name>/errors?since=24h` (or `since=` and `until=` moments): the same reads as `errors()` (CloudWatch Logs' error lines, CloudWatch's numbers and what calls the function), plus the function's published versions for the deploys. The failing line comes from `.../source?file=&line=`, which reads the deployment package once, as `code()` does, and a run's lines from the Logs tab's read. The chart is drawn with [Recharts](https://recharts.org), loaded only when the tab opens.
+
+### Try it with your own events: the Invoke tab { #invoke }
+
+Run the function with several events side by side, and watch every call as it happens.
+{ .gist }
+
+![orders-etl's Invoke tab in the browser: three events in tabs, Order 42, Order 43 and No customer, over an editor holding the open one, with the buttons Invoke with No customer and Invoke all 3 inputs beside it; under them, 3 running, 1 answered, and in red No customer: Failed with KeyError: 'customer_id'; then a line per call with a bar on one clock, the failed one red, and beside them every call's log lines as one stream, each with the name of its event](../images/browser-invoke-light.webp#only-light){ width="984" height="800" loading=lazy }
+![orders-etl's Invoke tab in the browser: three events in tabs, Order 42, Order 43 and No customer, over an editor holding the open one, with the buttons Invoke with No customer and Invoke all 3 inputs beside it; under them, 3 running, 1 answered, and in red No customer: Failed with KeyError: 'customer_id'; then a line per call with a bar on one clock, the failed one red, and beside them every call's log lines as one stream, each with the name of its event](../images/browser-invoke-dark.webp#only-dark){ width="984" height="800" loading=lazy }
+
+Three events, four calls: one failed, three still running.
+{ .muted }
+
+1. **Write an event, or start from one.** The buttons over the editor fill in an event its own runs logged, one shaped like what calls the function, or a sample. *Upload .json* takes a file.
+2. **Add more with *New input*.** Each event has a tab and a name you can change. Your browser keeps them for next time.
+3. **Press *Invoke*, as often as you like.** It sends the open event and doesn't wait for the calls before it. *Invoke all* sends every tab's event.
+
+Every call is a line, newest first, and they share one clock, so you see which ran together and which took longest.
+
+- **All calls together** is every call's log as one stream, with the event's name on each line. Click a name to see only that call.
+- **Click a call** for its own log, the event it was sent and what it returned. Under it is how the call went: the error and its line, run time, memory, cost and the AWS CLI command that makes the same call.
+- ***Edit its input*** opens the event that call was sent, even if you changed the tab since. *Invoke again* sends it once more.
+
+!!! tip "Worth knowing"
+
+    Each call runs the function for real: whatever it writes, sends or charges happens, and a call can't be stopped once it's sent. *Only check I'm allowed* runs nothing.
+
+??? more "What to expect from the logs, and the limits"
+
+    - Log lines reach CloudWatch a few seconds after they're written, so a short call is often over before its lines show.
+    - Lambda says which log is a call's only when it answers. While calls overlap, the page matches them by when each started and says it's a guess; the answer settles it.
+    - 10 calls run at once, over all functions. The next ones wait for their turn, and *Don't send it* takes a waiting one back.
+    - The calls live in `aws-analyzer serve`: leave the tab and they go on, stop the server and the list is gone. It keeps the last 50 finished calls of each function.
