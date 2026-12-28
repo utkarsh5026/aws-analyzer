@@ -43,7 +43,8 @@ class BrowsedEntry:
     """
     A bucket, folder or file as the page lists it. `modified` is ISO time (a bucket's creation date); `type` is what
     the file is counted under ('csv'), `types` every type a '.csv' search word finds it by (the page picks its icon
-    from `type`).
+    from `type`). A folder found by what it holds (s3_listing.py) has its files' number and size, and its newest file's
+    time; any other folder has none of them.
     """
 
     kind: str
@@ -56,6 +57,7 @@ class BrowsedEntry:
     archived: bool
     type: str
     types: list[str]
+    files: int | None = None
 
 
 @dataclass

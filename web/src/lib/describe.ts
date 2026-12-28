@@ -11,6 +11,7 @@ export const EXAMPLES = [
   "big csv files nobody has touched in a month, anywhere in the bucket",
   "logs still in standard storage, not the tmp ones",
   "everything changed this week, newest first",
+  "folders with a file changed in the last 4 hours",
 ];
 
 const ORDERS: Record<Exclude<DescribedOrder, "">, { column: SortColumn; descending: boolean }> = {

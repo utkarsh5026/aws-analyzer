@@ -19,6 +19,8 @@ REPLIES = {
     "everything changed this week, newest first":
         {"search": "newer:7d", "where": "below", "sort": "newest",
          "readings": [{"words": "this week", "means": "the last 7 days"}]},
+    "folders with a file changed in the last 4 hours":
+        {"search": "has:newer:4h", "where": "here"},
     "csv files with a channel column, anywhere in the bucket":
         {"search": ".csv", "where": "bucket",
          "left_out": "Which of them have a channel column means opening the files, which a search doesn't do."},

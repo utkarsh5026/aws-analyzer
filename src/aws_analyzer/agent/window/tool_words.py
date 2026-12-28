@@ -40,6 +40,7 @@ _TOOL_WORDS = {
     "bucket_details": _ToolWords("reading {t}'s settings", "read {t}'s settings", "the bucket"),
     "list_folder": _ToolWords("listing {t}", "listed {t}", "a folder"),
     "find_files": _ToolWords("finding files in {t}", "found files in {t}", "a bucket"),
+    "find_folders": _ToolWords("finding folders in {t}", "found folders in {t}", "a bucket"),
     "folder_summary": _ToolWords("summing up {t}", "summed up {t}", "a folder"),
     "file_info": _ToolWords("reading {t}", "read {t}", "a file"),
     "preview_file": _ToolWords("reading what's in {t}", "read what's in {t}", "a file"),

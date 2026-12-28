@@ -2704,7 +2704,7 @@ ITS_FILE_QUESTION = re.compile(r"\b(?:csv|json|spreadsheet)\b.*\bfail|\bfail.*\b
                                re.IGNORECASE | re.DOTALL)
 FAILED_FILE = "failed-lambdas"
 INVESTIGATOR = "You are an investigator"
-SEARCH_WRITER = "You turn a description of files in Amazon S3"
+SEARCH_WRITER = "You turn a description of files or folders in Amazon S3"
 
 
 def _file_step(question: str, results: list[dict]) -> tuple[list, str]:

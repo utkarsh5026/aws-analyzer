@@ -193,6 +193,12 @@ function storageText(entry: BrowsedEntry): string {
   return entry.storage_class === "STANDARD" ? "" : entry.storage_class.replaceAll("_", " ").toLowerCase();
 }
 
+/** '412 files', for a folder found by what it holds. */
+function filesHeld(entry: BrowsedEntry): string | undefined {
+  if (typeof entry.files !== "number") return undefined;
+  return `${entry.files.toLocaleString("en-US")} file${entry.files === 1 ? "" : "s"}`;
+}
+
 interface RowProps {
   entry: BrowsedEntry;
   index: number;
@@ -358,8 +364,11 @@ function Row(props: RowProps) {
           ) : null}
           {fullWidth ? <FullName where={where} label={label} width={fullWidth} /> : null}
         </span>
-        <span class="aa-s3-size tw:text-right tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap">
-          {entry.size === null || entry.kind !== "file" ? "" : humanSize(entry.size)}
+        <span
+          class="aa-s3-size tw:text-right tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap"
+          title={filesHeld(entry)}
+        >
+          {entry.size === null ? "" : humanSize(entry.size)}
         </span>
         <span
           class="aa-s3-age tw:text-right tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap"

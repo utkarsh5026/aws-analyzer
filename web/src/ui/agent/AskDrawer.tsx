@@ -34,7 +34,7 @@ import {
 import { clampAskWidth } from "../../lib/askWidth";
 import { moodOfTone } from "../../lib/nim";
 import { type Says, thingsCited } from "../../lib/onScreen";
-import { askWidth, catalog, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
+import { askWidth, catalog, handedToAgent, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { LOADING } from "../look";
@@ -386,6 +386,17 @@ function Drawer({ focus: addressed }: { focus: PageFocus }) {
     setSession(id);
     setEarlierShown(false);
   };
+  const handed = handedToAgent.value;
+  useEffect(() => {
+    if (!handed || !setup) return;
+    if (session) {
+      setSession("");
+      return;
+    }
+    handedToAgent.value = "";
+    if (isReady) ask(handed);
+    else putInBox(handed);
+  }, [handed, session, setup]);
   const last = earlier.find((each) => each.id !== session);
 
   return (

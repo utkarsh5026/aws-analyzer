@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BrowsedEntry } from "../api/types";
 import {
+  isAboutFolders,
   isTermOn,
   matchesQuery,
   parseQuery,
@@ -138,5 +139,57 @@ describe("editing the search from the filters", () => {
     expect(toggleTerm("events ext:CSV", ".csv", NOW)).toBe("events");
     expect(isTermOn("x *.csv", ".csv", NOW)).toBe(true);
     expect(withoutTerm('a "b c" d', '"b c"')).toBe("a d");
+  });
+});
+
+describe("folders by what they hold", () => {
+  const held = (size: number, daysOld: number, files: number): BrowsedEntry => ({
+    ...FOLDER,
+    size,
+    files,
+    modified: new Date(NOW - daysOld * DAY).toISOString(),
+  });
+  const keeps = (text: string, entry: BrowsedEntry) => matchesQuery(entry, parseQuery(text, NOW));
+
+  it("knows which searches need the folders counted", () => {
+    const counted = ["has:newer:4h", "-only:.csv", "files:0", "is:folder newer:4h", "is:folder >1GB", "is:folder .csv"];
+    const plain = ["newer:4h", "is:folder raw", "is:file >1GB", "-is:folder newer:4h", "has:"];
+    expect(counted.filter((text) => isAboutFolders(parseQuery(text, NOW)))).toEqual(counted);
+    expect(plain.filter((text) => isAboutFolders(parseQuery(text, NOW)))).toEqual([]);
+  });
+
+  it("keeps the folders the server counted, held to the terms about the folder itself", () => {
+    const folder = held(2048, 1, 12);
+    expect(keeps("has:.csv 2026", folder)).toBe(true);
+    expect(keeps("is:folder .csv newer:2d >1KB files:>10", folder)).toBe(true);
+    expect(keeps("is:folder older:2d", folder)).toBe(false);
+    expect(keeps("files:12", folder)).toBe(true);
+    expect(keeps("-files:12", folder)).toBe(false);
+    expect(keeps("has:.csv", FOLDER)).toBe(false);
+    expect(found("has:.csv")).toEqual([]);
+  });
+
+  it("splits and says them whole", () => {
+    expect(splitTerms('has:"q3 report" -only:/a b/ has: x')).toEqual(['has:"q3 report"', "-only:/a b/", "has:", "x"]);
+    const words = (text: string) => parseQuery(text, NOW).map(termWords);
+    expect(words("has:newer:4h has:.csv has:tmp has:-.csv")).toEqual([
+      "holds a file that changed in the last 4 hours",
+      "holds a file that is .csv",
+      "holds a file that has a name with “tmp”",
+      "holds a file that isn't one that is .csv",
+    ]);
+    expect(words("only:older:30d files:>100 files:0 -has:>1GB")).toEqual([
+      "every file in it changed over 30 days ago",
+      "holds over 100 files",
+      "empty folders",
+      "not: holds a file that is larger than 1.0 GB",
+    ]);
+    expect(words("has:is:file")[0]).toContain("has: takes a term about files");
+  });
+
+  it("reads a time of day in UTC", () => {
+    const [after] = parseQuery("after:2026-12-15T14:00", NOW);
+    expect(after?.amount).toBe(Date.parse("2026-12-15T14:00:00Z"));
+    expect(after && termWords(after)).toBe("changed since 15 Dec 2026, 14:00 UTC");
   });
 });

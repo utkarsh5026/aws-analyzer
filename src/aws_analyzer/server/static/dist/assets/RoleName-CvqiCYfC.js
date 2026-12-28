@@ -1,0 +1,1 @@
+import{ob as e,ph as t,rb as n,wo as r}from"./main-akRen3UD.js";e();function i({role:e}){return e?r(`a`,{href:t(e.split(`/`).at(-1)??e),children:r(`code`,{children:e})}):r(n,{children:`none`})}export{i as t};

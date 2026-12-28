@@ -129,6 +129,15 @@ export function toggleAsk(open = !askOpen.value) {
   keep(ASK_KEY, open ? "open" : "shut");
 }
 
+/** A question handed to the Ask drawer from the page, asked in a session of its own once the drawer is up. */
+export const handedToAgent = signal("");
+
+/** Opens the Ask drawer and asks `question` there, with what the page shows. */
+export function askAgent(question: string) {
+  handedToAgent.value = question;
+  toggleAsk(true);
+}
+
 /** The styles picked for the agent's pages, and the one new pages start with (kept). */
 export const pageDesigns = signal(designsFrom(kept(PAGE_DESIGN_KEY)));
 

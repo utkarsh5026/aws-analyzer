@@ -15,6 +15,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Ask the agent* opens a panel on the right on every service's pages and lists. It starts with what the page says and questions about it.
   - Rest the pointer on a run, an execution or a line in a list and click *Ask about this*, and your next question is about that row.
   - Click a number in the answer, and the row it's about lights up on the page.
+- 🪣 **Browser: find S3 folders by what's in them** ([#594](https://github.com/utkarsh5026/aws-analyzer/pull/594))
+  - *Describe it* now understands "all the folders where the files inside are 4 hours old", "folders nobody wrote to this month" or "export folders over 50 GB".
+  - Or type it: `has:newer:4h`, `only:older:30d`, `files:>100`, `is:folder >10GB`. Each folder found shows its total size and when its newest file changed.
+  - Dates take a time of day too: `after:2026-01-01T14:00`.
+- 🤖 **Agent: finds S3 folders by what's in them, from the search box too** ([#594](https://github.com/utkarsh5026/aws-analyzer/pull/594))
+  - Ask it *Which folders in acme-raw got files in the last 4 hours?*, in the browser or a notebook.
+  - In the S3 search box, *Ask the agent instead* takes over a sentence the search can't do. It sends file names to your model, so only when you click.
+  - A described search now keeps your sentence in the box; *Edit the search* shows its terms.
 - 🔔 **Browser: open something running, move on, and be told when it's done** ([#593](https://github.com/utkarsh5026/aws-analyzer/pull/593))
   - Works by itself for Step Functions executions, knowledge base syncs, Glue runs, SageMaker training jobs and pipeline runs, and ECS deployments, whoever started them.
   - It goes on with the page closed and after a restart of `aws-analyzer serve`, and the page reads itself again if you stayed.
