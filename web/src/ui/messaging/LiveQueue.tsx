@@ -44,7 +44,7 @@ const AXIS = "tw:[&_line]:stroke-line tw:[&_text]:fill-muted tw:[&_text]:text-[1
 const TIP = [
   "aa-mx-tip tw:absolute tw:bottom-full tw:-translate-x-1/2 tw:z-2 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:bg-surface",
   "tw:border tw:border-line-2 tw:text-[.76rem] tw:whitespace-nowrap tw:pointer-events-none",
-  "tw:shadow-[0_4px_16px_rgba(43,38,34,.12)]",
+  "tw:shadow-[0_4px_16px_rgba(20,32,28,.12)]",
 ].join(" ");
 const LEGEND = [
   "tw:flex tw:flex-wrap tw:gap-4 tw:mt-1.5 tw:mb-0 tw:text-[.76rem] tw:text-muted",

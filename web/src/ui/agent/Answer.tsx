@@ -43,16 +43,14 @@ const CITE = [
   "tw:[&:is(html_*)]:[font:500_.66rem/1_var(--mono)] tw:hover:bg-accent-soft",
   "tw:[&.aa-picked]:text-surface tw:[&.aa-picked]:bg-accent",
 ].join(" ");
-const HEADING =
-  "tw:m-0 tw:mt-7 tw:mb-2 tw:text-[.78rem] tw:font-semibold tw:uppercase tw:tracking-[.06em] tw:text-muted";
+const HEADING = "tw:m-0 tw:mt-7 tw:mb-2 tw:text-[.78rem] tw:font-semibold tw:text-muted";
 const FIX = [
   "aa-ag-finding tw:grid tw:grid-cols-[26px_minmax(0,1fr)_auto] tw:gap-x-3 tw:gap-y-1 tw:py-3",
   "tw:border-t tw:border-line tw:first:border-t-0",
 ].join(" ");
-const FIX_NUMBER = [
-  "tw:grid tw:place-items-center tw:w-[22px] tw:h-[22px] tw:mt-[1px] tw:rounded-full tw:bg-accent-soft",
-  "tw:text-accent-deep tw:[font:600_.74rem/1_var(--mono)] tw:[.aa-warn_&]:bg-warn-soft tw:[.aa-warn_&]:text-warn",
-].join(" ");
+const FIX_NUMBER = ["tw:w-[22px]", "tw:text-muted tw:[font:600_1rem/1.45_var(--sans)] tw:[.aa-warn_&]:text-warn"].join(
+  " ",
+);
 const FIXES = "tw:m-0 tw:py-1 tw:px-4 tw:list-none tw:rounded-xl tw:border tw:border-line tw:bg-surface";
 const OPEN = [
   "aa-ag-open tw:inline-flex tw:items-center tw:gap-1 tw:self-start tw:p-0 tw:border-0 tw:[background:none]",

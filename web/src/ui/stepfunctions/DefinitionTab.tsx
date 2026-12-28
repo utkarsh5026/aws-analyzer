@@ -40,7 +40,7 @@ const STATE = [
   "aa-sfn-def-state tw:flex tw:items-center tw:gap-2 tw:w-full tw:py-1.5 tw:pr-2 tw:border-0 tw:rounded-md",
   "tw:bg-transparent tw:text-ink tw:text-left tw:cursor-pointer tw:hover:bg-paper-2 tw:[&.aa-on]:bg-accent-soft",
 ].join(" ");
-const EDITOR = "aa-sfn-def-text tw:border tw:border-line tw:rounded-[10px] tw:overflow-hidden tw:bg-surface";
+const EDITOR = "aa-sfn-def-text tw:border tw:border-line tw:rounded-lg tw:overflow-hidden tw:bg-surface";
 const LINK = [
   "tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent tw:cursor-pointer tw:font-mono tw:text-[.78rem]",
   "tw:hover:underline",

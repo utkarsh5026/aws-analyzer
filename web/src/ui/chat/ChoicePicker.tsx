@@ -13,7 +13,7 @@ import { useOutsidePress } from "../useOutsidePress";
 import { BOX_BUTTON, POP } from "./Popup";
 
 const PICK_LINE = [
-  "aa-pick-line tw:flex tw:items-start tw:gap-2 tw:py-[7px] tw:px-2 tw:rounded-[7px] tw:cursor-pointer",
+  "aa-pick-line tw:flex tw:items-start tw:gap-2 tw:py-[7px] tw:px-2 tw:rounded-lg tw:cursor-pointer",
   "tw:[&.aa-marked]:bg-paper-2",
 ].join(" ");
 const PICK_TEXT = "aa-pick-text tw:flex tw:flex-col tw:gap-[1px] tw:min-w-0 tw:flex-1";
@@ -24,7 +24,7 @@ const PICK_NAME = [
   "tw:[.aa-pick-line.aa-picked_&]:text-accent-deep tw:[.aa-pick-line.aa-picked_&]:font-semibold",
 ].join(" ");
 const PICK_NOTE = [
-  "aa-pick-note tw:flex-none tw:py-0 tw:px-1.5 tw:rounded-[9px] tw:bg-bad-soft tw:text-bad",
+  "aa-pick-note tw:flex-none tw:py-0 tw:px-1.5 tw:rounded-lg tw:bg-bad-soft tw:text-bad",
   "tw:text-[.7rem] tw:font-medium",
 ].join(" ");
 const PICK_ID = [
@@ -43,7 +43,7 @@ const PICK_CARET = [
 ].join(" ");
 const PICK_POP = `aa-pick-pop ${POP} tw:left-0 tw:flex tw:flex-col tw:w-[380px] tw:max-w-[calc(100vw_-_32px)] tw:overflow-hidden`;
 const PICK_SEARCH = [
-  "aa-pick-search tw:m-2 tw:py-[7px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-paper",
+  "aa-pick-search tw:m-2 tw:py-[7px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper",
   "tw:text-ink tw:text-[.88rem] tw:[.aa-chat_&:focus-visible]:[outline:none]",
   "tw:[.aa-chat_&:focus-visible]:border-accent",
 ].join(" ");

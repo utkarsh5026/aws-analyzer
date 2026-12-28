@@ -21,7 +21,8 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -63,7 +64,8 @@ def _ask(page: Any) -> None:
     box = page.locator("textarea").first
     box.fill(QUESTION)
     box.press("Enter")
-    page.get_by_text("What to do", exact=False).first.wait_for(timeout=READ_WITHIN_MS)
+    page.get_by_text("What to do", exact=True).first.wait_for(timeout=READ_WITHIN_MS)
+    page.get_by_text("Putting the answer together").first.wait_for(state="hidden", timeout=READ_WITHIN_MS)
 
 
 @dataclass(frozen=True)
@@ -83,9 +85,9 @@ SHOTS = (
     Shot("errors", "#/lambda_functions/@function/orders-etl?tab=errors", "text=Failed calls, and which cause",
          _show_causes),
     Shot("watch", "#/watch", ".aa-watch-tile.aa-is-bad"),
-    Shot("agent", "#/agent", "textarea", _ask),
     Shot("rds", "#/rds/databases", "text=Runs out next"),
     Shot("iam", "#/iam/roles", "text=Who can get in"),
+    Shot("agent", "#/agent", "textarea", _ask),
 )
 
 
@@ -142,6 +144,34 @@ def photograph(shots: list[Shot], port: int, out: Path) -> None:
         browser.close()
 
 
+@contextmanager
+def serving(*, allow_uploads: bool = False) -> Iterator[tuple[int, Any]]:
+    """
+    The made-up account's page, served for as long as the pictures take: its port, and the scene behind it.
+    """
+    import uvicorn
+    from chat_shots import free_port
+
+    from aws_analyzer.server.app import create_app
+    from aws_analyzer.server.catalog import load_services
+    from aws_analyzer.server.demo import REGION, demo_account
+    from aws_analyzer.server.runner import ReportRunner, Settings
+
+    load_services()
+    with demo_account() as scene:
+        port = free_port()
+        runner = ReportRunner(Settings(region=REGION, allow_uploads=allow_uploads), views=scene.views)
+        server = uvicorn.Server(uvicorn.Config(create_app(runner, TOKEN, agent=scene.agent), port=port,
+                                               log_level="warning"))
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        while not server.started:
+            time.sleep(0.1)
+        yield port, scene
+        server.should_exit = True
+        thread.join(timeout=10)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Make the guide site's pictures of the web page.")
     parser.add_argument("names", nargs="*", choices=[[], *(shot.name for shot in SHOTS)], metavar="name",
@@ -153,31 +183,8 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as kept:
         os.environ["AWS_ANALYZER_WATCHES"] = str(Path(kept) / "watches.json")
-        serve_and_photograph(shots, args.out)
-
-
-def serve_and_photograph(shots: list[Shot], out: Path) -> None:
-    """
-    Serves the made-up account for as long as the pictures take.
-    """
-    import uvicorn
-    from chat_shots import free_port
-
-    from aws_analyzer.server.app import create_app
-    from aws_analyzer.server.demo import REGION, demo_account
-    from aws_analyzer.server.runner import ReportRunner, Settings
-
-    with demo_account() as scene:
-        port = free_port()
-        app = create_app(ReportRunner(Settings(region=REGION), views=scene.views), TOKEN, agent=scene.agent)
-        server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
-        serving = threading.Thread(target=server.run, daemon=True)
-        serving.start()
-        while not server.started:
-            time.sleep(0.1)
-        photograph(shots, port, out)
-        server.should_exit = True
-        serving.join(timeout=10)
+        with serving() as (port, _):
+            photograph(shots, port, args.out)
 
 
 if __name__ == "__main__":

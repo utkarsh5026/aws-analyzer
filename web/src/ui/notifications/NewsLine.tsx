@@ -4,7 +4,7 @@
  * under way, above them: the same line with its time running.
  */
 
-import { ArrowRight, Check, Eye, type LucideIcon, Sparkles, TriangleAlert, Undo2 } from "lucide-preact";
+import { ArrowRight, Check, Eye, type LucideIcon, MessageCircle, TriangleAlert, Undo2 } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Notification, UnderWay } from "../../api/notifications";
 import { readAgo } from "../../lib/ago";
@@ -22,7 +22,7 @@ const LINE = [
   "tw:motion-safe:[animation:aa-rise_.3s_ease_backwards] tw:[animation-delay:calc(var(--aa-step,0)*35ms)]",
 ].join(" ");
 const TILE = [
-  "aa-bell-tile tw:relative tw:w-[34px] tw:h-[34px] tw:[&_img]:w-full tw:[&_img]:h-full tw:[&_img]:rounded-[8px]",
+  "aa-bell-tile tw:relative tw:w-[34px] tw:h-[34px] tw:[&_img]:w-full tw:[&_img]:h-full tw:[&_img]:rounded-lg",
 ].join(" ");
 const MARK = [
   "aa-bell-mark tw:absolute tw:-right-1.5 tw:-bottom-1.5 tw:grid tw:place-items-center tw:w-[18px] tw:h-[18px]",
@@ -62,13 +62,13 @@ function markOf({ state, tone }: Notification): { icon: LucideIcon; went: string
   return tone === "bad" ? { icon: TriangleAlert, went: "bad" } : { icon: Check, went: "ok" };
 }
 
-/** A service's icon, or the agent's sparks, which has none of AWS's. */
+/** A service's icon, or a speech bubble for the agent, which has none of AWS's. */
 function ServiceTile({ service }: { service: string }) {
   const known = catalog.value?.services.find((each) => each.key === service);
   if (known) return <img src={`static/icons/${known.icon}.svg`} alt="" width={ICON_PX} height={ICON_PX} />;
   return (
-    <span class="tw:grid tw:place-items-center tw:w-full tw:h-full tw:rounded-[8px] tw:bg-accent-soft tw:text-accent">
-      <Icon of={Sparkles} alone size={18} />
+    <span class="tw:grid tw:place-items-center tw:w-full tw:h-full tw:rounded-lg tw:bg-accent-soft tw:text-accent">
+      <Icon of={MessageCircle} alone size={18} />
     </span>
   );
 }
@@ -123,7 +123,7 @@ export function NewsLine({ notification, now, step, onOpen }: NewsLineProps) {
           </span>
           {look ? (
             <button type="button" class={AGENT} onClick={askAgent}>
-              <Icon of={Sparkles} size={13} />
+              <Icon of={MessageCircle} size={13} />
               Ask the agent why
             </button>
           ) : null}

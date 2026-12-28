@@ -9,8 +9,8 @@ import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
 const MENU = [
-  "aa-menu tw:fixed tw:z-40 tw:min-w-[240px] tw:p-[5px] tw:border tw:border-line tw:rounded-[10px]",
-  "tw:bg-surface tw:[box-shadow:0_10px_28px_rgba(43,38,34,.16)] tw:text-[.85rem]",
+  "aa-menu tw:fixed tw:z-40 tw:min-w-[240px] tw:p-[5px] tw:border tw:border-line tw:rounded-lg",
+  "tw:bg-surface tw:[box-shadow:0_10px_28px_rgba(20,32,28,.16)] tw:text-[.85rem]",
   "tw:[:root[data-theme='dark']_&]:[box-shadow:0_10px_28px_rgba(0,0,0,.45)] tw:[&_button]:flex",
   "tw:[&_button]:items-center tw:[&_button]:gap-2.5 tw:[&_button]:w-full tw:[&_button]:py-1.5",
   "tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:rounded-md tw:[&_button]:[background:none]",

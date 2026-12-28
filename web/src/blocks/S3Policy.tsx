@@ -21,29 +21,22 @@ import type {
 
 const OPEN_GROUP_NAMES = 8;
 
-const POL_CARD = [
-  "aa-s3-pol tw:py-3.5 tw:px-4 tw:border tw:border-line tw:rounded-[10px] tw:bg-paper",
-  "tw:[&.aa-tone-warn]:border-l-3 tw:[&.aa-tone-warn]:border-l-warn",
-  "tw:[&.aa-tone-bad]:border-l-3 tw:[&.aa-tone-bad]:border-l-bad",
-].join(" ");
+const POL_CARD = ["aa-s3-pol tw:py-3.5 tw:px-4 tw:border tw:border-line tw:rounded-lg tw:bg-paper"].join(" ");
 const POL_HEAD = "aa-s3-pol-head tw:flex tw:items-center tw:gap-2.5 tw:text-muted tw:text-[.8rem]";
-const POL_EFFECT = [
-  "aa-s3-pol-effect tw:py-[1px] tw:px-2.5 tw:rounded-full tw:bg-paper-2 tw:text-ink tw:font-semibold",
-  "tw:[&.aa-deny]:bg-bad-soft tw:[&.aa-deny]:text-bad",
-].join(" ");
+const POL_EFFECT = ["aa-s3-pol-effect     tw:text-ink tw:font-semibold", " tw:[&.aa-deny]:text-bad"].join(" ");
 const POL_SAY = "aa-s3-pol-say tw:mt-2 tw:mb-3.5 tw:max-w-[48rem] tw:text-[1.02rem] tw:leading-[1.5]";
 const POL_COLS = [
   "aa-s3-pol-cols tw:grid tw:gap-[18px] tw:grid-cols-1",
   "tw:min-[760px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]",
 ].join(" ");
-const POL_LABEL = "aa-s3-pol-label tw:m-0 tw:mb-1.5 tw:text-muted tw:text-[.7rem] tw:font-semibold tw:uppercase";
+const POL_LABEL = "aa-s3-pol-label tw:m-0 tw:mb-1.5 tw:text-muted tw:text-[.7rem] tw:font-semibold";
 const POL_GROUP = [
   "aa-s3-pol-group tw:mb-1.5 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:bg-paper-2 tw:text-[.85rem]",
   "tw:[&.aa-tone-warn]:bg-warn-soft tw:[&.aa-tone-bad]:bg-bad-soft",
   "tw:[&_summary]:cursor-pointer tw:[&_summary]:flex tw:[&_summary]:items-baseline tw:[&_summary]:gap-2",
 ].join(" ");
 const POL_TAG = [
-  "aa-s3-pol-tag tw:ml-auto tw:py-0 tw:px-2 tw:rounded-full tw:bg-surface tw:text-muted tw:text-[.7rem]",
+  "aa-s3-pol-tag tw:ml-auto tw:text-muted tw:text-[.7rem]",
   "tw:whitespace-nowrap tw:[.aa-tone-warn_&]:text-warn",
 ].join(" ");
 const POL_NAMES = [
@@ -60,12 +53,12 @@ const POL_QUIET = [
   "tw:[&_ul]:m-0 tw:[&_ul]:mt-1 tw:[&_ul]:pl-4 tw:[&_ul]:[overflow-wrap:anywhere]",
 ].join(" ");
 const ACC_TOOLS = "aa-s3-acc-tools tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mb-2 tw:text-muted tw:text-[.8rem]";
-const ACC_BOX = "aa-s3-acc-box tw:overflow-x-auto tw:border tw:border-line tw:rounded-[10px]";
+const ACC_BOX = "aa-s3-acc-box tw:overflow-x-auto tw:border tw:border-line tw:rounded-lg";
 const ACC_TABLE = [
   "aa-s3-acc tw:w-full tw:[border-collapse:collapse] tw:text-[.85rem]",
   "tw:[&_:is(th,td)]:py-1.5 tw:[&_:is(th,td)]:px-2.5 tw:[&_:is(th,td)]:border-t tw:[&_:is(th,td)]:border-t-line",
   "tw:[&_thead_th]:border-t-0 tw:[&_thead_th]:text-muted tw:[&_thead_th]:text-[.7rem]",
-  "tw:[&_thead_th]:font-semibold tw:[&_thead_th]:uppercase tw:[&_thead_th]:whitespace-nowrap",
+  "tw:[&_thead_th]:font-semibold tw:[&_thead_th]:whitespace-nowrap",
 ].join(" ");
 const ACC_GROUP = [
   "aa-s3-acc-group tw:bg-paper-2 tw:text-left tw:font-normal",

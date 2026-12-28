@@ -39,7 +39,7 @@ const FLOW = [
 ].join(" ");
 const NODE = [
   "aa-lx-node tw:relative tw:grid tw:grid-cols-[24px_auto] tw:justify-start tw:gap-x-2.5 tw:items-center tw:w-full",
-  "tw:text-left tw:pt-1.5 tw:pr-2.5 tw:pb-2 tw:pl-2 tw:border tw:border-line-2 tw:rounded-[9px] tw:bg-surface",
+  "tw:text-left tw:pt-1.5 tw:pr-2.5 tw:pb-2 tw:pl-2 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:text-ink tw:overflow-hidden tw:motion-safe:[transition:background-color_.3s,border-color_.3s]",
   "tw:enabled:cursor-pointer tw:enabled:hover:border-accent",
   "tw:[&.aa-idle]:border-dashed tw:[&.aa-idle]:text-muted tw:[&.aa-idle_svg]:opacity-45",

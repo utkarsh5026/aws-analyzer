@@ -44,7 +44,7 @@ const FT = [
   "tw:[:where(&).aa-ft-text]:[color:var(--ft-text)] tw:[:where(&).aa-ft-file]:[color:var(--ft-text)]",
   "tw:[.aa-s3-row_&]:w-4.5 tw:[.aa-s3-row.aa-cold_&]:opacity-55 tw:[.aa-chip_&]:-ml-0.5",
   "tw:[.aa-chip.aa-on_&]:text-inherit tw:[.aa-s3-panel-head_&]:w-7 tw:[.aa-s3-panel-head_&]:h-7",
-  "tw:[.aa-s3-panel-head_&]:flex-none tw:[.aa-s3-panel-head_&]:rounded-[7px]",
+  "tw:[.aa-s3-panel-head_&]:flex-none tw:[.aa-s3-panel-head_&]:rounded-lg",
   "tw:[.aa-s3-panel-head_&]:bg-surface tw:[.aa-s3-panel-head_&]:border",
   "tw:[.aa-s3-panel-head_&]:border-line",
 ].join(" ");

@@ -17,7 +17,7 @@ import { StyleDrawing } from "./StyleDrawing";
 
 const MENU = `aa-design-menu ${POP} tw:right-0 tw:top-[calc(100%_+_6px)] tw:w-[min(380px,calc(100vw_-_40px))] tw:p-3`;
 const STYLE = [
-  "aa-page-style tw:block tw:w-full tw:p-1 tw:pb-1.5 tw:rounded-[10px] tw:border-2 tw:border-transparent",
+  "aa-page-style tw:block tw:w-full tw:p-1 tw:pb-1.5 tw:rounded-lg tw:border-2 tw:border-transparent",
   "tw:[background:none] tw:text-ink tw:text-left tw:cursor-pointer tw:[&:is(html_*)]:[font:inherit]",
   "tw:hover:bg-paper-2 tw:aria-pressed:border-accent",
 ].join(" ");

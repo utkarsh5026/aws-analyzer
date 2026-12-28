@@ -24,11 +24,10 @@ import { CHIP, SEG } from "../look";
 import { GROUP } from "../overview/Parts";
 
 const PILL = [
-  "aa-at-pill tw:inline-block tw:py-px tw:px-2 tw:rounded-full tw:text-[.74rem] tw:font-semibold tw:whitespace-nowrap",
-  "tw:bg-paper-2 tw:text-muted tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-bad]:text-bad",
-  "tw:[&.aa-tone-warn]:bg-warn-soft tw:[&.aa-tone-warn]:text-warn tw:[&.aa-tone-live]:bg-accent-soft",
+  "aa-at-pill tw:inline-block tw:text-[.74rem] tw:font-semibold tw:whitespace-nowrap",
+  "tw:text-muted tw:[&.aa-tone-bad]:text-bad",
+  "tw:[&.aa-tone-warn]:text-warn",
   "tw:[&.aa-tone-live]:text-accent-deep tw:[&.aa-tone-ok]:text-ok",
-  "tw:[&.aa-tone-ok]:[background:color-mix(in_srgb,var(--ok)_9%,var(--surface))]",
 ].join(" ");
 const SQL_BOX = [
   "aa-at-sql tw:relative tw:m-0 tw:py-2.5 tw:pr-[84px] tw:pl-3 tw:rounded-lg tw:bg-paper tw:border tw:border-line",
@@ -37,12 +36,12 @@ const SQL_BOX = [
 ].join(" ");
 const SEARCH = [
   "aa-at-search tw:flex tw:items-center tw:gap-2 tw:flex-1 tw:min-w-[240px] tw:py-[5px] tw:px-2.5",
-  "tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface tw:text-muted",
+  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
   "tw:[&_input]:flex-1 tw:[&_input]:border-0 tw:[&_input]:bg-transparent tw:[&_input]:[font:inherit]",
   "tw:[&_input]:text-ink tw:[&_input]:outline-none tw:focus-within:border-accent",
 ].join(" ");
 const MENU = [
-  "aa-at-menu tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-ink",
+  "aa-at-menu tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-ink",
   "tw:text-[.82rem] tw:[font-family:inherit] tw:max-w-[220px] tw:cursor-pointer tw:hover:border-accent",
 ].join(" ");
 const COLUMNS_OF_QUERY = "tw:grid tw:grid-cols-[82px_84px_minmax(0,1fr)_76px_64px_56px] tw:gap-3 tw:items-center";
@@ -53,7 +52,7 @@ const QUERY_ROW = [
 ].join(" ");
 const QUERY_HEAD = [
   `${COLUMNS_OF_QUERY} tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold`,
-  "tw:uppercase tw:tracking-[.06em] tw:sticky tw:top-0 tw:z-1",
+  " tw:sticky tw:top-0 tw:z-1",
 ].join(" ");
 const NUMBER = "tw:text-right tw:[font-variant-numeric:tabular-nums] tw:whitespace-nowrap";
 
@@ -95,10 +94,9 @@ export function SqlBlock({ sql }: { sql: string }) {
 
 /** A finding beside the thing it's about: its headline, its points and its commands whole. */
 export function FindingBox({ finding }: { finding: PageFinding }) {
-  const tone = finding.level === "warn" ? "tw:bg-warn-soft tw:border-warn-ring" : "tw:bg-paper tw:border-line";
   return (
-    <div class={`aa-at-finding tw:py-2.5 tw:px-3 tw:rounded-lg tw:border tw:text-[.84rem] ${tone}`}>
-      <p class="tw:m-0 tw:font-semibold">
+    <div class="aa-at-finding tw:py-2.5 tw:border-t tw:border-t-line tw:text-[.84rem]">
+      <p class={`tw:m-0 tw:font-semibold${finding.level === "warn" ? " tw:text-warn" : ""}`}>
         <Prose parts={finding.headline} shortCli />
       </p>
       {finding.points.map((point, index) => (

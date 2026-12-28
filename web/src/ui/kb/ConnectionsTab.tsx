@@ -35,7 +35,7 @@ const STORE_BOX = [
   "tw:bg-[color-mix(in_srgb,var(--accent)_7%,var(--surface))] tw:motion-safe:[transition:opacity_.18s]",
 ].join(" ");
 const INDEX_BOX =
-  "tw:mx-2.5 tw:mb-2.5 tw:max-[1380px]:mx-1.5 tw:max-[1380px]:mb-1.5 tw:border tw:border-line-2 tw:rounded-[9px] tw:bg-surface tw:overflow-hidden";
+  "tw:mx-2.5 tw:mb-2.5 tw:max-[1380px]:mx-1.5 tw:max-[1380px]:mb-1.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:overflow-hidden";
 const FIELD = [
   "aa-cx-field tw:block tw:w-full tw:text-left tw:border-0 tw:border-t tw:border-line tw:bg-transparent tw:py-2",
   "tw:px-3 tw:text-ink tw:font-sans tw:text-[.82rem] tw:cursor-pointer tw:[&_code]:[font:600_.78rem_var(--mono)]",

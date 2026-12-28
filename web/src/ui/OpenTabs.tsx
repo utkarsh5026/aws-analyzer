@@ -13,7 +13,7 @@ import { GHOST } from "./look";
 import { groupLabel, isPlainClick, statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
 import { useDetailsMenu } from "./useDetailsMenu";
 
-const OTAB = "aa-otab tw:flex tw:items-center tw:rounded-[7px] tw:hover:bg-paper-2 tw:[&.aa-on]:bg-paper-2";
+const OTAB = "aa-otab tw:flex tw:items-center tw:rounded-lg tw:hover:bg-paper-2 tw:[&.aa-on]:bg-paper-2";
 const OTAB_LINK = [
   "aa-otab-link tw:flex tw:flex-1 tw:items-center tw:gap-2 tw:min-w-0 tw:py-[5px] tw:px-2 tw:text-ink",
   "tw:no-underline tw:text-[.84rem] tw:[&_span:not(.aa-spin,.aa-tab-dot,.aa-tab-halo)]:overflow-hidden",
@@ -22,7 +22,7 @@ const OTAB_LINK = [
 ].join(" ");
 const OTAB_CLOSE = [
   "aa-otab-close tw:grid tw:[place-items:center] tw:w-5.5 tw:h-5.5 tw:mr-1 tw:p-0 tw:border-0",
-  "tw:rounded-[5px] tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:bg-line",
+  "tw:rounded-sm tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:bg-line",
   "tw:hover:text-ink",
 ].join(" ");
 const OPENTABS = [
@@ -35,8 +35,8 @@ const OPENTABS = [
 ].join(" ");
 const JOBS_LIST = [
   "aa-jobs-list tw:absolute tw:right-0 tw:top-[calc(100%_+_6px)] tw:z-30 tw:[&]:w-[min(520px,90vw)]",
-  "tw:m-0 tw:p-1.5 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
-  "tw:[box-shadow:0_8px_24px_rgba(43,38,34,.12)]",
+  "tw:m-0 tw:p-1.5 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
+  "tw:[box-shadow:0_8px_24px_rgba(20,32,28,.12)]",
 ].join(" ");
 const OTABS = [
   "aa-otabs tw:w-[min(380px,90vw)] tw:max-h-[min(70vh,560px)] tw:overflow-y-auto",

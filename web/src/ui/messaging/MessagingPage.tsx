@@ -52,7 +52,7 @@ import { Controls, LetThemIn, Notes, useMessagingActions, useRegionRead } from "
 
 const PERCENT = 100;
 const COUNT = [
-  "aa-mx-count tw:ml-1 tw:py-px tw:px-1.5 tw:rounded-full tw:font-mono tw:text-[.7rem] tw:font-medium",
+  "aa-mx-count tw:ml-1 tw:py-px tw:px-1.5 tw:rounded-sm tw:font-mono tw:text-[.7rem] tw:font-medium",
   "tw:bg-paper-2 tw:text-muted tw:[&.aa-bad]:bg-bad-soft tw:[&.aa-bad]:text-bad",
 ].join(" ");
 

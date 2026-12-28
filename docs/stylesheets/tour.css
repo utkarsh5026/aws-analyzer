@@ -8,7 +8,7 @@
 .aa-tour { margin: 1.2em 0 1.6em; }
 .aa-tour .tour-screen {
   position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; cursor: pointer;
-  border-radius: 10px; background: #16191f; box-shadow: var(--aa-float, 0 16px 40px rgba(0, 0, 0, .2));
+  border-radius: 12px; background: #16191f; box-shadow: 0 0 0 1px var(--aa-line-2, #c3cdc8);
 }
 .aa-tour .tour-screen::after {
   content: "▶"; position: absolute; right: 6%; bottom: 9%; width: clamp(48px, 9%, 76px); aspect-ratio: 1;
@@ -22,7 +22,7 @@
 .aa-tour .tour-controls { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .aa-tour .tour-play {
   width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; cursor: pointer;
-  background: var(--aa-accent, #c45500); color: #fff; font-size: 13px;
+  background: var(--aa-accent, #14201c); color: var(--aa-page, #fff); font-size: 13px;
 }
 .aa-tour .tour-timeline { flex: 1; display: flex; gap: 3px; height: 8px; cursor: pointer; }
 .aa-tour .tour-seg { position: relative; overflow: hidden; border-radius: 4px; background: var(--aa-line, #e4e4e1); }
@@ -30,7 +30,7 @@
 .aa-tour .tour-time { font: .72rem var(--md-code-font-family, monospace); color: var(--aa-muted, #5b5f66); min-width: 7.5em; text-align: right; }
 .aa-tour .tour-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .aa-tour .tour-chapters button {
-  border: 1px solid var(--aa-line, #e4e4e1); border-radius: 999px; padding: 3px 11px; cursor: pointer;
+  border: 1px solid var(--aa-line, #e4e4e1); border-radius: 8px; padding: 3px 11px; cursor: pointer;
   background: var(--aa-surface, #fff); color: var(--aa-muted, #5b5f66); font: .68rem var(--md-text-font-family, sans-serif);
 }
 .aa-tour .tour-chapters button.on { border-color: var(--aa-accent, #c45500); color: var(--aa-accent, #c45500); font-weight: 600; }
@@ -165,24 +165,21 @@
 .tour-stage.dark .tour-caption b { color: #16191f; background: #fce7a2; padding: 0 4px; border-radius: 3px; }
 .tour-stage.dark .tour-caption code { color: #b84f00; }
 
-/* Clips: a screenshot's own short video (tour.js's initClips), shown in the picture's place and framed like it, with
-   the selected cell's bar. With "reduce motion" the picture stays, an orange ▶ Watch it run pill starts its caption,
+/* Clips: a screenshot's own short video (tour.js's initClips), shown in the picture's place and framed like it. With "reduce motion" the picture stays, a ▶ Watch it run button starts its caption,
    and a click plays the clip there with a ✕ on its top right, fading back to the picture at the end. */
 .md-typeset .aa-clip-play {
   display: inline-flex; align-items: center; gap: .35rem; margin: 0 .55rem .2rem 0; padding: .3rem .75rem .3rem .55rem;
-  border: none; border-radius: 999px; cursor: pointer; vertical-align: .05rem;
+  border: none; border-radius: 8px; cursor: pointer; vertical-align: .05rem;
   font: 600 .64rem/1 var(--md-text-font-family, sans-serif); color: var(--aa-on-orange, #16191f);
-  background: var(--aa-orange, #ff9900); box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
-  transition: transform .2s var(--aa-ease, ease), box-shadow .2s;
+  background: var(--aa-orange, #14201c); transition: background-color .2s;
 }
 .md-typeset .aa-clip-play span { font-size: .55rem; }
 .md-typeset .aa-clip-play i { font-style: normal; font-weight: 500; opacity: .7; }
-.md-typeset .aa-clip-play:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0, 0, 0, .24); }
+.md-typeset .aa-clip-play:hover { background: var(--aa-accent-deep, #000); }
 .md-typeset figure.aa-clip-open .aa-clip-play { visibility: hidden; }
 .md-typeset .aa-clip-play:focus-visible { outline: 2px solid var(--aa-accent, #c45500); outline-offset: 3px; }
 .md-typeset figure > p.aa-clip-picture[hidden] { display: none; }
 .md-typeset .aa-tour.aa-clip { position: relative; margin: 0; transition: opacity .25s; }
-.md-typeset .aa-clip .tour-screen { border-left: 4px solid var(--aa-accent, #c45500); border-radius: 6px 14px 14px 6px; }
 .md-typeset .aa-clip.aa-clip-leaving { opacity: 0; }
 .md-typeset .aa-clip-close {
   position: absolute; top: .6rem; right: .6rem; z-index: 2; display: grid; place-items: center; width: 1.7rem;

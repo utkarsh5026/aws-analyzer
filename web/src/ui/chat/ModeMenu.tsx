@@ -7,7 +7,7 @@ import { Icon } from "../Icon";
 import { BOX_BUTTON, Popup } from "./Popup";
 
 const LINE = [
-  "aa-chat-mode tw:flex tw:items-center tw:gap-3 tw:w-full tw:py-2 tw:px-2.5 tw:border-0 tw:rounded-[9px]",
+  "aa-chat-mode tw:flex tw:items-center tw:gap-3 tw:w-full tw:py-2 tw:px-2.5 tw:border-0 tw:rounded-lg",
   "tw:[background:none] tw:font-sans tw:text-left tw:text-ink tw:cursor-pointer tw:hover:bg-paper-2",
   "tw:focus-visible:bg-paper-2",
 ].join(" ");

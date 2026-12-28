@@ -55,7 +55,7 @@ const DOT = "tw:inline-block tw:w-2 tw:h-2 tw:rounded-full tw:mr-1.5 tw:[vertica
 const TABLE = [
   "aa-ranked-table tw:w-full tw:[border-collapse:collapse] tw:text-[.9rem]",
   "tw:[&_th]:py-1.5 tw:[&_th]:px-2 tw:[&_th]:text-muted tw:[&_th]:text-[.72rem] tw:[&_th]:font-semibold",
-  "tw:[&_th]:[letter-spacing:.06em] tw:[&_th]:uppercase tw:[&_th]:text-left tw:[&_th]:border-b",
+  "tw:[&_th]:text-left tw:[&_th]:border-b",
   "tw:[&_th]:border-b-line tw:[&_td]:py-[7px] tw:[&_td]:px-2 tw:[&_td]:border-b tw:[&_td]:border-b-line",
   "tw:[&_td]:[vertical-align:middle] tw:[&_tr:last-child_td]:border-b-0 tw:[&_.aa-num]:text-right",
   "tw:[&_.aa-num]:whitespace-nowrap tw:[&_.aa-num]:[font-variant-numeric:tabular-nums]",
@@ -63,7 +63,7 @@ const TABLE = [
 ].join(" ");
 const GROUP_ROW = [
   "aa-ranked-group tw:[&_td]:pt-3.5 tw:[&_td]:text-[.78rem] tw:[&_td]:font-semibold tw:[&_td]:text-muted",
-  "tw:[&_td]:[letter-spacing:.05em] tw:[&_td]:uppercase tw:[&_td_span]:font-normal tw:[&_td_span]:normal-case",
+  "tw:[&_td_span]:font-normal tw:[&_td_span]:normal-case",
   "tw:[&_td_span]:[letter-spacing:0] tw:[&:hover]:bg-transparent",
 ].join(" ");
 const NAME = [

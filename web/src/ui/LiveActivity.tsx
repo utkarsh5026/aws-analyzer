@@ -28,11 +28,11 @@ const LIVE_ROW = [
 const LIVE_FOOT = "aa-live-foot tw:mt-2.5 tw:mx-0 tw:mb-0 tw:text-muted tw:text-[.78rem]";
 const LIVE = [
   "aa-live tw:m-0 tw:pt-3.5 tw:px-4.5 tw:pb-3 tw:border tw:border-line",
-  "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:rounded-lg tw:bg-surface",
 ].join(" ");
 const GROUP = [
   "aa-group tw:mt-6.5 tw:mx-0 tw:mb-2 tw:text-muted tw:text-[.75rem] tw:font-semibold",
-  "tw:[letter-spacing:.06em] tw:uppercase tw:[.aa-live-head_&]:m-0 tw:[.aa-live-head_&]:flex",
+  "tw:[.aa-live-head_&]:m-0 tw:[.aa-live-head_&]:flex",
   "tw:[.aa-live-head_&]:items-center tw:[.aa-live-head_&]:gap-2",
 ].join(" ");
 const LIVE_DOT = [

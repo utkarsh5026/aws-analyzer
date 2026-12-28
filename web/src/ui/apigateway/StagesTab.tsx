@@ -34,7 +34,7 @@ const GRID = [
 const OK_SOFT = "tw:[background:color-mix(in_srgb,var(--ok)_14%,var(--surface))] tw:text-ok";
 const KEY = "tw:text-muted tw:text-[.8rem] tw:font-medium";
 const MARK = "tw:inline-grid tw:place-items-center tw:w-4 tw:h-4 tw:mr-1.5 tw:align-[-3px] tw:rounded-full";
-const TAG = "tw:ml-2 tw:py-px tw:px-2 tw:rounded-full tw:text-[.72rem] tw:font-semibold tw:align-[1px]";
+const TAG = "tw:ml-2 tw:text-[.72rem] tw:font-semibold tw:align-[1px]";
 const FIELD = [
   "aa-ag-field tw:grid tw:grid-cols-[18px_minmax(0,210px)_minmax(0,1fr)] tw:gap-2.5 tw:items-baseline tw:py-1.5",
   "tw:border-t tw:border-line tw:text-[.82rem] tw:first:border-t-0",
@@ -85,7 +85,7 @@ function Grid({ tab }: { tab: Tab }) {
           <span key={stage} class="tw:border-t-0! tw:bg-paper">
             <b class="tw:font-mono tw:text-[.95rem]">{stage}</b>
             {stage === tab.api.stage ? <span class={`${TAG} tw:bg-paper-2 tw:text-muted`}>this page</span> : null}
-            <span class={`${TAG} ${count ? "tw:bg-warn-soft tw:text-warn" : OK_SOFT}`}>
+            <span class={`${TAG} ${count ? "tw:text-warn" : "tw:text-ok"}`}>
               {count ? `${count} to change` : "set up"}
             </span>
           </span>

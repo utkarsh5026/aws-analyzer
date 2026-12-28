@@ -9,8 +9,8 @@ import { Bug, CircleCheck, CircleX, Info, TriangleAlert } from "lucide-preact";
 import { lineParts } from "../lib/logText";
 
 const BADGE = [
-  "aa-level tw:inline-flex tw:items-center tw:gap-1 tw:py-px tw:pl-1 tw:pr-1.5 tw:rounded-[5px] tw:font-mono tw:text-[.66rem]",
-  "tw:leading-[1.5] tw:font-semibold tw:[letter-spacing:.03em] tw:whitespace-nowrap",
+  "aa-level tw:inline-flex tw:items-center tw:gap-1 tw:py-px tw:pl-1 tw:pr-1.5 tw:rounded-sm tw:font-mono tw:text-[.66rem]",
+  "tw:leading-[1.5] tw:font-semibold tw:whitespace-nowrap",
   "tw:text-[var(--level)] tw:bg-[color-mix(in_srgb,var(--level)_13%,transparent)]",
 ].join(" ");
 const SOLID = "tw:[&&]:bg-bad tw:[&&]:text-surface";

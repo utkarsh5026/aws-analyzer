@@ -21,8 +21,8 @@ const HANDLE = [
   "aa-an-handle tw:absolute tw:inset-y-0 tw:z-2 tw:w-7 tw:-ml-3.5 tw:cursor-ew-resize tw:touch-none tw:select-none",
   "tw:rounded-md tw:before:[content:''] tw:before:absolute tw:before:inset-y-0 tw:before:left-1/2 tw:before:w-0.5",
   "tw:before:-ml-px tw:before:bg-(--aa-handle) tw:after:[content:''] tw:after:absolute tw:after:left-1/2",
-  "tw:after:top-1/2 tw:after:w-3.5 tw:after:h-6 tw:after:-ml-[7px] tw:after:-mt-3 tw:after:rounded-[5px]",
-  "tw:after:border-2 tw:after:border-(--aa-handle) tw:after:bg-surface tw:after:shadow-[0_1px_4px_rgba(43,38,34,.18)]",
+  "tw:after:top-1/2 tw:after:w-3.5 tw:after:h-6 tw:after:-ml-[7px] tw:after:-mt-3 tw:after:rounded-sm",
+  "tw:after:border-2 tw:after:border-(--aa-handle) tw:after:bg-surface tw:after:shadow-[0_1px_4px_rgba(20,32,28,.18)]",
   "tw:motion-safe:after:[transition:scale_.15s] tw:hover:after:scale-110 tw:active:after:scale-115",
   "tw:focus-visible:[outline:2px_solid_var(--focus)]",
 ].join(" ");

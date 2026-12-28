@@ -579,7 +579,7 @@ function Sources({ kb }: { kb: ListedKb }) {
         kb.sources.map((source) => (
           <span
             key={source.id}
-            class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-[7px] tw:bg-paper-2 tw:font-mono tw:text-[.8rem]"
+            class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-lg tw:bg-paper-2 tw:font-mono tw:text-[.8rem]"
             title={source.location || undefined}
           >
             {source.kind ? `${source.name} (${source.kind})` : source.name}

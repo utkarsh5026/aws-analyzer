@@ -14,28 +14,25 @@ export const FL_STEPS = [
   "tw:text-[.78rem]",
 ].join(" ");
 export const FL_STEP = [
-  "aa-fl-step tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1 tw:px-2.5 tw:border tw:border-line",
-  "tw:rounded-full tw:bg-surface tw:text-muted tw:whitespace-nowrap",
+  "aa-fl-step tw:inline-flex tw:items-center tw:gap-1.5",
+  "tw:text-muted tw:whitespace-nowrap",
   "tw:[.aa-fl-step_+_&::before]:[content:''] tw:[.aa-fl-step_+_&::before]:w-2.5",
-  "tw:[.aa-fl-step_+_&::before]:h-[1px] tw:[.aa-fl-step_+_&::before]:-ml-[15px]",
-  "tw:[.aa-fl-step_+_&::before]:mr-[1px] tw:[.aa-fl-step_+_&::before]:bg-line-2 tw:[&_svg]:w-[13px]",
+  "tw:[.aa-fl-step_+_&::before]:h-[1px] tw:[.aa-fl-step_+_&::before]:mx-1",
+  "tw:[.aa-fl-step_+_&::before]:bg-line-2 tw:[&_svg]:w-[13px]",
   "tw:[&_svg]:h-[13px] tw:[:where(&).aa-fl-step-reading]:text-ink",
-  "tw:[:where(&).aa-fl-step-reading]:[border-color:color-mix(in_srgb,var(--accent)_55%,var(--line))]",
   "tw:[:where(&).aa-fl-step-done]:text-ink tw:[:where(&).aa-fl-step-done_svg]:text-ok",
   "tw:[&.aa-fl-step-done_svg]:[animation:aa-pop_.35s_cubic-bezier(.2,1.6,.4,1)]",
   "tw:motion-reduce:[&.aa-fl-step-done_svg]:[animation:none]",
   "tw:[:where(&).aa-fl-step-failed]:text-bad",
-  "tw:[:where(&).aa-fl-step-failed]:[border-color:color-mix(in_srgb,var(--bad)_50%,var(--line))]",
 ].join(" ");
 export const FL_LINE = [
   "aa-fl-line tw:m-0 tw:text-muted tw:text-[.88rem] tw:flex tw:flex-wrap tw:items-center",
   "tw:gap-[4px_8px] tw:[&_>_span_+_span::before]:[content:var(--char-b7)]",
   "tw:[&_>_span_+_span::before]:mr-2 tw:[&_>_span_+_span::before]:text-line-2 tw:[&.aa-bad]:text-bad",
 ].join(" ");
-export const FL_TABLE = [
-  "aa-fl-table tw:border tw:border-line tw:rounded-[14px] tw:bg-surface tw:overflow-hidden",
-  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.04),0_8px_24px_rgba(43,38,34,.04)]",
-].join(" ");
+export const FL_TABLE = ["aa-fl-table tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:overflow-hidden"].join(
+  " ",
+);
 export const FL_HEAD = [
   "aa-fl-head tw:grid tw:items-center tw:gap-3.5 tw:px-4.5",
   "tw:grid-cols-[minmax(0,1fr)_9.5em_4.6em_4.4em_4.8em_5.4em]",
@@ -62,7 +59,7 @@ export const FL_ROW = [
   "tw:[.aa-with-panel_&]:grid-cols-[minmax(0,1fr)_9.5em_4.6em_4.4em] tw:relative tw:min-h-15",
   "tw:text-[.9rem] tw:border-t tw:border-t-line tw:[transition:background_.12s] tw:first:border-t-0",
   "tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&_>_:not(.aa-fl-open)]:pointer-events-none",
+  "tw:[&_>_:not(.aa-fl-open)]:pointer-events-none",
   "tw:[&_a]:[pointer-events:auto] tw:[&_a]:relative",
   "tw:[@media(max-width:900px)]:grid-cols-[minmax(0,1fr)_auto_5.4em]",
   "tw:[@media(max-width:900px)]:[.aa-with-panel_&:is(html_*)]:grid-cols-[minmax(0,1fr)_auto_5.4em]",
@@ -81,34 +78,32 @@ export const SKEL = [
   "tw:[@media(max-width:900px)]:[.aa-with-panel_:where(&).aa-fl-c-cost]:block tw:block tw:h-2.5",
   "tw:rounded-sm tw:[justify-self:end] tw:w-[70%]",
   "tw:[&.aa-fl-c-problems]:[justify-self:start] tw:[&.aa-fl-c-problems]:w-[6.5em]",
-  "tw:[&.aa-fl-c-problems]:h-5 tw:[&.aa-fl-c-problems]:rounded-full",
+  "tw:[&.aa-fl-c-problems]:h-5 tw:[&.aa-fl-c-problems]:rounded-sm",
   "tw:[.aa-fl-who_&]:[justify-self:start] tw:[.aa-fl-who_&]:h-[11px] tw:[.aa-fl-who_&]:my-0.5",
   "tw:[.aa-fl-who_&]:mx-0",
 ].join(" ");
 export const FL_SEARCH = [
   "aa-fl-search tw:flex tw:flex-wrap tw:items-center tw:gap-2.5 tw:[&_input]:[flex:1_1_320px]",
-  "tw:[&_input]:min-w-0 tw:[&_input]:h-9.5 tw:[&_input]:py-0 tw:[&_input]:px-3 tw:[&_input]:border",
-  "tw:[&_input]:border-line-2 tw:[&:is(html_*)_input]:rounded-[10px] tw:[&_input]:bg-surface",
+  "tw:[&_input]:min-w-0 tw:[&_input]:h-9 tw:[&_input]:py-0 tw:[&_input]:px-3 tw:[&_input]:border",
+  "tw:[&_input]:border-line-2 tw:[&:is(html_*)_input]:rounded-lg tw:[&_input]:bg-surface",
   "tw:[&:is(html_*)_input]:text-ink",
 ].join(" ");
 export const FL_VIEWS = [
-  "aa-fl-views tw:[&]:p-[3px] tw:[&]:border-0 tw:[&]:rounded-[10px] tw:[&]:bg-paper-2 tw:gap-0.5",
+  "aa-fl-views tw:[&]:box-border tw:[&]:h-9 tw:[&]:items-center tw:[&]:p-[3px] tw:[&]:border-0 tw:[&]:rounded-lg tw:[&]:bg-paper-2 tw:gap-0.5",
   "tw:[&_button]:inline-flex tw:[&_button]:items-center tw:[&_button]:gap-1.5",
-  "tw:[&:is(html_*)_button]:py-[5px] tw:[&:is(html_*)_button]:px-3 tw:[&:is(html_*)_button]:rounded-lg",
+  "tw:[&:is(html_*)_button]:py-0 tw:[&:is(html_*)_button]:h-7.5 tw:[&:is(html_*)_button]:px-3 tw:[&:is(html_*)_button]:rounded-sm",
   "tw:[&:is(html_*):is(html_*)_button]:text-[.85rem] tw:[&:is(html_*):is(html_*)_button]:text-muted",
   "tw:[&:is(html_*)_button.aa-on]:bg-surface tw:[&:is(html_*)_button.aa-on]:text-ink",
-  "tw:[&_button.aa-on]:font-medium tw:[&_button.aa-on]:[box-shadow:0_1px_2px_rgba(43,38,34,.12)]",
+  "tw:[&_button.aa-on]:font-medium",
 ].join(" ");
 export const FL_STATUS = [
-  "aa-fl-status tw:inline-flex tw:items-center tw:gap-1.5 tw:pt-0.5 tw:pr-2.5 tw:pb-0.5 tw:pl-2",
-  "tw:rounded-full tw:whitespace-nowrap tw:text-[.8rem] tw:font-medium tw:text-muted tw:bg-paper-2",
-  "tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-warn]:text-warn",
-  "tw:[&.aa-tone-warn]:[background:color-mix(in_srgb,var(--warn)_12%,var(--surface))]",
+  "aa-fl-status tw:inline-flex tw:items-center tw:gap-2",
+  "tw:whitespace-nowrap tw:text-[.8rem] tw:font-medium tw:text-muted",
+  "tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-warn]:text-warn",
   "tw:[&.aa-tone-ok]:text-ok",
-  "tw:[&.aa-tone-ok]:[background:color-mix(in_srgb,var(--ok)_11%,var(--surface))]",
 ].join(" ");
 export const FL_STATUS_DOT = [
-  "aa-fl-status-dot tw:flex-none tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-line-2",
+  "aa-fl-status-dot tw:flex-none tw:w-2 tw:h-2 tw:rounded-[1.5px] tw:bg-line-2",
   "tw:[.aa-tone-bad_>_&]:bg-bad tw:[&.aa-tone-bad]:bg-bad tw:[.aa-tone-warn_>_&]:bg-warn",
   "tw:[&.aa-tone-warn]:bg-warn tw:[.aa-tone-ok_>_&]:bg-ok tw:[&.aa-tone-ok]:bg-ok",
   "tw:[.aa-tone-idle_>_&]:[background:none] tw:[.aa-tone-idle_>_&]:[border:1.5px_solid_var(--muted)]",
@@ -143,7 +138,7 @@ export const FL_ANALYZE = [
 export const FL_ANALYZE_GO = [
   "aa-fl-analyze-go tw:[.aa-fl_&]:[flex:1_1_160px] tw:[.aa-fl_&]:inline-flex tw:[.aa-fl_&]:items-center",
   "tw:[.aa-fl_&]:justify-center tw:[.aa-fl_&]:gap-2 tw:[.aa-fl_&]:h-10.5 tw:[.aa-fl_&]:border-0",
-  "tw:[.aa-fl_&]:rounded-[11px] tw:[.aa-fl_&]:bg-ink tw:[.aa-fl_&]:text-page tw:[.aa-fl_&]:font-medium",
+  "tw:[.aa-fl_&]:rounded-lg tw:[.aa-fl_&]:bg-ink tw:[.aa-fl_&]:text-page tw:[.aa-fl_&]:font-medium",
   "tw:[.aa-fl_&]:cursor-pointer tw:[.aa-fl_&]:[transition:transform_.1s,opacity_.15s]",
   "tw:[.aa-fl_&:hover]:opacity-88 tw:[.aa-fl_&:active]:[transform:translateY(1px)]",
 ].join(" ");
@@ -153,7 +148,7 @@ export const FL_FIXES = [
   "aa-fl-fixes tw:flex tw:flex-col tw:gap-1 tw:[animation:aa-fade-in_.2s_ease_both] tw:[&_h3]:m-0",
   "tw:[&_h3]:text-[.95rem] tw:[&_h3]:font-semibold tw:[&_ul]:my-0 tw:[&_ul]:-mx-2.5 tw:[&_ul]:p-0",
   "tw:[&_ul]:list-none tw:[&_li_a]:flex tw:[&_li_a]:items-start tw:[&_li_a]:gap-2.5",
-  "tw:[&_li_a]:py-[9px] tw:[&_li_a]:px-2.5 tw:[&_li_a]:rounded-[9px] tw:[&_li_a]:text-ink",
+  "tw:[&_li_a]:py-[9px] tw:[&_li_a]:px-2.5 tw:[&_li_a]:rounded-lg tw:[&_li_a]:text-ink",
   "tw:[&_li_a]:no-underline tw:[&_li_a]:text-[.88rem] tw:[&_li_a]:leading-[1.45]",
   "tw:[&_li_a:hover]:bg-paper tw:[&_li_svg]:flex-none tw:[&_li_svg]:mt-[3px] tw:[&_li_svg]:text-muted",
   "tw:motion-reduce:[animation:none]",
@@ -163,18 +158,16 @@ export const LINK_BUTTON = [
   "tw:[.aa-fl_&]:text-muted tw:[.aa-fl_&]:text-[.8rem] tw:[.aa-fl_&]:cursor-pointer",
   "tw:[.aa-fl_&:hover]:text-ink tw:[.aa-fl_&:hover]:underline",
 ].join(" ");
-export const FL_CLEAR = [
-  "aa-fl-clear tw:flex tw:items-center tw:gap-2 tw:m-0 tw:p-3 tw:rounded-[10px] tw:text-ok",
-  "tw:[background:color-mix(in_srgb,var(--ok)_10%,var(--surface))] tw:text-[.88rem]",
-].join(" ");
+export const FL_CLEAR = ["aa-fl-clear tw:flex tw:items-center tw:gap-2 tw:m-0 tw:text-ok", "tw:text-[.88rem]"].join(
+  " ",
+);
 export const FL_DEEPER = [
   "aa-fl-deeper tw:inline-flex tw:items-center tw:gap-1.5 tw:mt-2 tw:font-medium tw:text-accent tw:no-underline",
   "tw:hover:underline",
 ].join(" ");
 export const FL_PANEL = [
   "aa-fl-panel tw:sticky tw:top-3 tw:flex tw:flex-col tw:gap-4 tw:pt-4 tw:px-5.5 tw:pb-5.5 tw:border",
-  "tw:border-line tw:rounded-[14px] tw:bg-surface",
-  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.04),0_8px_24px_rgba(43,38,34,.05)]",
+  "tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[animation:aa-fade-in_.15s_ease_both] tw:[&_h2]:m-0 tw:[&_h2]:[font-style:normal]",
   "tw:[&_h2]:[font-variant-numeric:normal] tw:[&_h2]:[font-variant-caps:normal]",
   "tw:[&_h2]:[font-variant-east-asian:normal] tw:[&_h2]:[font-variant-alternates:normal]",
@@ -216,5 +209,5 @@ export const FL_AGAIN = [
 ].join(" ");
 export const FL_EMPTY = [
   "aa-fl-empty tw:m-0 tw:p-5.5 tw:text-muted tw:border tw:border-dashed tw:border-line-2",
-  "tw:rounded-[14px]",
+  "tw:rounded-lg",
 ].join(" ");

@@ -4,28 +4,28 @@
 
 :root {
   color-scheme: light;
-  --ink: #2b2622;
-  --muted: #6e655c;
-  --accent: #a85a26;
-  --accent-deep: #8a4a1f;
-  --accent-soft: #f6ece0;
-  --page: #f6f1e9;
-  --paper: #fbf7f0;
-  --paper-2: #efe7db;
-  --surface: #fffdf9;
-  --line: #e8dfd2;
-  --line-2: #e1d6c6;
-  --bad: #a3241a;
-  --bad-soft: #fcefed;
-  --warn: #94620f;
-  --ok: #2f8f7f;
-  --focus: #a85a26;
+  --ink: #14201c;
+  --muted: #58645f;
+  --accent: #14201c;
+  --accent-deep: #000000;
+  --accent-soft: #e3ebe7;
+  --page: #ffffff;
+  --paper: #f6f8f7;
+  --paper-2: #e9eeeb;
+  --surface: #ffffff;
+  --line: #dfe5e2;
+  --line-2: #c3cdc8;
+  --bad: #c5221f;
+  --bad-soft: #fdeeed;
+  --warn: #9a5b00;
+  --ok: #187a50;
+  --focus: #0a66c2;
   /* A log line's levels that --bad and --warn don't say, and the IDs in it (ui/LogLook.tsx). */
-  --level-info: #2a6592;
+  --level-info: #1f5fa8;
   --level-ok: color-mix(in srgb, var(--ok) 78%, var(--ink));
   --log-id: #74569a;
   --warn-wash: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
-  --shadow: 0 1px 2px rgba(43, 38, 34, .04);
+  --shadow: 0 0 transparent;
   --glint: color-mix(in srgb, var(--surface) 92%, transparent);
   --sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "Geist Mono Variable", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
@@ -45,25 +45,25 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #ece4d9;
-  --muted: #b3a89b;
-  --accent: #e3a56c;
-  --accent-deep: #f0bf8f;
-  --accent-soft: #3a2e23;
-  --page: #24201c;
-  --paper: #2a2520;
-  --paper-2: #36302a;
-  --surface: #2d2823;
-  --line: #433b33;
-  --line-2: #4a4239;
-  --bad: #f4b0a6;
-  --bad-soft: #3d2724;
-  --warn: #e6bf72;
-  --ok: #6cc0ad;
-  --focus: #e3a56c;
+  --ink: #e6ece9;
+  --muted: #9aa8a2;
+  --accent: #e6ece9;
+  --accent-deep: #ffffff;
+  --accent-soft: #25332e;
+  --page: #111816;
+  --paper: #151d1a;
+  --paper-2: #22302b;
+  --surface: #151d1a;
+  --line: #25312d;
+  --line-2: #394842;
+  --bad: #ff8f86;
+  --bad-soft: #3a1f1d;
+  --warn: #efbd62;
+  --ok: #6fcf9f;
+  --focus: #7fb8f5;
   --level-info: #8fc1e8;
   --log-id: #c6aeea;
-  --shadow: none;
+  --shadow: 0 0 transparent;
   --glint: color-mix(in srgb, var(--ink) 11%, transparent);
 }
 
@@ -127,8 +127,8 @@ body {
 @keyframes aa-s3-full-in { from { opacity: 0; } to { opacity: 1; } }
 
 :root {
-  --ft-bucket: #a85a26;
-  --ft-folder: #a85a26;
+  --ft-bucket: var(--accent);
+  --ft-folder: var(--accent);
   --ft-table: #2b7a70;
   --ft-sheet: #4d7a35;
   --ft-data: #94620f;
@@ -145,8 +145,8 @@ body {
 }
 
 :root[data-theme="dark"] {
-  --ft-bucket: #e3a56c;
-  --ft-folder: #e3a56c;
+  --ft-bucket: var(--accent);
+  --ft-folder: var(--accent);
   --ft-table: #6cc0ad;
   --ft-sheet: #9cc77f;
   --ft-data: #e6bf72;
@@ -195,29 +195,29 @@ body {
 }
 
 :root {
-  --code-keyword: #a34a17;
-  --code-function: #2d5f8b;
-  --code-string: #2b7a5e;
-  --code-number: #8c5a0a;
-  --code-comment: #8a8075;
-  --code-type: #8a4f7d;
-  --code-property: #5a6b7a;
-  --code-meta: #a5475b;
-  --code-operator: #7d7166;
-  --code-found: #f6dc9b;
+  --code-keyword: #8a2b6b;
+  --code-function: #1f5fa8;
+  --code-string: #187a50;
+  --code-number: #9a5b00;
+  --code-comment: #74807b;
+  --code-type: #6a4a9c;
+  --code-property: #4a5a63;
+  --code-meta: #b02a4a;
+  --code-operator: #5f6b66;
+  --code-found: #fbe38e;
 }
 
 :root[data-theme="dark"] {
-  --code-keyword: #f0a868;
+  --code-keyword: #e79ccb;
   --code-function: #8ec1ea;
-  --code-string: #6cc0ad;
-  --code-number: #e6bf72;
-  --code-comment: #948a7f;
-  --code-type: #d9a6cc;
+  --code-string: #7fd3a8;
+  --code-number: #efbd62;
+  --code-comment: #84928c;
+  --code-type: #c6aeea;
   --code-property: #b4c2cf;
-  --code-meta: #ee9aa9;
-  --code-operator: #a99e92;
-  --code-found: #6b5523;
+  --code-meta: #ff9db0;
+  --code-operator: #9aa8a2;
+  --code-found: #5c4d1c;
 }
 
 .aa-cm :is(.tok-keyword, .tok-bool, .tok-atom), .aa-code-lines :is(.tok-keyword, .tok-bool, .tok-atom) {

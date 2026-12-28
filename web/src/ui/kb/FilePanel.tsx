@@ -41,8 +41,8 @@ const RUN_FACTS = [
 ].join(" ");
 const KB_ATTRIBUTES = [
   "aa-kb-attributes tw:w-full tw:[border-collapse:collapse] tw:text-[.82rem] tw:[&_th]:text-left",
-  "tw:[&_th]:text-muted tw:[&_th]:text-[.7rem] tw:[&_th]:font-semibold tw:[&_th]:[letter-spacing:.05em]",
-  "tw:[&_th]:uppercase tw:[&_:is(th,td)]:py-1 tw:[&_:is(th,td)]:px-2 tw:[&_:is(th,td)]:border-b",
+  "tw:[&_th]:text-muted tw:[&_th]:text-[.7rem] tw:[&_th]:font-semibold",
+  "tw:[&_:is(th,td)]:py-1 tw:[&_:is(th,td)]:px-2 tw:[&_:is(th,td)]:border-b",
   "tw:[&_:is(th,td)]:border-b-line",
 ].join(" ");
 const KB_RAW = [
@@ -56,7 +56,6 @@ const KB_PASSAGES = [
   "tw:[&_ol]:flex tw:[&_ol]:flex-col tw:[&_ol]:gap-1.5 tw:[&_ol]:mt-1.5 tw:[&_ol]:mx-0 tw:[&_ol]:mb-0",
   "tw:[&_ol]:p-0 tw:[&_ol]:list-none tw:[&_li]:flex tw:[&_li]:flex-col tw:[&_li]:gap-0.5",
   "tw:[&_li]:py-1.5 tw:[&_li]:px-2 tw:[&_li]:rounded-md tw:[&_li]:bg-surface tw:[&_li]:text-[.8rem]",
-  "tw:[&_li.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
 ].join(" ");
 const KB_PASSAGE_TEXT = [
   "aa-kb-passage-text tw:[display:-webkit-box] tw:[-webkit-line-clamp:4]",
@@ -73,15 +72,11 @@ const KB_PANEL = [
   "aa-kb-panel tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-1.5 tw:[&_h3]:text-[.9rem]",
   "tw:[&_h3]:font-semibold tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:sticky tw:top-3 tw:max-h-[calc(100vh-24px)]",
   "tw:overflow-auto tw:py-4 tw:px-4.5 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
-  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.04),0_8px_24px_rgba(43,38,34,.05)]",
   "tw:[&_.aa-run-panel-head]:flex tw:[&_.aa-run-panel-head]:flex-wrap tw:[&_.aa-run-panel-head]:items-center",
   "tw:[&_.aa-run-panel-head]:gap-2 tw:[&_.aa-run-panel-nav]:ml-auto tw:[&_.aa-run-panel-nav]:flex",
   "tw:[&_.aa-run-panel-nav]:gap-1.5",
 ].join(" ");
-const RUN_ERROR = [
-  "aa-run-error tw:m-0 tw:py-1.5 tw:px-2.5 tw:border-l-3 tw:border-l-bad tw:bg-bad-soft tw:text-bad",
-  "tw:text-[.86rem]",
-].join(" ");
+const RUN_ERROR = ["aa-run-error tw:m-0 tw:text-bad", "tw:text-[.86rem]"].join(" ");
 const KB_PANEL_BODY = [
   "aa-kb-panel-body tw:flex tw:flex-col tw:gap-3.5 tw:[&_section]:flex tw:[&_section]:flex-col",
   "tw:[&_section]:gap-1.5",

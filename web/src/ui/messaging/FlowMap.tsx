@@ -42,18 +42,13 @@ const NODE = [
   "tw:[&.aa-here]:opacity-100 tw:[&.aa-here]:[box-shadow:0_0_0_2px_var(--accent)]",
 ].join(" ");
 const NODE_TITLE = "tw:flex tw:items-baseline tw:gap-1.5 tw:min-w-0 tw:whitespace-nowrap";
-const NODE_KIND = [
-  "tw:flex-none tw:text-[.6rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.07em] tw:text-muted",
-].join(" ");
+const NODE_KIND = ["tw:flex-none tw:text-[.6rem] tw:font-semibold tw:text-muted"].join(" ");
 const NODE_NAME = "tw:font-mono tw:text-[.78rem] tw:font-medium tw:text-ink tw:overflow-hidden tw:text-ellipsis";
 const NODE_DETAIL = [
   "tw:text-muted tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis",
   "tw:[.aa-tone-bad_&]:text-bad tw:[.aa-tone-warn_&]:text-warn",
 ].join(" ");
-const HEAD = [
-  "aa-mx-head tw:absolute tw:top-0 tw:text-[.66rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.08em]",
-  "tw:text-muted",
-].join(" ");
+const HEAD = ["aa-mx-head tw:absolute tw:top-0 tw:text-[.66rem] tw:font-semibold", "tw:text-muted"].join(" ");
 const WIRE = "aa-mx-wire tw:fill-none";
 const WIRE_LOOKS: Record<string, string> = {
   "": "tw:stroke-[color-mix(in_srgb,var(--accent)_55%,var(--line))] tw:[stroke-dasharray:5_7]",

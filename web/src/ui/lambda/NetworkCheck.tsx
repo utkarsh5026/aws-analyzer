@@ -27,7 +27,7 @@ const STATE_WORDS: Record<SubnetPath["state"], string> = {
 };
 
 const BOX = [
-  "aa-net tw:flex tw:flex-col tw:gap-2.5 tw:mt-1 tw:mb-3 tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-[10px]",
+  "aa-net tw:flex tw:flex-col tw:gap-2.5 tw:mt-1 tw:mb-3 tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-lg",
   "tw:bg-paper",
 ].join(" ");
 const HEAD = [
@@ -47,7 +47,7 @@ const COMMAND = [
 ].join(" ");
 const COMMAND_TEXT = "tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowrap tw:font-mono tw:text-[.76rem]";
 const SERVICES = "aa-net-services tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-[.82rem] tw:text-muted";
-const SERVICE = "tw:py-px tw:px-2 tw:rounded-full tw:font-mono tw:text-[.74rem] tw:bg-paper-2 tw:text-ink";
+const SERVICE = "tw:py-px tw:px-2 tw:rounded-sm tw:font-mono tw:text-[.74rem] tw:bg-paper-2 tw:text-ink";
 
 function Command({ text }: { text: string }) {
   if (!text) return null;

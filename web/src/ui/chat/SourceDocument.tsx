@@ -35,7 +35,7 @@ const DOCUMENT = [
 ].join(" ");
 const BAR = "tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-1.5";
 const STEP = [
-  "aa-chat-document-step tw:grid tw:place-items-center tw:min-w-6 tw:h-6 tw:p-0 tw:border-0 tw:rounded-[5px]",
+  "aa-chat-document-step tw:grid tw:place-items-center tw:min-w-6 tw:h-6 tw:p-0 tw:border-0 tw:rounded-sm",
   "tw:bg-paper-2 tw:text-accent-deep tw:font-mono tw:text-[.74rem] tw:cursor-pointer tw:hover:bg-accent-soft",
   "tw:[&.aa-on]:bg-accent tw:[&.aa-on]:text-surface",
 ].join(" ");

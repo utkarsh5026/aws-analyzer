@@ -16,9 +16,7 @@ const NIM_PX = 82;
 
 const TOP = [
   "aa-bell-nim tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:gap-x-4 tw:items-center tw:pt-5 tw:pb-4 tw:px-5",
-  "tw:rounded-t-[14px] tw:[background:linear-gradient(160deg,var(--accent-soft),var(--surface)_75%)]",
-  "tw:[&.aa-tone-bad]:[background:linear-gradient(160deg,var(--bad-soft),var(--surface)_75%)]",
-  "tw:[&.aa-tone-ok]:[background:linear-gradient(160deg,color-mix(in_srgb,var(--ok)_13%,var(--surface)),var(--surface)_75%)]",
+  "tw:border-b tw:border-b-line",
 ].join(" ");
 const HEADLINE = "aa-bell-headline tw:m-0 tw:text-[1.14rem] tw:font-semibold tw:leading-snug";
 const DETAIL = "aa-bell-detail tw:mt-1 tw:mb-0 tw:text-muted tw:text-[.86rem] tw:leading-normal";

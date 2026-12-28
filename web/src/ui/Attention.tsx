@@ -27,7 +27,7 @@ import { RegionTag } from "./RegionPicker";
 const TARGETS = [
   "aa-targets tw:flex tw:flex-wrap tw:gap-1.5 tw:mt-[5px] tw:[&_:is(a,code)]:py-0",
   "tw:[&_:is(a,code)]:px-2 tw:[&_:is(a,code)]:border tw:[&_:is(a,code)]:border-line-2",
-  "tw:[&:is(html_*)_:is(a,code)]:rounded-full tw:[&_:is(a,code)]:text-ink",
+  "tw:[&:is(html_*)_:is(a,code)]:rounded-sm tw:[&_:is(a,code)]:text-ink",
   "tw:[&_:is(a,code)]:no-underline tw:[&_:is(a,code)]:[font:.8rem/1.7_var(--mono)]",
   "tw:[&_a:hover]:border-accent tw:[&_a:hover]:text-accent",
 ].join(" ");
@@ -38,9 +38,8 @@ const CONCERN = [
   "tw:[.aa-concerns-small_&]:py-[7px] tw:[.aa-concerns-small_&]:px-0",
 ].join(" ");
 const MINI_CARDS = [
-  "aa-mini-cards tw:flex tw:flex-wrap tw:gap-2 tw:mt-3 tw:mx-0 tw:mb-0 tw:[&_div]:py-1.5",
-  "tw:[&_div]:px-3 tw:[&_div]:border tw:[&_div]:border-line tw:[&:is(html_*)_div]:rounded-[9px]",
-  "tw:[&_div]:bg-paper tw:[&_dt]:text-muted tw:[&_dt]:text-[.72rem] tw:[&_dd]:m-0",
+  "aa-mini-cards tw:flex tw:flex-wrap tw:gap-x-8 tw:gap-y-2 tw:mt-3 tw:mx-0 tw:mb-0",
+  "tw:[&_dt]:text-muted tw:[&_dt]:text-[.78rem] tw:[&_dd]:m-0",
   "tw:[&_dd]:font-semibold tw:[&_.aa-tone-warn_dd]:text-warn tw:[&_.aa-tone-bad_dd]:text-bad",
   "tw:[&_.aa-tone-ok_dd]:text-ok",
 ].join(" ");
@@ -55,19 +54,13 @@ const ATTENTION_META = [
 ].join(" ");
 const ATTENTION = [
   "aa-attention tw:max-w-[60rem] tw:mt-0 tw:mx-0 tw:mb-2 tw:pt-4 tw:px-5 tw:pb-3 tw:border",
-  "tw:border-line tw:rounded-[13px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
-  "tw:[&.aa-worst-bad]:border-l-3 tw:[&.aa-worst-bad]:border-l-bad tw:[&.aa-worst-warn]:border-l-3",
-  "tw:[&.aa-worst-warn]:border-l-warn",
+  "tw:border-line tw:rounded-lg tw:bg-surface",
 ].join(" ");
 const ATTENTION_HEAD = [
   "aa-attention-head tw:flex tw:flex-wrap tw:items-baseline tw:gap-[4px_14px] tw:[&_h2]:m-0",
   "tw:[&_h2]:text-[1.08rem] tw:[&_h2]:font-semibold",
 ].join(" ");
-const VERDICT = [
-  "aa-verdict tw:mt-3 tw:mx-0 tw:mb-0 tw:py-2 tw:px-3 tw:border tw:border-line-2 tw:rounded-[9px]",
-  "tw:font-semibold tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-warn]:border-warn",
-  "tw:[&.aa-tone-ok]:border-ok",
-].join(" ");
+const VERDICT = ["aa-verdict tw:mt-3 tw:mx-0 tw:mb-0", "tw:font-semibold"].join(" ");
 const CHECKED_LINE = [
   "aa-checked-line tw:grid tw:grid-cols-[20px_minmax(0,1fr)] tw:gap-[0_10px] tw:items-center tw:py-1.5",
   "tw:px-2 tw:rounded-lg tw:text-ink tw:no-underline tw:text-[.9rem] tw:hover:bg-paper-2 tw:[&_img]:w-5",

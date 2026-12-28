@@ -36,14 +36,12 @@ type Filter = "all" | FindingLevel;
 
 const B_CALLOUTS = "aa-b-findings aa-b-callouts tw:[&_>_ul]:m-0 tw:[&_>_ul]:p-0 tw:[&_>_ul]:list-none";
 const B_CALLOUT = [
-  "aa-b-finding aa-b-callout tw:flex tw:gap-3.5 tw:py-3.5 tw:pr-4 tw:pl-3.5 tw:border tw:rounded-xl",
-  "tw:[&+&]:mt-2.5 tw:[&:is(html_*)_p]:m-0 tw:[&.aa-b-warn]:bg-warn-soft tw:[&.aa-b-warn]:border-warn-ring",
-  "tw:[&.aa-b-info]:bg-surface tw:[&.aa-b-info]:border-line",
+  "aa-b-finding aa-b-callout tw:flex tw:gap-3.5 tw:py-3.5 tw:border-t tw:border-t-line",
+  "tw:[&:is(html_*)_p]:m-0",
 ].join(" ");
 const B_BADGE = [
-  "aa-b-finding-badge tw:grid tw:place-items-center tw:flex-none tw:w-7 tw:h-7 tw:rounded-lg",
-  "tw:[.aa-b-warn_&]:text-warn tw:[.aa-b-warn_&]:bg-surface tw:[.aa-b-warn_&]:shadow-[inset_0_0_0_1px_var(--warn-ring)]",
-  "tw:[.aa-b-info_&]:text-muted tw:[.aa-b-info_&]:bg-paper-2",
+  "aa-b-finding-badge tw:grid tw:place-items-center tw:flex-none tw:w-5 tw:h-7",
+  "tw:[.aa-b-warn_&]:text-warn tw:[.aa-b-info_&]:text-muted",
 ].join(" ");
 const B_HEAD_ROW = "aa-b-finding-top tw:flex tw:items-start tw:gap-2.5 tw:min-h-7";
 const B_HEAD = [
@@ -51,10 +49,9 @@ const B_HEAD = [
   "tw:[letter-spacing:-.005em] tw:pt-[3px]",
 ].join(" ");
 const B_IMPACT = [
-  "aa-b-impact tw:flex-none tw:font-mono tw:text-[.76rem] tw:font-medium tw:leading-none tw:py-[5px] tw:px-2",
-  "tw:rounded-md tw:whitespace-nowrap tw:[font-variant-numeric:tabular-nums] tw:mt-0.5",
-  "tw:[.aa-b-warn_&]:text-warn tw:[.aa-b-warn_&]:bg-surface tw:[.aa-b-warn_&]:shadow-[inset_0_0_0_1px_var(--warn-ring)]",
-  "tw:[.aa-b-info_&]:text-muted tw:[.aa-b-info_&]:bg-paper-2",
+  "aa-b-impact tw:flex-none tw:font-mono tw:text-[.76rem] tw:font-medium tw:leading-none tw:py-[5px]",
+  "tw:whitespace-nowrap tw:[font-variant-numeric:tabular-nums] tw:mt-0.5",
+  "tw:[.aa-b-warn_&]:text-warn tw:[.aa-b-info_&]:text-muted",
 ].join(" ");
 const B_POINTS = [
   "aa-b-points tw:[&:is(html_*)]:mt-1 tw:[&:is(html_*)]:mx-0 tw:[&:is(html_*)]:mb-0 tw:pl-4.5",
@@ -73,7 +70,7 @@ const B_COMMAND_TEXT = [
 ].join(" ");
 const B_ACTIONS = "aa-b-finding-actions tw:flex tw:flex-wrap tw:gap-1.5 tw:mt-3";
 const B_RUN = [
-  "aa-b-run tw:inline-flex tw:items-center tw:gap-1.5 tw:h-7 tw:px-2.5 tw:border tw:rounded-[7px]",
+  "aa-b-run tw:inline-flex tw:items-center tw:gap-1.5 tw:h-7 tw:px-2.5 tw:border tw:rounded-lg",
   "tw:font-sans tw:text-[.8rem] tw:font-medium tw:leading-none tw:cursor-pointer tw:whitespace-nowrap",
   "tw:border-line-2 tw:bg-surface tw:text-accent-deep tw:shadow-[0_1px_1px_rgba(0,0,0,.04)]",
   "tw:hover:border-accent tw:hover:bg-accent-soft tw:active:translate-y-[.5px]",
@@ -81,9 +78,9 @@ const B_RUN = [
 ].join(" ");
 const B_LIST = "aa-b-findings aa-b-findings-list";
 const B_TOOLS = "aa-b-findings-tools tw:flex tw:items-center tw:gap-3 tw:mb-2.5";
-const B_FILTERS = "aa-b-filters tw:inline-flex tw:m-0 tw:p-[3px] tw:gap-0.5 tw:border-0 tw:rounded-[9px] tw:bg-paper-2";
+const B_FILTERS = "aa-b-filters tw:inline-flex tw:m-0 tw:p-[3px] tw:gap-0.5 tw:border-0 tw:rounded-lg tw:bg-paper-2";
 const B_FILTER = [
-  "aa-b-filter tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1 tw:px-2.5 tw:border-0 tw:rounded-[7px]",
+  "aa-b-filter tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1 tw:px-2.5 tw:border-0 tw:rounded-lg",
   "tw:bg-transparent tw:font-sans tw:text-[.8rem] tw:font-medium tw:text-muted tw:cursor-pointer",
   "tw:hover:text-ink tw:aria-pressed:bg-surface tw:aria-pressed:text-ink",
   "tw:aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,.08)]",

@@ -39,8 +39,8 @@ A job that ran out of GPU memory: what it went through, where it broke, and what
 
 *Pipelines* draws a run as its steps, the failed one in red, and links to the training job behind it. It has the command that carries on from the failed step.
 
-![The Pipelines tab: the verdict that churn-pipeline failed twice in a row at TrainModel; the three pipelines with their last runs as squares; the run drawn as a graph of steps, TrainModel red and the four after it never run; and beside it the error, a link to its log and the retry command](../images/browser-sagemaker-pipelines-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![The Pipelines tab: the verdict that churn-pipeline failed twice in a row at TrainModel; the three pipelines with their last runs as squares; the run drawn as a graph of steps, TrainModel red and the four after it never run; and beside it the error, a link to its log and the retry command](../images/browser-sagemaker-pipelines-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The Pipelines tab: the verdict that churn-pipeline failed twice in a row at TrainModel; the three pipelines with their last runs as squares; the run drawn as a graph of steps, TrainModel red and the four after it never run; and beside it the error, a link to its log and the retry command](../images/browser-sagemaker-pipelines-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The Pipelines tab: the verdict that churn-pipeline failed twice in a row at TrainModel; the three pipelines with their last runs as squares; the run drawn as a graph of steps, TrainModel red and the four after it never run; and beside it the error, a link to its log and the retry command](../images/browser-sagemaker-pipelines-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
 
 `churn-pipeline` stopped at `TrainModel`, so four steps never ran.
 { .muted }
@@ -56,8 +56,8 @@ A job that ran out of GPU memory: what it went through, where it broke, and what
 On SageMaker, *This machine* watches the notebook the page runs on, so you see what's slow, full or forgotten while it happens.
 { .gist }
 
-![This machine, the first tab of SageMaker's page: the verdict that the disk is 88% full and the GPU paid $1.52 an hour for is idle, with Free 6.3 GB and See the cheaper instance; a strip of CPU, memory, GPU, disk, three kernels and the cost so far; the last 10 minutes as a chart; and beside it what fills the disk](../images/browser-machine-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![This machine, the first tab of SageMaker's page: the verdict that the disk is 88% full and the GPU paid $1.52 an hour for is idle, with Free 6.3 GB and See the cheaper instance; a strip of CPU, memory, GPU, disk, three kernels and the cost so far; the last 10 minutes as a chart; and beside it what fills the disk](../images/browser-machine-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![This machine, the first tab of SageMaker's page: the verdict that the disk is 88% full and the GPU paid $1.52 an hour for is idle, with Free 6.3 GB and See the cheaper instance; a strip of CPU, memory, GPU, disk, three kernels and the cost so far; the last 10 minutes as a chart; and beside it what fills the disk](../images/browser-machine-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![This machine, the first tab of SageMaker's page: the verdict that the disk is 88% full and the GPU paid $1.52 an hour for is idle, with Free 6.3 GB and See the cheaper instance; a strip of CPU, memory, GPU, disk, three kernels and the cost so far; the last 10 minutes as a chart; and beside it what fills the disk](../images/browser-machine-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
 
 *This machine* on demo data: a Studio space with a nearly full disk, an idle GPU and a kernel nobody has touched in three hours.
 { .muted }

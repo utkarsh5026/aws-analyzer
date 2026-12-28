@@ -27,8 +27,8 @@ const DEST_INPUT = [
 ].join(" ");
 const DEST_LIST = [
   "aa-ar-suggestions tw:absolute tw:left-0 tw:right-0 tw:top-[calc(100%_+_4px)] tw:z-20 tw:m-0 tw:p-1",
-  "tw:max-h-[240px] tw:overflow-auto tw:border tw:border-line-2 tw:rounded-[9px] tw:bg-surface",
-  "tw:[box-shadow:0_10px_28px_rgba(43,38,34,.16)] tw:[&_button]:flex tw:[&_button]:items-center tw:[&_button]:gap-2",
+  "tw:max-h-[240px] tw:overflow-auto tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
+  "tw:[box-shadow:0_10px_28px_rgba(20,32,28,.16)] tw:[&_button]:flex tw:[&_button]:items-center tw:[&_button]:gap-2",
   "tw:[&_button]:w-full tw:[&_button]:py-1.5 tw:[&_button]:px-2 tw:[&_button]:border-0 tw:[&_button]:rounded-md",
   "tw:[&_button]:[background:none] tw:[&_button]:text-ink tw:[&_button]:text-left tw:[&_button]:cursor-pointer",
   "tw:[&_button]:[font:.83rem_var(--mono)] tw:[&_button:hover]:bg-paper",

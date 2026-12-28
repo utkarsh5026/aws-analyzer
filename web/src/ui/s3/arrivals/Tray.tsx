@@ -19,7 +19,7 @@ const TRAY = [
 ].join(" ");
 const CARD = [
   "aa-tray-card tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:overflow-hidden",
-  "tw:[box-shadow:0_12px_34px_rgba(43,38,34,.18)] tw:[animation:aa-notice-in_.18s_ease-out]",
+  "tw:[box-shadow:0_12px_34px_rgba(20,32,28,.18)] tw:[animation:aa-notice-in_.18s_ease-out]",
   "tw:motion-reduce:[animation:none]",
 ].join(" ");
 const METER = [

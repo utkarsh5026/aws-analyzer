@@ -69,12 +69,12 @@ const CHIP_WORDS: Record<string, string> = {
 
 const SEARCH = [
   "aa-ag-search tw:flex tw:items-center tw:gap-2 tw:flex-1 tw:min-w-[260px] tw:py-[5px] tw:px-2.5",
-  "tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface tw:text-muted",
+  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
   "tw:[&_input]:flex-1 tw:[&_input]:border-0 tw:[&_input]:bg-transparent tw:[&_input]:[font:inherit]",
   "tw:[&_input]:text-ink tw:[&_input]:outline-none tw:focus-within:border-accent",
 ].join(" ");
 const MENU = [
-  "aa-ag-menu tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-ink",
+  "aa-ag-menu tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-ink",
   "tw:text-[.82rem] tw:[font-family:inherit] tw:max-w-[220px] tw:cursor-pointer tw:hover:border-accent",
 ].join(" ");
 const BAR = [
@@ -90,10 +90,9 @@ const ROW = [
   "tw:bg-transparent tw:text-left tw:text-ink tw:text-[.82rem] tw:[font:inherit] tw:cursor-pointer",
   "tw:hover:bg-paper tw:[&.aa-on]:bg-accent-soft",
 ].join(" ");
-const HEAD = [
-  `${COLUMNS_OF_ROW} tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold`,
-  "tw:uppercase tw:tracking-[.06em]",
-].join(" ");
+const HEAD = [`${COLUMNS_OF_ROW} tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold`].join(
+  " ",
+);
 const LATENCY = [
   "aa-ag-took tw:relative tw:h-1.5 tw:mr-[54px] tw:rounded-[3px] tw:bg-paper-2",
   "tw:[&>i]:absolute tw:[&>i]:inset-y-0 tw:[&>i]:left-0 tw:[&>i]:rounded-[3px] tw:[&>i]:bg-accent",
@@ -312,8 +311,7 @@ function CallDetail({ call, command }: { call: ListedCall; command: string }) {
       <div class="tw:flex tw:flex-wrap tw:gap-2 tw:mt-4">
         {call.function && call.lambda_request ? (
           <a class={BUTTON} href={lambdaRunRoute(call.function, call.lambda_request)}>
-            Open the Lambda run
-            <Icon of={ExternalLink} size={13} />
+            Open the Lambda run <Icon of={ExternalLink} size={13} />
           </a>
         ) : null}
         {call.request_id ? <CopyButton text={call.request_id} label="Copy ID" /> : null}

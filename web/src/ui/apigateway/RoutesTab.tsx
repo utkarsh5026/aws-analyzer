@@ -34,7 +34,7 @@ const INDENT = 20;
 
 const LINE = [
   "aa-ag-route tw:grid tw:grid-cols-[64px_minmax(0,1fr)_18px_minmax(0,1fr)_auto_16px] tw:gap-3 tw:items-center",
-  "tw:w-full tw:my-1.5 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:text-left",
+  "tw:w-full tw:my-1.5 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:text-left",
   "tw:text-ink tw:[font:inherit] tw:cursor-pointer tw:hover:border-line-2 tw:hover:bg-paper",
   "tw:[&.aa-bad]:[background:color-mix(in_srgb,var(--bad)_5%,var(--surface))]",
   "tw:aria-expanded:rounded-b-none tw:aria-expanded:mb-0",
@@ -44,10 +44,10 @@ const METHOD = [
   "aa-ag-method tw:justify-self-start tw:py-px tw:px-2 tw:rounded-md tw:font-mono tw:text-[.72rem] tw:font-semibold",
   "tw:bg-paper-2 tw:text-muted",
 ].join(" ");
-const BADGE = "tw:grid tw:place-items-center tw:flex-none tw:w-7 tw:h-7 tw:rounded-[7px] tw:bg-paper-2 tw:text-muted";
+const BADGE = "tw:grid tw:place-items-center tw:flex-none tw:w-7 tw:h-7 tw:rounded-lg tw:bg-paper-2 tw:text-muted";
 const LAMBDA_BADGE = "tw:[background:color-mix(in_srgb,var(--accent)_14%,var(--surface))] tw:text-accent-deep";
 const OPENED = [
-  "aa-ag-route-open tw:mb-2.5 tw:py-3.5 tw:px-4 tw:border tw:border-t-0 tw:border-line tw:rounded-b-[10px]",
+  "aa-ag-route-open tw:mb-2.5 tw:py-3.5 tw:px-4 tw:border tw:border-t-0 tw:border-line tw:rounded-b-xl",
   "tw:bg-paper tw:[&_p]:mt-0 tw:[&_p]:mb-2 tw:[&_p]:leading-normal",
 ].join(" ");
 const PATH = "tw:flex tw:items-center tw:gap-2 tw:pt-2.5 tw:pb-1 tw:font-mono tw:text-[.84rem] tw:text-muted";

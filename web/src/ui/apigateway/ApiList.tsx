@@ -93,7 +93,7 @@ const AL_ROW = [
 ].join(" ");
 const AL_META = "aa-al-meta tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:mt-1 tw:text-[.78rem] tw:text-muted";
 const AL_KIND = [
-  "aa-al-kind tw:text-[.68rem] tw:font-semibold tw:[letter-spacing:.03em] tw:py-px tw:px-1.5 tw:rounded-[5px]",
+  "aa-al-kind tw:text-[.68rem] tw:font-semibold tw:py-px tw:px-1.5 tw:rounded-sm",
   "tw:border tw:border-line-2 tw:text-ink",
 ].join(" ");
 const KIND_TONE: Record<string, string> = {
@@ -104,8 +104,8 @@ const KIND_TONE: Record<string, string> = {
 const AL_STAGE = "aa-al-stage tw:font-mono tw:text-[.72rem] tw:px-1.5 tw:rounded tw:bg-paper-2 tw:text-ink";
 const AL_WHY = "aa-al-why tw:block tw:mt-1 tw:text-[.76rem] tw:text-muted";
 const AL_BANNER = [
-  "aa-al-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5 tw:px-4.5",
-  "tw:rounded-xl tw:bg-bad-soft tw:[border:1px_solid_color-mix(in_srgb,var(--bad)_30%,transparent)]",
+  "aa-al-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5",
+  "tw:border-y tw:border-line-2",
   "tw:[&_>_svg]:text-bad tw:[&_p]:m-0 tw:[&_p]:text-[.92rem] tw:[&_p]:leading-[1.55]",
 ].join(" ");
 const AL_SPARK = "aa-al-spark tw:block tw:w-[92px] tw:h-7 tw:flex-none";

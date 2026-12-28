@@ -38,7 +38,7 @@ export const MAP_AND_PANEL = [
 
 export const CARD = [
   "aa-cx-card tw:flex tw:gap-2.5 tw:items-start tw:w-full tw:min-w-0 tw:text-left tw:py-2.5 tw:px-2.5 tw:border",
-  "tw:border-line-2 tw:rounded-[10px] tw:bg-paper tw:text-ink tw:font-sans tw:cursor-pointer",
+  "tw:border-line-2 tw:rounded-lg tw:bg-paper tw:text-ink tw:font-sans tw:cursor-pointer",
   "tw:max-[1380px]:gap-[7px] tw:max-[1380px]:px-2 tw:max-[1380px]:[&_.aa-cx-picture]:w-5 tw:max-[1380px]:[&_.aa-cx-picture]:h-5",
   "tw:motion-safe:[transition:opacity_.18s,border-color_.18s,box-shadow_.18s] tw:hover:border-accent",
   "tw:aria-pressed:border-accent",
@@ -55,7 +55,7 @@ export const TONE_TEXT: Record<string, string> = {
   ok: "tw:[&&]:text-ok",
 };
 const PANEL = [
-  "aa-cx-panel tw:sticky tw:top-[calc(var(--bar)+12px)] tw:border tw:border-line tw:rounded-[14px] tw:bg-surface",
+  "aa-cx-panel tw:sticky tw:top-[calc(var(--bar)+12px)] tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:py-4 tw:px-4.5 tw:min-w-0 tw:max-h-[calc(100vh-var(--bar)-24px)] tw:overflow-auto",
 ].join(" ");
 const FACTS = [

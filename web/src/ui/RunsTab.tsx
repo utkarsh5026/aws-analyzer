@@ -65,7 +65,7 @@ const LIVE_DOT = [
   "tw:motion-reduce:[&:is(html_*).aa-on]:[animation:none]",
 ].join(" ");
 const RUNS_SEARCH = [
-  "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
+  "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:[flex:1_1_320px] tw:min-w-0",
 ].join(" ");
 const RUN_FACTS = [
@@ -76,12 +76,9 @@ const RUN_OPEN = [
   "aa-run-open tw:flex tw:flex-col tw:gap-2.5 tw:pt-1 tw:pr-3.5 tw:pb-3.5 tw:pl-9",
   "tw:[scroll-margin-top:120px] tw:[@media(max-width:700px)]:pl-3",
 ].join(" ");
-const RUN_ERROR = [
-  "aa-run-error tw:m-0 tw:py-1.5 tw:px-2.5 tw:border-l-3 tw:border-l-bad tw:bg-bad-soft tw:text-bad",
-  "tw:text-[.86rem]",
-].join(" ");
+const RUN_ERROR = ["aa-run-error tw:m-0 tw:text-bad", "tw:text-[.86rem]"].join(" ");
 const RUN_ROW = [
-  "aa-run-row tw:[&.aa-run-new]:[box-shadow:inset_3px_0_0_var(--ok)] tw:grid",
+  "aa-run-row tw:[&.aa-run-new]:[background:color-mix(in_srgb,var(--ok)_9%,var(--surface))] tw:grid",
   "tw:grid-cols-[1em_7.2em_7.5em_5.2em_9.5em_3em_minmax(0,1fr)] tw:gap-2.5 tw:items-center tw:w-full",
   "tw:py-[7px] tw:px-3 tw:border-0 tw:[background:none] tw:text-[.82rem] tw:text-left tw:cursor-pointer",
   "tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
@@ -100,7 +97,7 @@ const RUNS = [
   "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
 ].join(" ");
 const RUN_LIST = [
-  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
 ].join(" ");
 

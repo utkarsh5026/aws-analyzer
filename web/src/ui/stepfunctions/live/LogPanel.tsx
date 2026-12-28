@@ -24,7 +24,7 @@ const PANEL = [
   "aa-lx-log tw:relative tw:flex tw:flex-col tw:overflow-hidden tw:rounded-xl tw:border tw:border-line tw:bg-surface",
   "tw:h-[max(340px,calc(100vh_-_var(--from,520px)_-_14px))]",
   "tw:[&.aa-full]:fixed tw:[&.aa-full]:inset-2.5 tw:[&.aa-full]:z-60 tw:[&.aa-full]:h-auto",
-  "tw:[&.aa-full]:[box-shadow:0_20px_70px_rgba(43,38,34,.35)]",
+  "tw:[&.aa-full]:[box-shadow:0_20px_70px_rgba(20,32,28,.35)]",
 ].join(" ");
 const FIND = [
   "aa-lx-find tw:flex tw:flex-[0_1_300px] tw:items-center tw:pr-2 tw:border tw:border-line-2 tw:rounded-lg",
@@ -36,7 +36,7 @@ const FIND = [
 const NEWER = [
   "aa-lx-newer tw:absolute tw:bottom-3.5 tw:left-1/2 tw:[translate:-50%_0] tw:py-1.5 tw:px-4 tw:border-0",
   "tw:rounded-full tw:bg-accent tw:text-page tw:text-[.82rem] tw:font-semibold tw:cursor-pointer tw:z-4",
-  "tw:[box-shadow:0_6px_20px_rgba(43,38,34,.25)]",
+  "tw:[box-shadow:0_6px_20px_rgba(20,32,28,.25)]",
 ].join(" ");
 
 export interface LogPanelProps {

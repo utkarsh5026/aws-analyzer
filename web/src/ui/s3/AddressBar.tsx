@@ -53,17 +53,17 @@ const S3_ICON = [
 ].join(" ");
 const S3_MENU = [
   "aa-s3-menu tw:absolute tw:right-0 tw:top-[calc(100%_+_6px)] tw:z-30 tw:min-w-[220px] tw:m-0 tw:p-1.5",
-  "tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[&_a]:flex tw:[&_a]:items-center tw:[&_a]:gap-2 tw:[&_a]:py-[7px] tw:[&_a]:px-2.5",
-  "tw:[&_a]:rounded-[7px] tw:[&_a]:text-ink tw:[&_a]:no-underline tw:[&_a:hover]:bg-accent-soft",
+  "tw:[&_a]:rounded-lg tw:[&_a]:text-ink tw:[&_a]:no-underline tw:[&_a:hover]:bg-accent-soft",
   "tw:[&_a:hover]:text-accent tw:[&_a:focus-visible]:bg-accent-soft tw:[&_a:focus-visible]:text-accent",
   "tw:[&_button]:flex tw:[&_button]:items-center tw:[&_button]:gap-2 tw:[&_button]:w-full tw:[&_button]:py-[7px]",
-  "tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:rounded-[7px] tw:[&_button]:[background:none]",
+  "tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:rounded-lg tw:[&_button]:[background:none]",
   "tw:[&_button_svg]:[margin-inline:.3em] tw:[&_button]:cursor-pointer tw:[&_button:hover]:bg-accent-soft tw:[&_button:hover]:text-accent",
 ].join(" ");
-const S3_ACTIONS = ["aa-s3-actions tw:flex tw:items-center tw:gap-1.5 tw:mt-1 tw:mx-0 tw:mb-2.5 tw:text-[.84rem]"].join(
-  " ",
-);
+const S3_ACTIONS = [
+  "aa-s3-actions tw:flex tw:items-center tw:gap-1.5 tw:mt-1 tw:mx-0 tw:mb-2.5 tw:text-[.84rem]",
+].join();
 const S3_ADDRESS = [
   "aa-s3-address tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border tw:border",
   "tw:border-line-2 tw:rounded-lg tw:bg-surface tw:pt-0 tw:pr-0.5 tw:pb-0 tw:pl-2.5",

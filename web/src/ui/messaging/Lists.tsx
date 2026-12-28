@@ -37,7 +37,7 @@ const ROW = [
 ].join(" ");
 const HEAD = [
   "tw:grid tw:gap-3.5 tw:items-center tw:py-2 tw:px-3.5 tw:bg-paper tw:text-muted tw:text-[.7rem] tw:font-semibold",
-  "tw:uppercase tw:tracking-[.06em] tw:sticky tw:top-0 tw:z-1",
+  " tw:sticky tw:top-0 tw:z-1",
 ].join(" ");
 const QUEUE_COLUMNS = "tw:grid-cols-[minmax(0,1.4fr)_142px_72px_130px_72px_84px_minmax(0,1fr)_minmax(0,.8fr)_72px]";
 const TOPIC_COLUMNS = "tw:grid-cols-[minmax(0,1.2fr)_142px_80px_84px_86px_76px_80px_minmax(0,1.4fr)_72px]";

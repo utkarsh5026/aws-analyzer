@@ -49,11 +49,9 @@ import { SmallTrouble } from "../nim/Said";
 import { useMinuteClock } from "../useClock";
 import { useRead } from "../useRead";
 
-const S3_TILE = [
-  "aa-s3-tile tw:flex tw:flex-col tw:gap-0.5 tw:min-w-0 tw:py-2.5 tw:px-3 tw:border tw:border-line",
-  "tw:rounded-[10px] tw:bg-surface",
-  "tw:[:where(&).aa-s3-tile-warn]:[border-color:color-mix(in_srgb,var(--warn)_45%,var(--line))]",
-].join(" ");
+const S3_TILE = ["aa-s3-tile tw:flex tw:flex-col tw:gap-0.5 tw:min-w-0 tw:py-2.5 tw:border-b tw:border-b-line"].join(
+  " ",
+);
 const S3_TILE_LABEL = [
   "aa-s3-tile-label tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.74rem]",
   "tw:[&_svg]:flex-none tw:[&_svg]:text-accent tw:[.aa-s3-tile-warn_&_svg]:text-warn",
@@ -65,16 +63,16 @@ const S3_TILE_VALUE = [
 ].join(" ");
 const S3_TILE_SUB = "aa-s3-tile-sub tw:text-muted tw:text-[.74rem] tw:leading-[1.35] tw:[.aa-s3-tile-warn_&]:text-warn";
 const S3_TILES = [
-  "aa-s3-tiles tw:grid tw:grid-cols-[repeat(2,minmax(0,1fr))] tw:gap-2",
+  "aa-s3-tiles tw:grid tw:grid-cols-[repeat(2,minmax(0,1fr))] tw:gap-x-6 tw:border-t tw:border-t-line-2",
   "tw:[@container_aa-s3-panel_(min-width:620px)]:grid-cols-[repeat(4,minmax(0,1fr))]",
 ].join(" ");
 const S3_DGROUP = [
-  "aa-s3-dgroup tw:min-w-0 tw:overflow-hidden tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-s3-dgroup tw:min-w-0 tw:overflow-hidden tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[&_>_header]:flex tw:[&_>_header]:items-center tw:[&_>_header]:justify-between",
   "tw:[&_>_header]:gap-2 tw:[&_>_header]:py-[7px] tw:[&_>_header]:px-3.5 tw:[&_>_header]:border-b",
   "tw:[&_>_header]:border-b-line tw:[&_>_header]:bg-paper tw:[&_h3]:flex tw:[&_h3]:items-center",
   "tw:[&_h3]:gap-[7px] tw:[&_h3]:m-0 tw:[&_h3]:text-muted tw:[&_h3]:text-[.7rem]",
-  "tw:[&_h3]:font-semibold tw:[&_h3]:[letter-spacing:.07em] tw:[&_h3]:uppercase",
+  "tw:[&_h3]:font-semibold",
   "tw:[&_h3_svg]:text-accent",
 ].join(" ");
 const S3_ADVICE = [

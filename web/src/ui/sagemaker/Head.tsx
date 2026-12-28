@@ -34,7 +34,7 @@ import { useGlide } from "../motion";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 
 const COUNT = [
-  "aa-sm-count tw:ml-1 tw:py-px tw:px-1.5 tw:rounded-full tw:font-mono tw:text-[.7rem] tw:font-semibold",
+  "aa-sm-count tw:ml-1 tw:py-px tw:px-1.5 tw:rounded-sm tw:font-mono tw:text-[.7rem] tw:font-semibold",
   "tw:bg-warn-soft tw:text-warn tw:[&.aa-bad]:bg-bad-soft tw:[&.aa-bad]:text-bad",
 ].join(" ");
 const DIVIDER = "tw:flex-none tw:w-px tw:h-4.5 tw:mx-1.5 tw:self-center tw:bg-line-2";

@@ -17,19 +17,16 @@ import { ChangeMark, Line } from "./parts";
 
 const PAGE = [
   "aa-news-page tw:max-w-[820px] tw:mx-auto tw:[&_code]:py-[1px] tw:[&_code]:px-[5px]",
-  "tw:[&:is(html_*)_code]:rounded-[5px] tw:[&_code]:bg-paper-2 tw:[&_code]:[font:.88em_var(--mono)]",
+  "tw:[&:is(html_*)_code]:rounded-sm tw:[&_code]:bg-paper-2 tw:[&_code]:[font:.88em_var(--mono)]",
   "tw:[&_code]:[overflow-wrap:anywhere] tw:[&_a]:text-accent",
 ].join(" ");
 const RELEASE = [
   "aa-news-release tw:mt-5 tw:py-5 tw:px-6 tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
-  "tw:[&.aa-new]:border-accent",
+  "tw:[&.aa-new]:border-line-2",
 ].join(" ");
 const RELEASE_HEAD =
   "aa-news-head tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:[&_h2]:m-0 tw:[&_h2]:text-[1.25rem]";
-const NEW_BADGE = [
-  "aa-news-badge tw:py-[1px] tw:px-2.5 tw:rounded-full tw:bg-accent-soft tw:text-accent-deep tw:text-[.75rem]",
-  "tw:font-semibold",
-].join(" ");
+const NEW_BADGE = ["aa-news-badge     tw:text-accent-deep tw:text-[.75rem]", "tw:font-semibold"].join(" ");
 const CHANGE = [
   "aa-news-change tw:grid tw:grid-cols-[22px_minmax(0,1fr)] tw:gap-3 tw:mt-3.5 tw:leading-[1.55]",
   "tw:[&_img]:rounded-[4px]",

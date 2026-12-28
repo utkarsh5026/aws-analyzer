@@ -32,7 +32,7 @@ const HANDLE = [
   "tw:before:rounded-full tw:before:bg-ink tw:before:border-2 tw:before:border-surface",
 ].join(" ");
 const LIVE = [
-  "aa-lx-live tw:inline-flex tw:items-center tw:gap-1.5 tw:flex-none tw:py-1 tw:px-3 tw:rounded-full tw:border",
+  "aa-lx-live tw:inline-flex tw:items-center tw:gap-1.5 tw:flex-none tw:py-1 tw:px-3 tw:rounded-sm tw:border",
   "tw:border-line-2 tw:bg-surface tw:text-ink tw:text-[.8rem] tw:font-semibold tw:cursor-pointer",
   "tw:[&_i]:w-2 tw:[&_i]:h-2 tw:[&_i]:rounded-full tw:[&_i]:bg-muted",
   "tw:[&.aa-on]:border-accent tw:[&.aa-on]:text-accent-deep tw:[&.aa-on_i]:bg-accent",

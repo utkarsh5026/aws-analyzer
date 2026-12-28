@@ -36,13 +36,13 @@ const REPLY = [
 ].join(" ");
 const MARK = [
   "aa-md-mark tw:inline-grid tw:place-items-center tw:min-w-[1.5em] tw:h-[1.5em] tw:px-1 tw:ml-[3px] tw:border-0",
-  "tw:rounded-[5px] tw:bg-paper-2 tw:text-accent-deep tw:font-mono tw:text-[.7rem] tw:leading-none tw:font-medium",
+  "tw:rounded-sm tw:bg-paper-2 tw:text-accent-deep tw:font-mono tw:text-[.7rem] tw:leading-none tw:font-medium",
   "tw:align-[.14em] tw:cursor-pointer tw:hover:bg-accent-soft tw:[&.aa-on]:bg-accent tw:[&.aa-on]:text-surface",
 ].join(" ");
 const CHIPS = "aa-chat-sources tw:flex tw:flex-wrap tw:gap-2 tw:mt-4";
 const FOUND = "aa-chat-sources aa-found tw:grid tw:gap-2 tw:mt-3";
 const SOURCE = [
-  "aa-chat-source tw:min-w-0 tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:font-sans tw:text-left",
+  "aa-chat-source tw:min-w-0 tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:font-sans tw:text-left",
   "tw:text-ink tw:cursor-pointer tw:hover:border-accent tw:[transition:border-color_.12s_ease]",
   "tw:motion-reduce:[transition:none] tw:[&.aa-on]:border-accent tw:[&.aa-on]:bg-accent-soft",
 ].join(" ");
@@ -50,7 +50,7 @@ const CHIP = `${SOURCE} tw:inline-flex tw:items-center tw:gap-2 tw:max-w-full tw
 const CARD = `${SOURCE} tw:flex tw:flex-col tw:gap-1 tw:py-2.5 tw:px-3`;
 const CARD_HEAD = "tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:text-[.84rem] tw:font-medium";
 const NUMBER = [
-  "aa-chat-source-number tw:flex-none tw:grid tw:place-items-center tw:min-w-[1.6em] tw:h-[1.6em] tw:rounded-[5px]",
+  "aa-chat-source-number tw:flex-none tw:grid tw:place-items-center tw:min-w-[1.6em] tw:h-[1.6em] tw:rounded-sm",
   "tw:bg-paper-2 tw:text-accent-deep tw:font-mono tw:text-[.7rem]",
 ].join(" ");
 const SNIPPET = [

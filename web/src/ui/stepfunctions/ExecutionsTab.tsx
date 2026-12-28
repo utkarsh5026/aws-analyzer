@@ -44,7 +44,7 @@ import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { useWidth } from "../useWidth";
 import { ExecutionInspector, type FixPlace } from "./ExecutionInspector";
-import { StatusPill } from "./ExecutionParts";
+import { RunningMark, StatusPill } from "./ExecutionParts";
 
 const CHART_HEIGHT = 170;
 const AXIS_LEFT = 52;
@@ -55,7 +55,7 @@ const SHOWN_AT_FIRST = 80;
 const PERCENT = 100;
 
 const SEARCH = [
-  "aa-sfn-search tw:flex tw:items-center tw:gap-2 tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px]",
+  "aa-sfn-search tw:flex tw:items-center tw:gap-2 tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg",
   "tw:bg-surface tw:text-muted tw:focus-within:border-accent",
   "tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0 tw:[&_input]:bg-transparent",
   "tw:[&_input]:[font:inherit] tw:[&_input]:text-ink tw:[&_input]:outline-none",
@@ -64,7 +64,6 @@ const ROW = [
   "aa-sfn-exec tw:grid tw:grid-cols-[minmax(0,1fr)_92px] tw:gap-x-3 tw:gap-y-0.5 tw:items-center tw:w-full",
   "tw:py-2 tw:px-3.5 tw:border-0 tw:border-t tw:border-line tw:bg-transparent tw:text-left tw:text-ink",
   "tw:[font:inherit] tw:text-[.82rem] tw:cursor-pointer tw:hover:bg-paper tw:[&.aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
 ].join(" ");
 const TOOK = [
   "aa-sfn-took tw:relative tw:h-1.5 tw:rounded-[3px] tw:bg-paper-2",
@@ -163,7 +162,9 @@ function Chart(props: { tab: Tab; picked: PageExecution | undefined; onPick: (ex
     <section class={`${OV_PANEL} aa-sfn-scatter ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Every execution">
       <div class={OV_PANEL_HEAD}>
         <h2>Every execution: when it started, how long it took</h2>
-        <span>a dot each · red didn't succeed · orange running · click one to inspect it</span>
+        <span>
+          a dot each · red didn't succeed · <RunningMark /> running · click one to inspect it
+        </span>
       </div>
       <div
         ref={box}

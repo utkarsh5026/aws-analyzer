@@ -21,7 +21,7 @@ import { FileLooks } from "./FileLooks";
 const S3_PANEL = [
   "aa-s3-panel tw:[container:aa-s3-panel_/_inline-size] tw:sticky tw:top-17.5 tw:flex tw:flex-col",
   "tw:gap-2.5 tw:min-w-0 tw:max-h-[calc(100vh_-_90px)] tw:py-3.5 tw:px-4 tw:overflow-auto tw:border",
-  "tw:border-line tw:rounded-xl tw:bg-paper tw:[box-shadow:var(--shadow)]",
+  "tw:border-line tw:rounded-xl tw:bg-paper",
   "tw:[@media(max-width:1100px)]:static tw:[@media(max-width:1100px)]:max-h-none",
   "tw:[&:has(.aa-pv-full)]:z-60",
 ].join(" ");

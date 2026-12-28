@@ -18,11 +18,11 @@ import type { Watch } from "./useWatch";
 const DRAWER = [
   "aa-lx-drawer tw:absolute tw:inset-y-0 tw:right-0 tw:z-5 tw:flex tw:flex-col tw:gap-4 tw:w-[min(420px,92%)] tw:pt-4",
   "tw:px-4.5 tw:pb-7 tw:overflow-auto tw:border-0 tw:border-l tw:border-solid tw:border-line-2 tw:bg-surface",
-  "tw:[box-shadow:-12px_0_34px_rgba(43,38,34,.13)]",
+  "tw:[box-shadow:-12px_0_34px_rgba(20,32,28,.13)]",
   "tw:motion-safe:[animation:aa-slide-in_.22s_cubic-bezier(.2,.8,.2,1)]",
 ].join(" ");
 const TRY = [
-  "aa-lx-try tw:flex tw:gap-3 tw:mt-1 tw:py-1.5 tw:px-2.5 tw:rounded-[7px] tw:bg-paper tw:text-[.8rem]",
+  "aa-lx-try tw:flex tw:gap-3 tw:mt-1 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:bg-paper tw:text-[.8rem]",
   "tw:[&.aa-bad]:bg-bad-soft tw:[&.aa-bad]:text-bad",
 ].join(" ");
 

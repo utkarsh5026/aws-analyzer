@@ -46,16 +46,16 @@ const MAP = [
   "tw:items-center tw:gap-y-3",
 ].join(" ");
 const CARD = [
-  "aa-vpc-card tw:relative tw:rounded-[10px] tw:border tw:border-line-2 tw:bg-paper tw:py-2 tw:px-3 tw:min-w-0",
+  "aa-vpc-card tw:relative tw:rounded-lg tw:border tw:border-line-2 tw:bg-paper tw:py-2 tw:px-3 tw:min-w-0",
   "tw:[&.aa-tone-bad]:border-[color-mix(in_srgb,var(--bad)_45%,var(--surface))] tw:[&.aa-tone-bad]:bg-bad-soft",
   "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
   "tw:[&.aa-tone-ok]:border-[color-mix(in_srgb,var(--ok)_35%,var(--line-2))]",
 ].join(" ");
 const PILL = [
-  "aa-vpc-pill tw:flex-none tw:py-px tw:px-2 tw:rounded-full tw:text-[.68rem] tw:font-semibold tw:bg-paper-2",
-  "tw:text-muted tw:[&.aa-tone-ok]:text-ok tw:[&.aa-tone-ok]:bg-[color-mix(in_srgb,var(--ok)_12%,var(--surface))]",
-  "tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-bad]:bg-[color-mix(in_srgb,var(--bad)_14%,var(--surface))]",
-  "tw:[&.aa-tone-warn]:text-warn tw:[&.aa-tone-warn]:bg-warn-soft",
+  "aa-vpc-pill tw:flex-none tw:text-[.68rem] tw:font-semibold",
+  "tw:text-muted tw:[&.aa-tone-ok]:text-ok",
+  "tw:[&.aa-tone-bad]:text-bad",
+  "tw:[&.aa-tone-warn]:text-warn",
 ].join(" ");
 const CHIP = [
   "aa-vpc-thing tw:inline-flex tw:items-center tw:gap-1 tw:py-0.5 tw:px-1.5 tw:rounded-md tw:border tw:border-line",
@@ -64,16 +64,16 @@ const CHIP = [
   "tw:[&.aa-stranded]:border-[color-mix(in_srgb,var(--bad)_40%,var(--line))] tw:[a&:hover]:border-accent",
 ].join(" ");
 const WAY = [
-  "aa-vpc-way tw:rounded-[10px] tw:border tw:border-line-2 tw:bg-paper tw:py-2 tw:px-3 tw:min-w-0",
+  "aa-vpc-way tw:rounded-lg tw:border tw:border-line-2 tw:bg-paper tw:py-2 tw:px-3 tw:min-w-0",
   "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad]:bg-bad-soft",
   "tw:[&.aa-tone-warn]:border-dashed tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
 ].join(" ");
-const WAY_KIND = "tw:text-[.6rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.07em] tw:text-muted";
+const WAY_KIND = "tw:text-[.6rem] tw:font-semibold tw:text-muted";
 const END = [
   "aa-vpc-end tw:flex tw:flex-col tw:items-center tw:gap-1 tw:text-center tw:text-[.78rem] tw:text-muted",
   "tw:[&_svg]:text-ink",
 ].join(" ");
-const ZONE = "aa-vpc-zone tw:text-[.66rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.08em] tw:text-muted";
+const ZONE = "aa-vpc-zone tw:text-[.66rem] tw:font-semibold tw:text-muted";
 const WIRE = "aa-vpc-wire tw:fill-none";
 const WIRE_LOOKS: Record<string, string> = {
   ok: "tw:stroke-[color-mix(in_srgb,var(--ok)_70%,var(--line))] tw:[stroke-dasharray:5_7]",

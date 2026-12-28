@@ -41,7 +41,7 @@ import { SyncsTab } from "./SyncsTab";
 const PAGEFACTS = [
   "aa-pagefacts tw:flex tw:flex-wrap tw:gap-[6px_22px] tw:mt-2 tw:mx-0 tw:mb-0 tw:[&_div]:flex",
   "tw:[&_div]:gap-1.5 tw:[&_div]:items-baseline tw:[&_dt]:text-muted tw:[&_dt]:text-[.76rem]",
-  "tw:[&_dt]:font-semibold tw:[&_dt]:[letter-spacing:.04em] tw:[&_dt]:uppercase tw:[&_dd]:m-0",
+  "tw:[&_dt]:font-semibold tw:[&_dd]:m-0",
   "tw:[&_dd]:text-[.9rem]",
 ].join(" ");
 

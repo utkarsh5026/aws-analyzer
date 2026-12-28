@@ -25,7 +25,7 @@ const FACTS = [
 const LOOK_CHECK = "aa-look-check tw:[&]:text-[.86rem] tw:[&_a]:text-accent";
 const LOOK = [
   "aa-look tw:sticky tw:top-17.5 tw:flex tw:flex-col tw:gap-3.5 tw:py-4.5 tw:px-5 tw:border",
-  "tw:border-line tw:rounded-2xl tw:bg-surface tw:[box-shadow:var(--shadow)] tw:[&_p]:m-0",
+  "tw:border-line tw:rounded-2xl tw:bg-surface tw:[&_p]:m-0",
   "tw:[@media(max-width:1100px)]:static",
 ].join(" ");
 const LOOK_HEAD = [

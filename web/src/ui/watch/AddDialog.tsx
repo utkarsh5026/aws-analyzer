@@ -18,7 +18,7 @@ import { GHOST, QUIET, SPIN } from "../look";
 const DIALOG = [
   "aa-watch-add tw:w-[min(620px,92vw)] tw:mt-[10vh] tw:mx-auto tw:mb-auto tw:p-0 tw:border tw:border-line-2",
   "tw:rounded-xl tw:bg-surface tw:text-ink tw:[box-shadow:0_20px_60px_rgba(0,0,0,.25)]",
-  "tw:backdrop:bg-[rgba(43,38,34,.32)]",
+  "tw:backdrop:bg-[rgba(20,32,28,.32)]",
 ].join(" ");
 const BOX = [
   "aa-watch-search tw:flex tw:items-center tw:gap-2.5 tw:py-2.5 tw:px-4 tw:border-b tw:border-b-line",

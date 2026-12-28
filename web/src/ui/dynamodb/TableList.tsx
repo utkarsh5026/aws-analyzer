@@ -88,12 +88,9 @@ const TL_ROW = [
 ].join(" ");
 const TL_SMALL = "tw:block tw:mt-1 tw:text-[.76rem] tw:text-muted";
 const TL_BANNER = [
-  "aa-tl-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5 tw:px-4.5",
-  "tw:rounded-xl tw:[&_p]:m-0 tw:[&_p]:text-[.92rem] tw:[&_p]:leading-[1.55]",
-  "tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-bad]:[border:1px_solid_color-mix(in_srgb,var(--bad)_30%,transparent)]",
+  "aa-tl-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5 tw:border-y tw:border-line-2",
+  "tw:[&_p]:m-0 tw:[&_p]:text-[.92rem] tw:[&_p]:leading-[1.55]",
   "tw:[&.aa-tone-bad_>_svg]:text-bad tw:[&.aa-tone-warn_>_svg]:text-warn",
-  "tw:[&.aa-tone-warn]:[background:color-mix(in_srgb,var(--warn)_10%,var(--surface))]",
-  "tw:[&.aa-tone-warn]:[border:1px_solid_color-mix(in_srgb,var(--warn)_30%,transparent)]",
 ].join(" ");
 const LEFT = "tw:[&]:text-left";
 const RIGHT = "tw:text-right";

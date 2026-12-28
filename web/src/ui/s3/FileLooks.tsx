@@ -23,7 +23,7 @@ import { PagePreview } from "./Previews";
 import { ShareLink } from "./ShareLink";
 
 const S3_COLD_NOTE = [
-  "aa-s3-cold-note tw:m-0 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-[9px] tw:bg-surface",
+  "aa-s3-cold-note tw:m-0 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:text-[.88rem] tw:[&_a]:text-accent tw:[&_button]:p-0 tw:[&_button]:border-0",
   "tw:[&_button]:[background:none] tw:[&_button]:text-accent tw:[&_button]:[font:inherit]",
   "tw:[&_button]:cursor-pointer tw:[&_button]:underline",

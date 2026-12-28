@@ -21,7 +21,7 @@ const LONG_DAYS_TICK_HOURS = 24;
 const HOURS_A_DAY = 24;
 const TIP = [
   "aa-ov-tip tw:absolute tw:top-4 tw:pointer-events-none tw:bg-ink tw:text-surface tw:rounded-lg tw:py-2 tw:px-3",
-  "tw:text-[.78rem] tw:leading-[1.5] tw:w-[230px] tw:shadow-[0_6px_20px_rgba(43,38,34,.18)]",
+  "tw:text-[.78rem] tw:leading-[1.5] tw:w-[230px] tw:shadow-[0_6px_20px_rgba(20,32,28,.18)]",
 ].join(" ");
 const WORDS = "tw:[&_text]:fill-muted tw:[&_text]:text-[11px]";
 const DRAW = "tw:[stroke-dasharray:1] tw:motion-safe:[animation:aa-draw_.9s_cubic-bezier(.2,.7,.2,1)_both]";

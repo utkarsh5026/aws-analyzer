@@ -38,7 +38,7 @@ import { PastDays } from "../DaysPicker";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETITLE } from "../look";
 import { Trouble } from "../nim/Said";
-import { BUTTON, Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
+import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { WatchPageButton } from "../watch/WatchButton";
@@ -263,7 +263,10 @@ function Head({ service, route, page, days }: { service: Service; route: Route; 
             Copy as cell
           </button>
         ) : null}
-        <a class={BUTTON} href={messagingPage(tab.key, days)}>{`All ${tab.label.toLowerCase()}`}</a>
+        <a
+          class={`${GHOST} tw:no-underline tw:-ml-1! tw:leading-[inherit]`}
+          href={messagingPage(tab.key, days)}
+        >{`All ${tab.label.toLowerCase()}`}</a>
       </h1>
     </div>
   );

@@ -54,7 +54,7 @@ const COMPANY_HEAD = [
 const TABLE = [
   "aa-ml-table tw:w-full tw:[border-collapse:collapse] tw:text-[.9rem]",
   "tw:[&_th]:py-1.5 tw:[&_th]:px-3 tw:[&_th]:text-muted tw:[&_th]:text-[.72rem] tw:[&_th]:font-semibold",
-  "tw:[&_th]:[letter-spacing:.06em] tw:[&_th]:uppercase tw:[&_th]:text-left tw:[&_th]:border-b",
+  "tw:[&_th]:text-left tw:[&_th]:border-b",
   "tw:[&_th]:border-b-line tw:[&_.aa-num]:text-right tw:[&_.aa-num]:whitespace-nowrap",
   "tw:[&_.aa-num]:[font-variant-numeric:tabular-nums]",
 ].join(" ");
@@ -85,7 +85,7 @@ const DETAIL = [
 const ROUTE_TABLE = [
   "aa-ml-route-table tw:w-full tw:[border-collapse:collapse] tw:text-[.86rem]",
   "tw:[&_th]:py-1.5 tw:[&_th]:px-3 tw:[&_th]:text-muted tw:[&_th]:text-[.7rem] tw:[&_th]:font-semibold",
-  "tw:[&_th]:[letter-spacing:.06em] tw:[&_th]:uppercase tw:[&_th]:text-left tw:[&_th]:border-b",
+  "tw:[&_th]:text-left tw:[&_th]:border-b",
   "tw:[&_th]:border-b-line tw:[&_td]:py-1.5 tw:[&_td]:px-3 tw:[&_td]:border-b tw:[&_td]:border-b-line",
   "tw:[&_tr:last-child_td]:border-b-0 tw:[&_.aa-num]:text-right tw:[&_.aa-num]:whitespace-nowrap",
   "tw:[&_.aa-in-use]:bg-[color-mix(in_srgb,var(--ok)_8%,var(--surface))]",

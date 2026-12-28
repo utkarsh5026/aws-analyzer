@@ -2735,7 +2735,9 @@ notebook cell and this page isn't opened from one.
   command (`.hero`), the app itself (`.shot`), from a failure to its line (`.walk`, a `.step` each), what's coming
   (`.pair`), a line per service with the question it answers (`.svc`), lines from real reports beside the AWS data they
   read (`.tr`), what it never does (`.never`) and the way to the notebook (`.cta`). Its pictures of the app, README's too, are
-  `images/site-*`, made by `.claude/skills/demo/site_shots.py` on the demo account. A new
+  `images/site-*`, made by `.claude/skills/demo/site_shots.py` on the demo account, and the pictures in `docs/app/`
+  `images/browser-*`, all made by `browser_shots.py` beside it (`FIGURES`: each figure's address and clicks, light and dark from one
+  visit; it sets their `width=` and `height=` too). Remake them when a page changes its look, `browser_shots.py <name>`; a new figure is a line there. A new
   service gets its `docs/app/<service>.md`, its `docs/<service>.md` when it has a View, a line in `index.md`'s `.svc`
   list, entries in `mkdocs.yml`'s `nav`, its icon's line in `extra.css`'s navigation rules and a row in README's Services table. Each service shows its AWS Architecture icon (`docs/images/aws/<service>.svg`, the 64 px service icon from
   AWS's [icon package](https://aws.amazon.com/architecture/icons/), copied unchanged, never recoloured or
@@ -2746,19 +2748,17 @@ notebook cell and this page isn't opened from one.
   language and an optional `title="IAM policy"`; callouts are `!!! note ""` / `!!! warning ""`, troubleshooting
   entries `??? question "..."`, card grids `<div class="grid cards" markdown>`, the set-up steps
   `<div class="steps" markdown>` and the command reference `<div class="ref" markdown>`; `docs/stylesheets/extra.css`
-  styles them. The site looks like the app (`web/src/styles/base.css`), so a change to the app's colours or
-  type changes them here too: warm cream paper (`--aa-page`, `--aa-paper`), soft ink (`--aa-ink`) rather than black, a
-  warm charcoal in dark mode, never near-black; `--aa-accent`, terracotta (`#a85a26` on light, `#e3a56c` on dark), for
-  links, the primary button and the bar beside every report, `--aa-orange` for the few fills; highlighter amber
-  (`--aa-mark`, `<mark>`) only for what a report wants noticed; Geist for all text (headings at 600, `.85rem`,
-  paragraphs under 40rem) and Geist Mono for code (`theme.font`); room between everything, little shadow, no small label
-  above a heading, no gradients on text and nothing that jumps on hover; no blue or violet. The tour player (`tour.css`,
-  `tour.html`) uses the same type. Content sits on soft cards (`--aa-surface`, `--aa-shadow`, `--aa-lift`):
-  screenshots are framed reports a click enlarges, questions and folds are cards that open, tables are rounded with
-  small capitals over the columns, `p.part` is a quiet tinted band, and the navigation carries each service's AWS icon
+  styles them. The site looks as the app does in its White scheme, the app's own default (`web/src/styles/base.css`), so a
+  change to that scheme or to the app's type changes them here too: white paper (`--aa-page`), near-black ink (`--aa-ink`) that is also
+  the accent (`--aa-accent`: links, underlined, and the primary button), a green-black page in dark mode; colour only for what it says:
+  highlighter amber (`--aa-mark`, `<mark>`) for what a report wants noticed, and the services' own icons; Geist for all text (headings at 600,
+  `.85rem`, paragraphs under 40rem) and Geist Mono for code (`theme.font`). Words and ruled lines first, boxes second: no stripe down an edge,
+  no tint behind a note, no pill round a word, no capitals on a label, no shadow at rest, no gradients, no blue or violet. What's boxed
+  is a screenshot, code and a button, each with round corners; callouts, questions, folds, tables, card grids and `p.part` sit between
+  hairlines. The tour player (`tour.css`, `tour.html`) uses the same type, and the navigation carries each service's AWS icon
   (`a.md-nav__link[href=...]::before`; a new guide adds its line). Line-drawn icons are `--aa-i-*` masks. Each sidebar has a button that folds it to a thin rail (`docs/javascripts/sidebars.js`, the "Folding the
   sidebars" rules in `extra.css`): the navigation to its icons, the contents to a dot per section (the active one
-  orange), each link's name its tooltip; the choice is kept in localStorage (`aa-nav`, `aa-toc`) and put back before
+  in ink), each link's name its tooltip; the choice is kept in localStorage (`aa-nav`, `aa-toc`) and put back before
   the page is drawn by `overrides/main.html` (`theme.custom_dir`), and only where the sidebars sit beside the page.
   Its motion is in `docs/javascripts/motion.js` (`extra_javascript`) and the Motion section of `extra.css`: a guide's opening rises in, what's below the fold rises as it's scrolled to (`.aa-reveal` / `.aa-in`, a group's items one after another by `--aa-i`), the highlighter sweeps over each `<mark>`, a bar under the header shows how far through the page you are, and a click on a screenshot opens it full size. All of it is short and small, nothing is hidden unless the script has put `.aa-motion` on `<html>`, and `prefers-reduced-motion` turns it off. A guide opens with its
   eyebrow (icon, service name, module as code), an H1 that says what the reader gets ("Find out which Lambda failed,

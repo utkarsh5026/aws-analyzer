@@ -12,7 +12,7 @@ import type { Flow } from "../../lib/traffic";
 import { Traffic } from "../Traffic";
 import { DIM } from "./parts";
 
-const FRAME = "aa-cx-frame tw:overflow-x-auto tw:border tw:border-line tw:rounded-[14px] tw:bg-surface tw:min-w-0";
+const FRAME = "aa-cx-frame tw:overflow-x-auto tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:min-w-0";
 const MAP =
   "aa-cx-map tw:relative tw:grid tw:gap-x-[46px] tw:py-4.5 tw:px-5 tw:min-w-[780px] tw:max-[1380px]:gap-x-[30px] tw:max-[1380px]:px-3.5";
 const WIRE = [
