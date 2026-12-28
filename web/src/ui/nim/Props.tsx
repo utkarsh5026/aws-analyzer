@@ -85,6 +85,45 @@ function Trophy({ x, y }: At) {
   );
 }
 
+/** A little red bug, its head up: what was wrong. */
+export function RedBug({ x, y }: At) {
+  return (
+    <g stroke="var(--nim-bug-edge)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path
+        d={`M${x - 5} ${y - 2} l-4 -2 M${x - 5} ${y + 2} h-4.5 M${x + 5} ${y - 2} l4 -2 M${x + 5} ${y + 2} h4.5 M${x - 2} ${y - 7} l-2 -3 M${x + 2} ${y - 7} l2 -3`}
+      />
+      <circle cx={x} cy={y - 5} r="3.2" fill="var(--nim-bug-edge)" />
+      <ellipse cx={x} cy={y + 1} rx="6" ry="5.6" fill="var(--nim-bug)" />
+      <path d={`M${x} ${y - 4} v10`} stroke-width="1.6" />
+    </g>
+  );
+}
+
+/** A jar with the bug in it. */
+function BugJar({ x, y }: At) {
+  const glass = `M${x - 9} ${y - 25} h18 q4 2 4 6 v19 q0 5 -5 5 h-16 q-5 0 -5 -5 v-19 q0 -4 4 -6z`;
+  return (
+    <>
+      <path d={glass} fill={PAPER} opacity=".85" />
+      <g class="aa-nim-caught">
+        <RedBug x={x} y={y - 11} />
+      </g>
+      <path d={glass} stroke={DARK} stroke-width="2.8" {...LINE} />
+      <path d={`M${x - 8} ${y - 17} v8`} stroke="#fff" stroke-width="2.4" {...LINE} />
+      <rect
+        x={x - 11}
+        y={y - 31}
+        width="22"
+        height="7"
+        rx="2.5"
+        fill="var(--nim-gold)"
+        stroke={DARK}
+        stroke-width="2.6"
+      />
+    </>
+  );
+}
+
 /** A white flag. */
 function Flag({ x, y }: At) {
   return (
@@ -165,6 +204,7 @@ const THINGS = {
   cup: Cup,
   trophy: Trophy,
   flag: Flag,
+  jar: BugJar,
   map: PaperMap,
   key: Key,
 } satisfies Record<string, (at: At) => JSX.Element>;

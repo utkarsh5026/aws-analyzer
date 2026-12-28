@@ -90,6 +90,10 @@ const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
     lensArm: bendTo({ out: 34, down: -24 }, "low"),
     legs: [BRACED, BRACED],
   },
+  relieved: {
+    arm: bendTo({ out: 28, down: -14 }, "low"),
+    lensArm: bendTo({ out: 20, down: 6 }, "low"),
+  },
   worried: { arm: bendTo({ out: 30, down: -18 }, "low") },
   flopped: {
     arm: bendTo({ out: 36, down: -14 }, "low"),

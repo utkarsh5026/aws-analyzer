@@ -25,7 +25,7 @@ import { mascotShown } from "../../state";
 import { Layer } from "./Layer";
 import { FreeArm, Leg, LensArm, TypingArm } from "./Limbs";
 import { MoodIcon } from "./MoodIcon";
-import { Bulb, DizzyStars, type Held, Plaster, PottedFlower, Teddy } from "./Props";
+import { Bulb, DizzyStars, type Held, Plaster, PottedFlower, RedBug, Teddy } from "./Props";
 
 const INK = "var(--nim-ink)";
 const EDGE = "var(--nim-edge)";
@@ -197,6 +197,24 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       ))}
     </>
   ),
+  relieved: (
+    <>
+      <Layer name="culprit">
+        <RedBug x={12} y={133} />
+      </Layer>
+      <Layer name="eureka">
+        <path d="M115 -4 V18 M115 29 v.2" stroke="var(--nim-bug)" stroke-width="7.5" {...LINE} />
+      </Layer>
+      <Layer name="phew">
+        <path
+          d="M74 93 q-7 0 -6 -6 q1 -5 6 -4 q3 -7 9 -4 q6 -1 6 5 q5 1 4 5 q-1 4 -6 4z"
+          fill={GLASS}
+          stroke={EDGE}
+          stroke-width="2"
+        />
+      </Layer>
+    </>
+  ),
   flopped: (
     <>
       <Drops xs={[2, 14, 26, 94]} heavy />
@@ -288,6 +306,11 @@ const FACE_WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       )}
     </>
   ),
+  relieved: (
+    <Layer name="toil">
+      <path d="M31 47 q-6 10 0 12 q6 -2 0 -12z" fill={TEAR} stroke={EDGE} stroke-width="2" />
+    </Layer>
+  ),
   napping: (
     <Layer name="snot">
       <circle cx="66" cy="86" r="9" fill={TEAR} opacity=".8" stroke={EDGE} stroke-width="2" />
@@ -327,6 +350,7 @@ const HELD: Partial<Record<Mood, Held>> = {
   worried: "warning",
   waiting: "cup",
   cheering: "trophy",
+  relieved: "jar",
   flopped: "flag",
   puzzled: "map",
   locked: "key",
@@ -335,6 +359,7 @@ const HELD: Partial<Record<Mood, Held>> = {
 const LOOKS: Partial<Record<Mood, Look>> = {
   napping: "shut",
   cheering: "starry",
+  relieved: "glad",
   flopped: "squeezed",
   puzzled: "uneven",
   waiting: "tired",
@@ -485,10 +510,35 @@ function OpenMouth({ shape, tongue }: { shape: string; tongue: string }) {
 const LAUGH = { shape: "M46 76 h21 q-1 15 -10.5 15 t-10.5 -15z", tongue: "M50 86 q6.5 -6 13 0 q-6.5 7 -13 0z" };
 const WAIL = { shape: "M46 91 q0 -14 10.5 -14 t10.5 14 q-10.5 3 -21 0z", tongue: "M50 91 q6.5 -7 13 0 q-6.5 2 -13 0z" };
 
+/** A small round mouth: oh! */
+function RoundMouth() {
+  return <ellipse cx="56" cy="82" rx="4" ry="5" fill={INK} />;
+}
+
+/** The faces Nim goes through before it's relieved (styles/relief.css shows each in its turn). */
+function FacesBefore() {
+  return (
+    <>
+      <Layer name="eyes-worn">
+        <Eyes look="tired" />
+      </Layer>
+      <Layer name="eyes-wide">
+        <Eyes look="surprised" />
+      </Layer>
+      <Layer name="mouth-worn">
+        <path d={MOUTHS.offline} stroke={INK} stroke-width="3.8" {...LINE} />
+      </Layer>
+      <Layer name="mouth-oh">
+        <RoundMouth />
+      </Layer>
+    </>
+  );
+}
+
 function Mouth({ mood, isGlad }: { mood: Mood; isGlad: boolean }) {
   if (isGlad || mood === "cheering") return <OpenMouth {...LAUGH} />;
   if (mood === "flopped") return <OpenMouth {...WAIL} />;
-  if (mood === "empty") return <ellipse cx="56" cy="82" rx="4" ry="5" fill={INK} />;
+  if (mood === "empty") return <RoundMouth />;
   if (mood === "napping") return <ellipse cx="57" cy="82" rx="3.2" ry="2.8" fill={INK} />;
   return <path d={MOUTHS[mood] ?? SMILE} stroke={INK} stroke-width="3.8" {...LINE} />;
 }
@@ -679,6 +729,7 @@ function Face({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
           <Eyes look={isPetted ? "glad" : (LOOKS[mood] ?? "open")} />
         </Layer>
       </span>
+      {mood === "relieved" && !isPetted ? <FacesBefore /> : null}
       <Layer name="mouth">
         <Mouth mood={mood} isGlad={isPetted} />
       </Layer>

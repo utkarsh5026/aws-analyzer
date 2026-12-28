@@ -16,6 +16,7 @@
 @import "./nim.css" layer(base);
 @import "./limbs.css" layer(base);
 @import "./props.css" layer(base);
+@import "./relief.css" layer(base);
 @import "./scenes.css" layer(base);
 @import "./motion.css" layer(base);
 @import "./living.css" layer(base);

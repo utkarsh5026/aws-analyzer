@@ -39,6 +39,8 @@
   --nim-box-lid: #b8dfff;
   --nim-box-edge: #35679c;
   --nim-moth: #e6d6ff;
+  --nim-bug: #f0525c;
+  --nim-bug-edge: #6e1f2b;
   --aa-rounds: 3;
   position: relative;
   display: inline-block;

@@ -1,0 +1,83 @@
+/* Relieved (lib/nim.ts): the end of a long search, told once. Worn out and still looking, Nim sees the bug, claps its
+   jar over it, holds it up, and lets out its breath. Every part plays the one --aa-tale, so the parts share a clock;
+   what only the tale shows is hidden at rest, and .aa-told is a Nim that has told it already. */
+
+.aa-nim :is(.aa-nim-eyes-worn, .aa-nim-eyes-wide, .aa-nim-mouth-worn, .aa-nim-mouth-oh, .aa-nim-toil, .aa-nim-eureka, .aa-nim-culprit, .aa-nim-phew) { opacity: 0; }
+/* The glass is done with: held up at its side, clear of the face and of the words beside Nim. */
+.aa-is-relieved .aa-nim-lens { rotate: 29deg; }
+.aa-nim-eureka { transform-origin: 96% 16%; }
+.aa-nim-phew { transform-origin: 58% 72%; }
+.aa-nim .aa-nim-caught { transform-box: fill-box; transform-origin: 50% 50%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .aa-is-relieved { --aa-tale: 5.2s; }
+  .aa-is-relieved :is(svg, span, g) { --aa-rounds: 1; }
+  .aa-is-relieved .aa-nim-self { animation-name: none; }
+  .aa-is-relieved .aa-nim-lens { animation-name: aa-tale-lens; animation-duration: var(--aa-tale); }
+
+  .aa-is-relieved .aa-nim-torso { animation-name: aa-tale-torso; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-head { animation-name: aa-tale-head; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-arm { animation-name: aa-tale-arm; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-forearm { animation-name: aa-tale-forearm; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-arm.aa-right { animation-name: aa-tale-lens-arm; }
+  .aa-is-relieved .aa-nim-forearm.aa-right { animation-name: aa-tale-lens-forearm; }
+  .aa-is-relieved .aa-nim-held { animation-name: aa-tale-jar; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-caught { animation: aa-tale-caught var(--aa-tale) ease-in-out backwards; }
+  .aa-is-relieved .aa-nim-culprit { animation-name: aa-tale-culprit; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-eureka { animation-name: aa-tale-eureka; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-toil { animation-name: aa-tale-toil; animation-duration: var(--aa-tale); }
+  .aa-is-relieved .aa-nim-phew { animation-name: aa-tale-phew; animation-duration: var(--aa-tale); }
+  .aa-is-relieved :is(.aa-nim-eyes, .aa-nim-mouth) { animation-name: aa-tale-relief; animation-duration: var(--aa-tale); }
+  .aa-is-relieved :is(.aa-nim-eyes-worn, .aa-nim-mouth-worn) { animation-name: aa-tale-worn; animation-duration: var(--aa-tale); }
+  .aa-is-relieved :is(.aa-nim-eyes-wide, .aa-nim-mouth-oh) { animation-name: aa-tale-wide; animation-duration: var(--aa-tale); }
+
+  .aa-told .aa-is-relieved :is(svg, span, g) { animation-name: none; }
+  .aa-told .aa-petted .aa-nim-heart { animation-name: aa-nim-heart; }
+}
+
+/* 0-32% it searches, 34% sees the bug, 48% has it under the jar, 66% holds it up, 72-94% breathes in and out. */
+@keyframes aa-tale-torso {
+  0%, 30% { rotate: -5deg; translate: 0 2%; scale: 1.03 .95; }
+  15% { rotate: 4deg; translate: 0 3%; scale: 1.04 .94; }
+  35%, 39% { rotate: 2deg; translate: 0 -3%; scale: .97 1.05; }
+  48%, 57% { rotate: -10deg; translate: 0 0; scale: 1; }
+  66%, 70% { rotate: 0deg; translate: 0 0; scale: 1; }
+  79% { scale: 1.02 1.06; }
+  88% { scale: 1.04 .93; }
+  100% { scale: 1; }
+}
+@keyframes aa-tale-head { 0%, 28% { rotate: -6deg; } 14% { rotate: 7deg; } 35%, 40% { rotate: 0deg; } 48%, 57% { rotate: -7deg; } 66%, 74% { rotate: -4deg; } 88% { rotate: 5deg; } 100% { rotate: 0deg; } }
+@keyframes aa-tale-arm { 0%, 34% { rotate: 39deg; } 42% { rotate: 128deg; } 48%, 57% { rotate: 44deg; } }
+@keyframes aa-tale-forearm { 0%, 34% { rotate: -24deg; } 42% { rotate: 30deg; } 48%, 57% { rotate: 70deg; } }
+@keyframes aa-tale-lens { 0%, 70% { rotate: 0deg; } 84% { rotate: 29deg; } }
+@keyframes aa-tale-lens-arm { 0%, 30% { rotate: -51deg; } 15% { rotate: -63deg; } 40%, 70% { rotate: -51deg; } 84% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
+@keyframes aa-tale-lens-forearm { 0%, 30% { rotate: -92deg; } 15% { rotate: -76deg; } 40%, 70% { rotate: -92deg; } 84% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
+/* The jar comes out upside down, over the bug, and rights itself on the way up. */
+@keyframes aa-tale-jar {
+  0%, 35% { opacity: 0; rotate: -90deg; scale: .5; }
+  39% { opacity: 1; scale: 1; }
+  42% { rotate: -110deg; }
+  48%, 51%, 54%, 57% { rotate: -156deg; }
+  49.5% { rotate: -148deg; }
+  52.5% { rotate: -164deg; }
+  66%, 100% { opacity: 1; rotate: 0deg; scale: 1; }
+}
+@keyframes aa-tale-caught {
+  0%, 49% { opacity: 0; }
+  50% { opacity: 1; }
+  70%, 76%, 82% { translate: 0 0; rotate: 0deg; }
+  73% { translate: -12% -14%; rotate: -14deg; }
+  79% { translate: 12% -10%; rotate: 14deg; }
+}
+@keyframes aa-tale-culprit {
+  0%, 12% { translate: -30% 0; opacity: 0; }
+  17%, 23% { translate: -20% 0; opacity: 1; }
+  32%, 49% { translate: 0 0; opacity: 1; }
+  50%, 100% { translate: 0 0; opacity: 0; }
+}
+@keyframes aa-tale-eureka { 0%, 33% { opacity: 0; scale: .2; } 37% { opacity: 1; scale: 1.3; } 40%, 47% { opacity: 1; scale: 1; } 51%, 100% { opacity: 0; scale: .8; } }
+@keyframes aa-tale-toil { 0% { opacity: 0; translate: 0 -3%; } 6% { opacity: 1; translate: 0 0; } 24% { opacity: 1; translate: 0 14%; } 30%, 100% { opacity: 0; translate: 0 20%; } }
+@keyframes aa-tale-phew { 0%, 79% { opacity: 0; translate: -8% 0; scale: .3; } 85% { opacity: 1; translate: 0 0; scale: 1; } 98%, 100% { opacity: 0; translate: 14% -5%; scale: 1.3; } }
+@keyframes aa-tale-worn { 0%, 32% { opacity: 1; } 33%, 100% { opacity: 0; } }
+@keyframes aa-tale-wide { 0%, 32% { opacity: 0; } 33%, 67% { opacity: 1; } 68%, 100% { opacity: 0; } }
+@keyframes aa-tale-relief { 0%, 67% { opacity: 0; } 68%, 100% { opacity: 1; } }
