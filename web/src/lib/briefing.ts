@@ -122,7 +122,7 @@ function wordsOfQuiet(isEmpty: boolean, underWay: number): Words {
       mood: "empty",
       headline: "Nothing to tell you yet.",
       detail:
-        "Call a function, start a state machine, ask the agent or watch something, then go do something else. I'll tell you here when it ends, or when it starts failing.",
+        "Start something, or open something that's still running, then go do something else. I'll tell you here when it ends.",
     };
   return { ...quiet, mood: "napping", headline: "You're all caught up.", detail: "Nothing new since you last looked." };
 }
@@ -194,6 +194,8 @@ const LOOKS_INTO: Record<string, { command: string; service: string }> = {
   "state machine": { command: "failed-runs", service: "stepfunctions" },
   queue: { command: "dead-letters", service: "messaging" },
   api: { command: "api-errors", service: "apigateway" },
+  "training job": { command: "training-failed", service: "sagemaker_env" },
+  "knowledge base": { command: "sync-status", service: "bedrock_kb" },
 };
 
 /** The address that has the agent look into a failure, null for good news or a thing it has no command for. */

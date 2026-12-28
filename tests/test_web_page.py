@@ -63,6 +63,7 @@ from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
 from aws_analyzer._kit.preflight import ALLOWED, MISSING, NOTHING_ALLOWS, PolicyAnswer
 from aws_analyzer.server.demo import simulated
 from aws_analyzer.server.machine_watch import watch_for
+from aws_analyzer.server.notifications import follower
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.watch import watcher as watcher_module
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView
@@ -282,6 +283,7 @@ def served() -> Iterator[str]:
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
         SERVED_AGENT["sessions"] = app.state.agent_sessions
+        SERVED_AGENT["follower"] = runner.follower
         config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
         server = uvicorn.Server(config)
         thread = threading.Thread(target=server.run, daemon=True)
@@ -356,7 +358,17 @@ def page(chromium, troubles: Troubles) -> Iterator[Page]:
     yield page
     page.unroute_all(behavior="ignoreErrors")
     page.close()
+    _follow_nothing()
     assert troubles.errors == []
+
+
+def _follow_nothing() -> None:
+    """
+    Lets go of what the test's pages had followed by opening it while it ran, so the next test's bell is quiet.
+    """
+    if following := SERVED_AGENT.get("follower"):
+        for each in list(following._follows):
+            following.forget(each)
 
 
 def _open(page: Page, served: str, hash_: str = "") -> None:
@@ -5938,6 +5950,105 @@ def test_a_call_watched_to_its_end_isnt_told_again(page, served, held_invoke):
     expect(page.locator(".aa-bell-count")).to_have_count(0)
     page.locator(".aa-bell summary").click()
     expect(page.locator(".aa-bell-line")).to_have_count(1)
+
+
+ROLLING_OUT = "#/ecs/@service/prod%2Fcheckout-api"
+WILL_TELL, WOULD_TELL = "Will tell you when it's done", "Tell me when it's done"
+
+
+def _running_glue_page() -> str:
+    core = SERVED_VIEWS["glue"].core
+    run = next(run for run in core.job("ml-features-build").runs if run.is_going)
+    return f"#/glue/@job_run/{run.id}?job=ml-features-build"
+
+
+@pytest.fixture
+def quick_follower(served, monkeypatch) -> Iterator[None]:
+    """
+    What's followed is asked about several times a second, and nothing is followed or kept once the test is over.
+    """
+    monkeypatch.setattr(follower, "ASK_FIRST", 0.2)
+    monkeypatch.setattr(follower, "ASK_MOST", 0.2)
+    yield
+    _follow_nothing()
+    httpx.delete(f"{served}/api/notifications", headers={"X-AWS-Analyzer-Token": TOKEN})
+
+
+def test_what_runs_when_its_opened_is_told_wherever_you_are_when_it_ends(page, served, quick_follower, monkeypatch):
+    _open(page, served, ROLLING_OUT)
+    expect(page.locator(".aa-posted")).to_have_text(WILL_TELL)
+    page.locator(".aa-pagetabs a", has_text="Tasks").click()
+    expect(page.locator(".aa-pagetabs .aa-on")).to_contain_text("Tasks")
+    expect(page.locator(".aa-promise")).to_have_count(0)
+    page.locator(".aa-tab a", has_text="Home").click()
+    expect(page.locator(".aa-promise")).to_contain_text("I'll tell you when it's done")
+    expect(page.locator(".aa-promise")).to_contain_text("prod/checkout-api: deployment")
+
+    core = SERVED_VIEWS["ecs"].core
+    going = next(each for each in core.service("prod/checkout-api").service.deployments if each.rollout == "IN_PROGRESS")
+    monkeypatch.setattr(core, "deployment_status", lambda *_: replace(going, rollout="COMPLETED", running=4, desired=4))
+    told = page.locator(".aa-told-card")
+    expect(told).to_contain_text("prod/checkout-api: deployment is done")
+    expect(told).to_contain_text("4 of 4 tasks running")
+    expect(page.locator(".aa-promise")).to_have_count(0)
+    told.locator("a").click()
+    expect(page).to_have_url(re.compile(re.escape(ROLLING_OUT)))
+
+
+@pytest.mark.parametrize("address", [
+    _running_glue_page, "#/sagemaker_env/@training_job/xgb-tuning-7", "#/sagemaker_env/pipelines?pipeline=forecast-pipeline",
+    "#/stepfunctions/@execution/ord-91c2?machine=order-pipeline",
+])
+def test_every_page_of_something_running_follows_it(page, served, quick_follower, address):
+    _open(page, served, address() if callable(address) else address)
+    expect(page.locator(".aa-posted")).to_have_text(WILL_TELL)
+    expect(page.locator(".aa-bell-going")).to_have_count(1)
+
+
+def test_the_page_reads_itself_again_when_what_it_shows_ends(page, served, quick_follower, monkeypatch):
+    _open(page, served, _running_glue_page())
+    expect(page.locator(".aa-posted")).to_have_text(WILL_TELL)
+    core = SERVED_VIEWS["glue"].core
+    ended = next(run for run in core.job("ml-features-build").runs if run.is_good)
+    with page.expect_response(re.compile("api/glue/run\\?")):
+        monkeypatch.setattr(core, "run_status", lambda *_: ended)
+    expect(page.locator(".aa-told-card")).to_have_count(0)
+    expect(page.locator(".aa-bell-count")).to_have_count(0)
+
+
+def test_what_was_let_go_isnt_followed_when_its_opened_again(page, served, quick_follower):
+    _open(page, served, ROLLING_OUT)
+    expect(page.locator(".aa-posted")).to_have_text(WILL_TELL)
+    page.locator(".aa-tab a", has_text="Home").click()
+    page.locator(".aa-promise button", has_text="Don't tell me").click()
+    expect(page.locator(".aa-promise")).to_have_count(0)
+    expect(page.locator(".aa-bell-going")).to_have_count(0)
+    page.goto(f"{served}/?token={TOKEN}{ROLLING_OUT}")
+    page.reload()
+    button = page.locator(".aa-posted button")
+    expect(button).to_have_text(WOULD_TELL)
+    button.click()
+    expect(button).to_have_text(WILL_TELL)
+    page.locator(".aa-bell summary").click()
+    page.locator(".aa-bell-let-go").click()
+    expect(page.locator(".aa-bell-under-way")).to_have_count(0)
+    expect(button).to_have_text(WOULD_TELL)
+
+
+def test_nothing_is_followed_by_itself_once_thats_turned_off(page, served, quick_follower):
+    _open(page, served)
+    page.locator(".aa-bell summary").click()
+    always = page.locator(".aa-bell-always")
+    expect(always).to_have_attribute("aria-checked", "true")
+    always.click()
+    expect(always).to_have_attribute("aria-checked", "false")
+    page.reload()
+    _open_beside(page, ROLLING_OUT)
+    button = page.locator(".aa-posted button")
+    expect(button).to_have_text(WOULD_TELL)
+    expect(page.locator(".aa-bell-going")).to_have_count(0)
+    button.click()
+    expect(button).to_have_text(WILL_TELL)
 
 
 def test_opening_the_wall_reads_what_it_still_says(page, served, watched_queue):

@@ -1,23 +1,35 @@
 /**
  * The corner, where Nim tells what happened out of sight: a command that finished or failed on another tab, something
  * you started that ended (a call, an execution, an answer), and a watched thing that started failing or came back
- * (watch/WatchMarks.tsx). Nim is there for each, and takes it as it deserves (lib/cornerNews.ts). Good news goes by
+ * (watch/WatchMarks.tsx); and, when you leave something running, that its end will be told. Nim is there for each, and takes it as it deserves (lib/cornerNews.ts). Good news goes by
  * itself after a few seconds, a failure stays until it's looked at, and all of it is kept behind the bell
  * (notifications/Bell.tsx).
  */
 
 import { ArrowRight, X } from "lucide-preact";
-import type { Notification } from "../api/notifications";
+import type { Notification, UnderWay } from "../api/notifications";
+import { askToNotify, canAskToNotify } from "../desktopNotice";
+import { letGoOf } from "../follows";
 import {
   newsOfCommand,
+  newsOfPromise,
   newsOfStarted,
   newsOfWatched,
   newsThatMatters,
   type Reaction,
   reactionTo,
 } from "../lib/cornerNews";
+import { promiseWords } from "../lib/follows";
 import { duration } from "../lib/progress";
-import { dismissTold, isBellOpen, markRead, toldNow } from "../notifications";
+import {
+  dismissPromise,
+  dismissTold,
+  isBellOpen,
+  markRead,
+  notificationList,
+  promised,
+  toldNow,
+} from "../notifications";
 import { catalog, mascotShown } from "../state";
 import { dismissNotice, type Notice, notices } from "../tabActivity";
 import { watchNotices } from "../watch";
@@ -38,6 +50,11 @@ const CORNER = [
 ].join(" ");
 const NOTICES = [
   "aa-notices tw:flex tw:flex-col tw:gap-2 tw:w-[min(360px,calc(100vw_-_100px))] tw:m-0 tw:p-0 tw:list-none",
+].join(" ");
+
+const CHOICE = [
+  "aa-promise-choice tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent tw:[&]:[font:600_.82rem_var(--sans)]",
+  "tw:cursor-pointer tw:hover:underline tw:focus-visible:[outline:2px_solid_var(--focus)]",
 ].join(" ");
 
 function NoticeCard({ notice }: { notice: Notice }) {
@@ -92,6 +109,49 @@ function ToldCard({ news }: { news: Notification }) {
   );
 }
 
+/** What was left running, promised once: it goes by itself, unless the reader wouldn't be told. */
+function PromiseCard({ going }: { going: UnderWay[] }) {
+  const { title, more } = promiseWords(going);
+  const canDrop = going.every((each) => each.can_drop);
+  const drop = () => {
+    dismissPromise();
+    for (const each of going) void letGoOf(each.id).catch(() => {});
+  };
+  const askBrowser = () => {
+    askToNotify();
+    dismissPromise();
+  };
+  return (
+    <li class={`${NOTICE} aa-promise`}>
+      <div class={NOTICE_TEXT}>
+        <strong>{title}</strong>
+        <span class="tw:line-clamp-2 tw:[overflow-wrap:anywhere]">{more}</span>
+        <span class="tw:flex tw:flex-wrap tw:gap-x-4 tw:mt-1">
+          {canAskToNotify() ? (
+            <button type="button" class={CHOICE} onClick={askBrowser}>
+              On my desktop too
+            </button>
+          ) : null}
+          {canDrop ? (
+            <button type="button" class={CHOICE} onClick={drop}>
+              Don't tell me
+            </button>
+          ) : null}
+        </span>
+      </div>
+      <button type="button" class={GHOST} aria-label="Dismiss" onClick={dismissPromise}>
+        <Icon of={X} alone />
+      </button>
+    </li>
+  );
+}
+
+/** What was promised and still runs. */
+function promisedStill(): UnderWay[] {
+  const going = new Set(notificationList.value?.under_way.map((each) => each.id));
+  return promised.value.filter((each) => going.has(each.id));
+}
+
 /** Nim beside the notices, taking the news that matters most; a plain icon while the mascot is off. */
 function CornerNim({ reaction, news }: { reaction: Reaction; news: string }) {
   const { mood, gesture } = reaction;
@@ -103,6 +163,7 @@ function CornerNim({ reaction, news }: { reaction: Reaction; news: string }) {
 
 /** The notices as a list. */
 function NoticeList() {
+  const left = promisedStill();
   return (
     <ul class={NOTICES} aria-live="polite" aria-label="Notices">
       <WatchNotices />
@@ -112,18 +173,21 @@ function NoticeList() {
       {notices.value.map((notice) => (
         <NoticeCard key={notice.id} notice={notice} />
       ))}
+      {left.length ? <PromiseCard going={left} /> : null}
     </ul>
   );
 }
 
 /** The corner: Nim, and what it has to tell as cards beside it, while the bell's list is shut. */
 export function Notices() {
+  const left = promisedStill().map((each) => each.id);
   const showing = isBellOpen.value
     ? []
     : [
         ...toldNow.value.map(newsOfStarted),
         ...watchNotices.value.map(newsOfWatched),
         ...notices.value.map(newsOfCommand),
+        ...(left.length ? [newsOfPromise(left)] : []),
       ];
   const corner = useNotices(showing.map((news) => news.key).join("\n"), ".aa-notice, .aa-notices-nim");
   const news = newsThatMatters(showing);

@@ -9,7 +9,7 @@ import type { WatchEvent } from "../api/watch";
 import { type Gesture, type Mood, moodOfError } from "./nim";
 
 /** What a piece of news is about, whether it went well or not. */
-type Happening = "ran" | "ended" | "answered" | "asks" | "recovered" | "awaited";
+type Happening = "ran" | "ended" | "answered" | "asks" | "recovered" | "awaited" | "promised";
 
 export interface CornerNews {
   /** Tells one piece of news from the next, so that each is greeted once. */
@@ -32,6 +32,7 @@ const GOOD_REACTIONS: Record<Happening, Reaction> = {
   asks: { mood: "asking", gesture: "tilt" },
   recovered: { mood: "relieved", gesture: "sigh" },
   awaited: { mood: "", gesture: "hop" },
+  promised: { mood: "", gesture: "blink" },
 };
 
 /** The failures with a look of their own; any other gets the warning sign. */
@@ -71,6 +72,11 @@ export function newsOfStarted({ id, source, action, tone, title, more }: Notific
   const answered = ANSWERS.has(source) ? "answered" : "ended";
   const happening = source === "agent" && action === AGENT_ASKS ? "asks" : answered;
   return { key: id, happening, isBad: tone === "bad", words: saidOf(title, more) };
+}
+
+/** The promise to tell the end of what the reader left running. */
+export function newsOfPromise(ids: string[]): CornerNews {
+  return { key: `promised ${ids.join(" ")}`, happening: "promised", isBad: false, words: "" };
 }
 
 /** News of a watched thing; `what` is '' for one that couldn't be watched. */

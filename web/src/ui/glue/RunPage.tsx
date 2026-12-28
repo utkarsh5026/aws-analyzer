@@ -28,10 +28,11 @@ import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { B_NOTE, B_PRE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
-import { useRead } from "../useRead";
+import { readAfresh, useRead } from "../useRead";
 import { MetricsChart } from "./MetricsChart";
 import { COLUMNS, FACTS, Fact } from "./parts";
 import { RunList } from "./RunList";
@@ -197,6 +198,13 @@ export function RunPage({ service, route }: { service: Service; route: Route }) 
       <div class={`${OV} aa-gl`}>
         <div class="aa-ov-controls tw:flex tw:items-center tw:gap-3">
           <span class="tw:ml-auto" />
+          {page?.run.tone === "going" ? (
+            <KeepMePosted
+              thing={{ kind: "glue_run", parts: [job, page.run.id] }}
+              isOpened
+              onEnded={() => readAfresh("api/glue/")}
+            />
+          ) : null}
           {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
           <button type="button" class={GHOST} disabled={read.reading} onClick={() => setReadings(readings + 1)}>
             <Icon of={RotateCw} />

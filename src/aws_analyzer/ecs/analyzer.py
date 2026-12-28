@@ -21,7 +21,9 @@ from .._kit.names import close_names, did_you_mean, same_name
 
 from .analysis.parsing import parse_definition, parse_service, parse_task
 from .helpers import ServiceRef, last_part, parse_service_ref
-from .models import EcsService, EcsTask, RegionServices, ServiceFacts, TaskDefinition, TaskLog, UsagePoint
+from .models import (
+    Deployment, EcsService, EcsTask, RegionServices, ServiceFacts, TaskDefinition, TaskLog, UsagePoint,
+)
 from .prices import ECS_PRICES
 
 LOG_LINES = 40
@@ -222,6 +224,14 @@ class ECSAnalyzer(_BaseAnalyzer):
             return None
         found = [parse_service(raw) for raw in answer["services"] if raw["status"] != "INACTIVE"]
         return found[0] if found else None
+
+    def deployment_status(self, ref: str, deployment_id: str) -> Deployment | None:
+        """
+        One deployment of a service ('cluster/service') as it stands now, in one DescribeServices; None once ECS no
+        longer lists it, because a newer one took its place. Raises _Hint when there's no such service.
+        """
+        _, found = self._find(parse_service_ref(ref))
+        return next((each for each in found.deployments if each.id == deployment_id), None)
 
     def _find(self, named: ServiceRef) -> tuple[ServiceRef, EcsService]:
         """

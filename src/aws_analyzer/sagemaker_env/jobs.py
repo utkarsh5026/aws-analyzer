@@ -339,6 +339,21 @@ class _JobReads:
                 raise
         return real, self._pipeline_history(real)
 
+    def pipeline_run_status(self, pipeline: str, arn: str) -> PipelineRun:
+        """
+        One run of a pipeline as it stands now, in one DescribePipelineExecution, without its steps.
+        """
+        run = PipelineRun(pipeline, arn)
+        self._describe_run(run)
+        return run
+
+    def _describe_run(self, run: PipelineRun) -> None:
+        desc = self.client.describe_pipeline_execution(PipelineExecutionArn=run.arn)
+        run.name = desc.get("PipelineExecutionDisplayName") or run.arn.rsplit("/", 1)[-1]
+        run.status = desc.get("PipelineExecutionStatus", "")
+        run.started, run.modified = desc.get("CreationTime"), desc.get("LastModifiedTime")
+        run.failure = desc.get("FailureReason", "")
+
     def pipeline_run(self, pipeline: str, run: str | int | None = None) -> PipelineRun:
         """
         One run of a pipeline (the newest unless `run` names one: 1 is the one before, or an ARN or display name):
@@ -349,11 +364,7 @@ class _JobReads:
         arn = self._pick_run(pipeline, run, history)
         result = PipelineRun(pipeline, arn, runs=history)
         try:
-            desc = self.client.describe_pipeline_execution(PipelineExecutionArn=arn)
-            result.name = desc.get("PipelineExecutionDisplayName") or arn.rsplit("/", 1)[-1]
-            result.status = desc.get("PipelineExecutionStatus", "")
-            result.started, result.modified = desc.get("CreationTime"), desc.get("LastModifiedTime")
-            result.failure = desc.get("FailureReason", "")
+            self._describe_run(result)
         except (ClientError, BotoCoreError) as exc:
             result.errors["run"] = _error_name(exc)
         defined = []

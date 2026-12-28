@@ -60,8 +60,9 @@ class Notification:
 @dataclass(frozen=True)
 class UnderWay:
     """
-    Something the user started that hasn't ended (errands.py): its ID, which its notification will have too, what it is
-    in a few words, the page to go back to and when it started. Known only while the server runs.
+    Something the user started, or asked about, that hasn't ended (errands.py, follower.py): its ID, which its
+    notification will have too, what it is in a few words, the page to go back to and when it started. `can_drop` says
+    it goes on in AWS by itself, so being told about its end can be called off.
     """
 
     id: str
@@ -70,6 +71,7 @@ class UnderWay:
     title: str
     href: str
     at: datetime
+    can_drop: bool = False
 
 
 @dataclass(frozen=True)
@@ -191,9 +193,10 @@ class NotificationCenter:
 
     def begin(self, started: UnderWay) -> None:
         """
-        Puts something the user started under way.
+        Puts something under way. How it ended before is dropped: an execution may be redriven after it failed.
         """
-        with self._lock:
+        with self._changing():
+            self._keep([each for each in self._kept if each.id != started.id])
             self._under_way[started.id] = started
             self._changes += 1
 

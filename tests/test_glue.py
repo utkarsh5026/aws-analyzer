@@ -238,3 +238,9 @@ def test_a_job_in_another_case_is_found_and_a_typo_gets_the_closest(core):
     assert core.job(fake_glue.DEDUPE.upper()).job.name == fake_glue.DEDUPE
     with pytest.raises(_Hint, match=f"Did you mean '{fake_glue.DEDUPE}'"):
         core.job(fake_glue.DEDUPE[1:])
+
+
+def test_one_runs_status_is_a_single_read(core):
+    run = next(run for run in core.job("ml-features-build").runs if run.is_going)
+    status = core.run_status("ml-features-build", run.id)
+    assert (status.id, status.is_going) == (run.id, True)

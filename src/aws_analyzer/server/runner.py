@@ -42,7 +42,7 @@ from .attention import (
 from .catalog import BY_KEY, Parameter, Service, argument_value, served_names, view_commands
 from .jobs import DONE, FAILED, STOPPED, Job, JobBoard, JobStopped, job_progress
 from .notifications.errands import ErrandDesk
-from .notifications.execution_watch import ExecutionWatch
+from .notifications.follower import Follower
 from .notifications.lazy import LazyCenter
 from .opening import runs_on_open
 from .region import NO_REGION, region_shown
@@ -249,7 +249,7 @@ class ReportRunner:
         self.times_moved = 0
         self.center = LazyCenter(self.settings)
         self.jobs.desk = ErrandDesk(self.center)
-        self.executions = ExecutionWatch(lambda: self.core("stepfunctions"), self.center)
+        self.follower = Follower(self.core, self.center)
 
     def read_region(self, region: str) -> None:
         """

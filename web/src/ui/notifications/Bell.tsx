@@ -11,6 +11,7 @@ import { newsOf } from "../../lib/briefing";
 import { bellWords, byDay, countWords, unread } from "../../lib/notifications";
 import { WATCH_PAGE } from "../../lib/watch";
 import { clearNotifications, isBellOpen, markRead, notificationList, notificationsError } from "../../notifications";
+import { tellsWhatIOpen, tellWhatIOpen } from "../../state";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
 import { SmallTrouble } from "../nim/Said";
@@ -52,6 +53,18 @@ const FOOT = [
   "tw:text-[.82rem] tw:[&_a]:mr-auto tw:[&_a]:text-muted tw:[&_a]:no-underline tw:[&_a:hover]:text-accent",
 ].join(" ");
 
+const ALWAYS = [
+  "aa-bell-always tw:group tw:flex tw:flex-none tw:items-center tw:gap-4 tw:w-full tw:py-2.5 tw:px-5 tw:border-0",
+  "tw:border-t tw:border-solid tw:border-t-line tw:bg-transparent tw:text-ink tw:text-left tw:cursor-pointer",
+  "tw:[&]:[font:400_.84rem_var(--sans)] tw:hover:bg-[color-mix(in_srgb,var(--paper-2)_60%,transparent)]",
+].join(" ");
+const TRACK = [
+  "tw:relative tw:flex-none tw:w-8.5 tw:h-5 tw:rounded-full tw:bg-line-2 tw:group-aria-checked:bg-accent",
+  "tw:after:absolute tw:after:top-0.5 tw:after:left-0.5 tw:after:w-4 tw:after:h-4 tw:after:rounded-full",
+  "tw:after:bg-surface tw:after:content-[''] tw:group-aria-checked:after:translate-x-3.5",
+  "tw:motion-safe:after:[transition:translate_.15s_ease]",
+].join(" ");
+
 function Group({ title, isBad = false, children }: { title: string; isBad?: boolean; children: ComponentChildren }) {
   return (
     <section aria-label={title}>
@@ -90,6 +103,24 @@ function News({ onOpen }: { onOpen: (id: string) => void }) {
         </Group>
       ))}
     </div>
+  );
+}
+
+/** Whether what's opened while it runs is followed by itself (KeepMePosted.tsx). */
+function AlwaysSwitch() {
+  const isOn = tellsWhatIOpen.value;
+  return (
+    <button type="button" class={ALWAYS} role="switch" aria-checked={isOn} onClick={() => tellWhatIOpen(!isOn)}>
+      <span class="tw:flex-1">
+        <span class="tw:block tw:font-medium">Always tell me about what I open</span>
+        <span class="tw:block tw:text-muted tw:text-[.78rem]">
+          {isOn
+            ? "Open something still running and move on: I'll say when it's done"
+            : "Off: click Tell me when it's done on its page"}
+        </span>
+      </span>
+      <span class={TRACK} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -148,7 +179,7 @@ export function Bell() {
             {countWords(waiting.length)}
           </span>
         ) : null}
-        {isGoing ? <span class={GOING} title="Something you started is under way" /> : null}
+        {isGoing ? <span class={GOING} title="Something I'll tell you the end of is under way" /> : null}
       </summary>
       {isOpen ? (
         <section class={PANEL} aria-label="Notifications">
@@ -159,6 +190,7 @@ export function Bell() {
             </SmallTrouble>
           ) : null}
           <News onOpen={open} />
+          <AlwaysSwitch />
           <Foot onLeave={close} />
         </section>
       ) : null}

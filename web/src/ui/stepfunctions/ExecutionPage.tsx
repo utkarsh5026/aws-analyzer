@@ -11,7 +11,7 @@
 
 import { ChevronLeft, ChevronRight, ExternalLink, List, RotateCcw, RotateCw } from "lucide-preact";
 import { useLayoutEffect, useState } from "preact/hooks";
-import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
+import type { ExecutionView, PageExecution, StepDetail } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
 import { ActionsContext, CopyButton, copyText } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
@@ -61,10 +61,10 @@ import {
   STATUS,
 } from "../look";
 import { Trouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { readAfresh, useRead } from "../useRead";
-import { TellWhenFinished } from "../watch/TellMe";
 import { CompareView } from "./CompareView";
 import { InputOutput, RunningMark, StatusPill } from "./ExecutionParts";
 import { LiveLogs } from "./live/LiveLogs";
@@ -95,12 +95,12 @@ interface HeadProps {
   service: Service;
   route: Route;
   view: ExecutionView | null;
-  /** Its status by the newest read of either tab. */
-  status: string | undefined;
+  /** It as the newest read of either tab found it. */
+  execution: PageExecution | undefined;
   tab: string;
 }
 
-function Head({ service, route, view, status, tab }: HeadProps) {
+function Head({ service, route, view, execution, tab }: HeadProps) {
   const machine = view?.machine ?? route.args.machine ?? "";
   const days = daysOf(route.args);
   const reference = route.args.ref || `${machine}/${route.name}`;
@@ -121,7 +121,7 @@ function Head({ service, route, view, status, tab }: HeadProps) {
       <h1 class={PAGETITLE}>
         <ServiceIcon service={service} />
         <code class="tw:min-w-0 tw:[overflow-wrap:anywhere]">{route.name}</code>
-        {status ? <StatusPill status={status} /> : null}
+        {execution ? <StatusPill status={execution.status} /> : null}
         <button
           class={GHOST}
           type="button"
@@ -130,6 +130,13 @@ function Head({ service, route, view, status, tab }: HeadProps) {
         >
           Copy as cell
         </button>
+        {execution && canTellEnd(execution) ? (
+          <KeepMePosted
+            thing={{ kind: "execution", parts: [execution.arn] }}
+            isOpened
+            onEnded={() => readAfresh(STEPFUNCTIONS_READS)}
+          />
+        ) : null}
       </h1>
       <nav class={PAGETABS} aria-label={`${route.name}'s tabs`}>
         {EXECUTION_TABS.map((each) => (
@@ -169,9 +176,6 @@ function Controls(props: { route: Route; view: ExecutionView | null; reading: bo
           <Icon of={RotateCcw} />
           Start again
         </a>
-      ) : null}
-      {view && canTellEnd(view.execution) ? (
-        <TellWhenFinished machine={view.machine} execution={view.execution.arn} />
       ) : null}
       {view ? <CopyButton text={view.execution.arn} label="Copy ARN" /> : null}
       {view?.console ? (
@@ -459,14 +463,16 @@ function CompareTab({ route, view, offered, onRead }: CompareTabProps) {
 
 /** The page of the execution `route` names. */
 export function ExecutionPage({ service, route }: { service: Service; route: Route }) {
-  const [liveStatus, setLiveStatus] = useState<string>();
+  const [live, setLive] = useState<PageExecution>();
   const [opened, setOpened] = useState("");
   const base = executionReadAddress(route);
   const isOnLogs = route.args.view === LOGS_VIEW || (!route.args.view && opened === LOGS_VIEW);
   const wanted = isOnLogs ? null : base;
   const read = useRead<ExecutionView>(wanted);
   const view = read.data;
-  const status = liveStatus ?? view?.execution.status;
+  const hasEnded = view !== null && view.execution.status !== "RUNNING";
+  const execution = hasEnded ? view.execution : (live ?? view?.execution);
+  const status = execution?.status;
   const tab = route.args.view ? viewOf(route, status) : opened || viewOf(route, status);
   useLayoutEffect(() => {
     if (tab && !opened) setOpened(tab);
@@ -474,14 +480,14 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
   useStillRunning(base ?? "", view);
   useUpToDate(view?.read_at, `${base} ${tab}`);
   useLayoutEffect(() => {
-    if (liveStatus) readAfresh(STEPFUNCTIONS_READS);
-  }, [liveStatus]);
+    if (live) readAfresh(STEPFUNCTIONS_READS);
+  }, [live?.status]);
   const machine = view?.machine ?? route.args.machine ?? "";
   const actions = useMachineActions(service, [machine], daysOf(route.args));
   const readItAgain = () => readAfresh(STEPFUNCTIONS_READS);
   return (
     <ActionsContext.Provider value={actions}>
-      <Head service={service} route={route} view={view} status={status} tab={tab} />
+      <Head service={service} route={route} view={view} execution={execution} tab={tab} />
       <div class={`${OV} aa-sfn aa-sfn-execution`}>
         {base ? null : (
           <p class={`${STATUS} aa-bad`}>
@@ -490,7 +496,7 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
           </p>
         )}
         {base && tab === LOGS_VIEW ? (
-          <LiveLogs key={route.name} route={route} onStatus={setLiveStatus} />
+          <LiveLogs key={route.name} route={route} onStatus={setLive} />
         ) : base && tab === COMPARE_VIEW ? (
           <CompareTab route={route} view={view} offered={actions.offered} onRead={readItAgain} />
         ) : (

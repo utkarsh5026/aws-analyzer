@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from .._kit.errors import _aws_refusal, _error_code
 from .list_windows import asked_days
+from .notifications.endings import SYNC
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -184,6 +185,7 @@ def _add_sync_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Ca
                 raise HTTPException(status_code=_CONFLICT, detail=exc.detail) from exc
             raise
         changed()
+        pages.runner.follower.started(SYNC, kb, started["data_source_id"], started["sync"]["id"])
         return started
 
     @app.get(f"{base}/sync/access", dependencies=[Depends(check_token)])

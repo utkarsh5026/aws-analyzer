@@ -8,7 +8,17 @@ import { isSameRoute, parseRoute } from "./route";
 import { clockAt, WATCH_PAGE } from "./watch";
 
 const MOST_COUNTED = 99;
-const TOLD_IN_CORNER = new Set(["invoke", "execution", "agent", "chat"]);
+const TOLD_IN_CORNER = new Set([
+  "invoke",
+  "execution",
+  "sync",
+  "glue_run",
+  "training_job",
+  "pipeline_run",
+  "deployment",
+  "agent",
+  "chat",
+]);
 
 /** The ones not looked at yet. */
 export function unread(notifications: Notification[]): Notification[] {

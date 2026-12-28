@@ -4,7 +4,9 @@ in the bar on every page. The notices in the page's corner go by themselves; eve
 
 - center.py: a Notification, and the NotificationCenter that adds, ends, reads and clears them and keeps them in a file;
 - errands.py: what someone started and left to run (an Errand on its Job), under way and then how it ended;
-- execution_watch.py: a started Step Functions execution, asked about until it ends;
+- endings.py: what runs in AWS and ends by itself (an execution, a sync, a Glue run, a training job, a pipeline run, a
+  deployment): what each is called and the read that says how it ended;
+- follower.py: those, asked about until they end, kept in a file so a restarted server goes on;
 - transfers.py: what a copy or an upload in S3 says;
 - lazy.py: the centre, made when it's first asked for;
 - routes.py: /api/notifications.

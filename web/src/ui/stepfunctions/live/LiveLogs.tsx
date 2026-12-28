@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { LiveExecution } from "../../../api/stepfunctions";
+import type { LiveExecution, PageExecution } from "../../../api/stepfunctions";
 import { CopyButton } from "../../../blocks/actions";
 import { executionReadAddress, executionStreamAddress } from "../../../lib/executionPage";
 import { brokenSpan, type LiveRun, liveRun, type Sift, type Span, spanOfStep } from "../../../lib/liveRun";
@@ -234,14 +234,14 @@ function Watched({ sample, read, address, onAgain }: WatchedProps) {
   );
 }
 
-/** The Logs tab of the execution `route` names; `onStatus` hears its status whenever it changes. */
-export function LiveLogs({ route, onStatus }: { route: Route; onStatus: (status: string) => void }) {
+/** The Logs tab of the execution `route` names; `onStatus` hears of it whenever its status changes. */
+export function LiveLogs({ route, onStatus }: { route: Route; onStatus: (execution: PageExecution) => void }) {
   const [round, setRound] = useState(0);
   const read = useLiveExecution(executionStreamAddress(route), round);
-  const status = read.sample?.execution.status;
+  const execution = read.sample?.execution;
   useEffect(() => {
-    if (status) onStatus(status);
-  }, [status]);
+    if (execution) onStatus(execution);
+  }, [execution?.status]);
   if (read.sample) {
     const address = executionReadAddress(route) ?? "";
     return <Watched sample={read.sample} read={read} address={address} onAgain={() => setRound(round + 1)} />;

@@ -20,6 +20,7 @@ import { Icon } from "../Icon";
 import { JobAccessParts, TryAnyway } from "../JobCheck";
 import { GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, SPIN, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
+import { KeepMePosted } from "../notifications/KeepMePosted";
 import { BUTTON } from "../overview/Parts";
 import { forgetReads } from "../useRead";
 import { forgetFiles } from "./useFiles";
@@ -124,7 +125,7 @@ function useSync(kb: string, step: SyncStep, onChanged: () => void) {
     setProblem("");
     setTries(tries + 1);
   };
-  return { look, problem, refused, isStarting, isRunning: Boolean(followed), start, followAgain };
+  return { look, problem, refused, isStarting, followed, start, followAgain };
 }
 
 function Bar({ share, label }: { share: number; label: string }) {
@@ -172,8 +173,9 @@ function Look({ look, kb }: { look: SyncLook; kb: string }) {
 }
 
 function SyncRow({ kb, step, onChanged }: { kb: string; step: SyncStep; onChanged: () => void }) {
-  const { look, problem, refused, isStarting, isRunning, start, followAgain } = useSync(kb, step, onChanged);
+  const { look, problem, refused, isStarting, followed, start, followAgain } = useSync(kb, step, onChanged);
   const { plan } = step;
+  const isRunning = Boolean(followed);
   const isBusy = isStarting || isRunning;
   const synced = step.last_synced ? `last synced ${changedAgo(step.last_synced)}` : "never synced";
   return (
@@ -212,6 +214,15 @@ function SyncRow({ kb, step, onChanged }: { kb: string; step: SyncStep; onChange
         </div>
       ) : null}
       {look ? <Look look={look} kb={kb} /> : null}
+      {followed ? (
+        <p class="tw:mt-2 tw:mb-0">
+          <KeepMePosted
+            thing={{ kind: "sync", parts: [kb, step.data_source_id, followed] }}
+            isOpened
+            onEnded={onChanged}
+          />
+        </p>
+      ) : null}
       {problem ? (
         <div class="tw:mt-2">
           <SmallTrouble class={STATUS}>{problem}</SmallTrouble>

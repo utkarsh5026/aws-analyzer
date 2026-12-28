@@ -4,9 +4,10 @@
  * under way, above them: the same line with its time running.
  */
 
-import { ArrowRight, Check, Eye, type LucideIcon, MessageCircle, TriangleAlert, Undo2 } from "lucide-preact";
+import { ArrowRight, Check, Eye, type LucideIcon, MessageCircle, TriangleAlert, Undo2, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Notification, UnderWay } from "../../api/notifications";
+import { letGoOf } from "../../follows";
 import { readAgo } from "../../lib/ago";
 import { agentLook } from "../../lib/briefing";
 import { lasted, spanWords, standing, titleParts } from "../../lib/notifications";
@@ -55,6 +56,11 @@ const AGENT = [
 ].join(" ");
 const WHEN = "tw:text-muted tw:text-[.76rem] tw:whitespace-nowrap tw:tabular-nums tw:text-right";
 const NEW = "aa-bell-new tw:inline-block tw:w-2 tw:h-2 tw:ml-1.5 tw:rounded-full tw:bg-accent tw:[&.aa-bad]:bg-bad";
+
+const LET_GO = [
+  "aa-bell-let-go tw:relative tw:z-1 tw:inline-flex tw:p-1 tw:border-0 tw:rounded-md tw:bg-transparent tw:text-muted",
+  "tw:cursor-pointer tw:hover:text-ink tw:hover:bg-paper-2",
+].join(" ");
 
 function markOf({ state, tone }: Notification): { icon: LucideIcon; went: string } {
   if (state === "recovered") return { icon: Undo2, went: "ok" };
@@ -150,7 +156,7 @@ function useRunning(since: string): string {
   return spanWords((now - Date.parse(since)) / 1000);
 }
 
-/** Something the reader started that hasn't ended, with its time running. */
+/** Something the reader started, or opened while it ran, that hasn't ended, with its time running. */
 export function UnderWayLine({ going, onOpen }: { going: UnderWay; onOpen: () => void }) {
   const running = useRunning(going.at);
   return (
@@ -162,7 +168,20 @@ export function UnderWayLine({ going, onOpen }: { going: UnderWay; onOpen: () =>
       <a class={`${OPEN} tw:font-medium`} href={going.href} onClick={onOpen}>
         {going.title}
       </a>
-      <span class={WHEN}>{running}</span>
+      <span class={`${WHEN} tw:inline-flex tw:items-center tw:gap-1.5`}>
+        {running}
+        {going.can_drop ? (
+          <button
+            type="button"
+            class={LET_GO}
+            aria-label={`Don't tell me when ${going.title} ends`}
+            title="Don't tell me when it ends"
+            onClick={() => void letGoOf(going.id).catch(() => {})}
+          >
+            <Icon of={X} alone size={13} />
+          </button>
+        ) : null}
+      </span>
     </li>
   );
 }
