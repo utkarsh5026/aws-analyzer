@@ -1352,7 +1352,7 @@ def test_the_changes_tab_compares_the_versions_picked(page, served):
 def test_the_changes_tab_says_how_to_keep_versions_when_there_are_none(page, served):
     _open(page, served, "#/lambda_functions/@function/report-api?tab=changes")
     expect(page.locator(".aa-ov-verdict-head")).to_have_text("Nothing to compare $LATEST with")
-    expect(page.locator(".aa-b-command")).to_contain_text("aws lambda publish-version --function-name report-api")
+    expect(page.locator(".aa-b-command")).to_contain_text("aws lambda publish-version \\ --function-name report-api")
     _open(page, served, "#/lambda_functions/@function/report-api?tab=changes&old=9")
     expect(page.locator("main")).to_contain_text("report-api has no version or alias named 9.")
 
@@ -4071,7 +4071,7 @@ def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served,
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Failed with KeyError: 'customer_id'", timeout=20_000)
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Line 22 of etl.py")
     expect(page.locator(".aa-iv-log .aa-log-lv-error")).to_be_visible()
-    expect(page.locator(".aa-iv-command")).to_contain_text("aws lambda invoke --function-name orders-etl")
+    expect(page.locator(".aa-iv-command")).to_contain_text("aws lambda invoke \\ --function-name orders-etl")
     expect(page.locator(".aa-iv-board .aa-iv-row")).to_have_count(1)
     page.locator(".aa-ov-verdict").get_by_role("link", name="in Logs").click()
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
@@ -5412,7 +5412,9 @@ def test_a_pasted_refusal_is_asked_of_iam_and_answered_with_the_policy(page, ser
     expect(page.get_by_label("To what (blank: anything)")).to_have_value("arn:aws:s3:::acme-raw/a.csv")
     page.get_by_role("button", name="Ask IAM").click()
     expect(page.locator(".aa-iam-answer")).to_contain_text("No, it may not s3:PutObject")
-    expect(page.locator(".aa-iam-fix")).to_contain_text("aws iam put-role-policy --role-name acme-lambda-role")
+    expect(page.locator(".aa-iam-fix")).to_contain_text("aws iam put-role-policy \\ --role-name acme-lambda-role")
+    copy = page.locator(".aa-iam-fix .aa-cc").last.get_by_role("button", name="Copy")
+    expect(copy).to_have_attribute("title", re.compile(r"^Copy aws iam put-role-policy --role-name acme-lambda-role "))
 
 
 def test_a_refusal_typed_the_moment_the_check_form_appears_is_kept(page, served):
@@ -5858,7 +5860,7 @@ def test_the_query_advisor_designs_the_index_that_is_missing(page, served):
     _open(page, served, "#/dynamodb/@table/orders?tab=advisor&known=%5B%5B%22email%22%2C%22%3D%22%2C%22user1%40example.com%22%5D%5D")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("No key fits")
     index = page.get_by_label("An index on email")
-    expect(index).to_contain_text("aws dynamodb update-table --table-name orders")
+    expect(index).to_contain_text("aws dynamodb update-table \\ --table-name orders")
     expect(index).to_contain_text("by-email")
     page.get_by_label("Value to ask by").fill("")
     expect(page.get_by_text("Give an example value for email.")).to_be_visible()

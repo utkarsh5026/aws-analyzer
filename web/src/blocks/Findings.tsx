@@ -60,7 +60,7 @@ const B_POINTS = [
 const B_DETAIL =
   "aa-b-finding-detail tw:[&:is(html_*)]:mt-1 tw:text-ink tw:opacity-[.86] tw:text-[.9rem] tw:leading-[1.55]";
 const B_COMMAND = [
-  "aa-b-command tw:flex tw:items-center tw:gap-2 tw:mt-2.5 tw:min-w-0 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border",
+  "aa-b-command tw:flex tw:items-start tw:gap-2 tw:mt-2.5 tw:min-w-0 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border",
   "tw:border-line tw:rounded-lg tw:bg-[color-mix(in_srgb,var(--surface)_80%,transparent)]",
   "tw:[&_.aa-copy]:flex-none tw:[&_.aa-copy]:inline-flex tw:[&_.aa-copy]:items-center",
 ].join(" ");

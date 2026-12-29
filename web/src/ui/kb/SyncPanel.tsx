@@ -32,7 +32,7 @@ const ROW = "aa-kb-sync-row tw:py-3 tw:border-t tw:border-t-line tw:first:border
 const LINE = "tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-4 tw:items-center";
 const COMMAND = [
   "aa-kb-sync-command tw:mt-2 tw:text-[.8rem] tw:text-muted tw:[&_summary]:cursor-pointer tw:[&_div]:flex",
-  "tw:[&_div]:items-center tw:[&_div]:gap-2 tw:[&_div]:mt-1.5 tw:[&_code]:flex-1 tw:[&_code]:min-w-0",
+  "tw:[&_div]:items-start tw:[&_div]:gap-2 tw:[&_div]:mt-1.5 tw:[&_code]:flex-1 tw:[&_code]:min-w-0",
   "tw:[&_code]:py-1 tw:[&_code]:px-2 tw:[&_code]:rounded-md tw:[&_code]:bg-paper tw:[&_code]:text-ink",
   "tw:[&_code]:[font:.76rem_var(--mono)] tw:[&_code]:[overflow-wrap:anywhere]",
 ].join(" ");

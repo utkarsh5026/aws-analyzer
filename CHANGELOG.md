@@ -21,6 +21,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🌐 **Browser: long AWS commands are laid out to read** ([#601](https://github.com/utkarsh5026/aws-analyzer/pull/601))
+  - A long `aws ...` command shows each option on its own line, and opens up the JSON it's given. Short ones stay on one line.
+  - It's the same command, and *Copy* still copies it on one line, ready for any terminal.
 - 🌐 **Browser: the code editor looks and works like VS Code** ([#600](https://github.com/utkarsh5026/aws-analyzer/pull/600))
   - The Explorer, search, tabs, path, command list and status bar are where VS Code has them.
   - It starts in VS Code's light or dark colours, as the page is. The gear at the bottom left has other themes, and *Match the page* for the look it had.

@@ -42,7 +42,7 @@ const SUBNET = [
 const WHERE = "aa-net-where tw:flex tw:flex-col tw:gap-0.5 tw:min-w-0 tw:[overflow-wrap:anywhere]";
 const SAYS = "aa-net-says tw:m-0 tw:text-muted tw:leading-normal";
 const COMMAND = [
-  "aa-net-command tw:flex tw:items-center tw:gap-2 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border tw:border-line",
+  "aa-net-command tw:flex tw:items-start tw:gap-2 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border tw:border-line",
   "tw:rounded-lg tw:bg-surface tw:min-w-0",
 ].join(" ");
 const COMMAND_TEXT = "tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowrap tw:font-mono tw:text-[.76rem]";
