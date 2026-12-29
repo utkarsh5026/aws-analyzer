@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -20,7 +21,7 @@ from agent_lab.app import SITE, create_app
 from agent_lab.demo import toolkits_on
 from agent_lab.lab import SERVICES, Lab
 from agent_lab.scripted_model import TrialModel
-from agent_lab.trials import FACT_READERS
+from agent_lab.trials import CAUSES, FACT_READERS, TrialPlan
 from aws_analyzer.agent import AgentAnalyzer
 
 TOKEN = "test-token"
@@ -135,6 +136,11 @@ def test_the_site_is_built_from_web():
     assert digest.hexdigest() == built, "The site is older than agent-lab/web: run npm run build there."
 
 
+def test_the_page_has_words_for_every_cause():
+    written = (WEB / "src" / "causes.ts").read_text().partition("Record<Cause, Meaning> = {")[2].partition("\n};")[0]
+    assert re.findall(r"^  (\w+): \{", written, re.MULTILINE) == list(CAUSES)
+
+
 @pytest.fixture
 def address(lab):
     server = uvicorn.Server(uvicorn.Config(create_app(lab, TOKEN), port=0, log_level="error"))
@@ -184,6 +190,28 @@ def test_the_page_runs_a_test_and_opens_a_question(address, page):
     page.locator("button.row").nth(3).wait_for()
     page.get_by_role("link", name="New test").click()
     page.locator(".earlier a").wait_for()
+
+
+def test_the_page_shows_why_an_answer_went_wrong(address, page, lab):
+    test = lab.start(TrialPlan(questions=8, seed=1))
+    page.goto(f"{address}#/test/{test.id}")
+    page.get_by_role("link", name="New test").wait_for()
+    causes = page.locator(".causes")
+    assert "Made up" in causes.inner_text() and "Left out" in causes.inner_text()
+
+    causes.get_by_role("button", name="Made up").click()
+    assert page.locator("button.row").count() == 1 and "Made up" in page.locator(".row-note").last.inner_text()
+    causes.locator("li", has_text="Made up").locator(".chip").click()
+    trace = page.locator(".trace")
+    assert "No tool returned 208 MB" in trace.locator("summary").inner_text()
+    assert trace.locator("mark.is-said").inner_text() == "208 MB" and trace.locator(".is-broken").count() == 1
+    trace.locator("button.found-call").first.click()
+    page.locator(".steps details[open]").wait_for()
+
+    facts = page.locator(".facts")
+    asked = facts.locator(".fact-group li").count()
+    facts.get_by_role("button", name="All").click()
+    assert facts.locator(".fact-group li").count() > asked > 0
 
 
 @pytest.mark.parametrize(("key", "place"), [("s3", "this account"), ("stepfunctions", "us-east-1"),

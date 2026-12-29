@@ -15,6 +15,7 @@ import {
   VERDICTS,
 } from "../test";
 import { Markdown } from "./Markdown";
+import { Trace } from "./Trace";
 import { Stamp } from "./Verdict";
 
 const POINTS: Record<PointVerdict, { icon: typeof Check; tone: Tone; label: string }> = {
@@ -23,6 +24,12 @@ const POINTS: Record<PointVerdict, { icon: typeof Check; tone: Tone; label: stri
   wrong: { icon: X, tone: "wrong", label: "It said otherwise" },
   unsure: { icon: CircleHelp, tone: "part", label: "The marker couldn't settle this" },
 };
+
+/** The call a trace asked to see, and how many times one was asked for. */
+interface Asked {
+  key: string;
+  times: number;
+}
 
 interface PointProps {
   point: Point;
@@ -89,7 +96,14 @@ function AnswerKey({ item, test, onQuote }: { item: Item; test: Test; onQuote: (
   );
 }
 
-function StepLine({ step, startedAt }: { step: Step; startedAt: number }) {
+/** What's shown of a call: `wanted` is how many times a trace asked for it, 0 for never. */
+function StepLine({ step, startedAt, wanted }: { step: Step; startedAt: number; wanted: number }) {
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!wanted || !box.current) return;
+    box.current.open = true;
+    box.current.scrollIntoView({ block: "center" });
+  }, [wanted]);
   const at = <time>{formatSeconds(Math.max(0, step.from - startedAt))}</time>;
   const { call } = step;
   if (!call) {
@@ -103,7 +117,7 @@ function StepLine({ step, startedAt }: { step: Step; startedAt: number }) {
   return (
     <li class={`is-${call.state}`}>
       {at}
-      <details>
+      <details ref={box}>
         <summary>
           <ChevronRight size={14} aria-hidden="true" />
           <span class="step-words">{call.words}</span>
@@ -118,14 +132,19 @@ function StepLine({ step, startedAt }: { step: Step; startedAt: number }) {
   );
 }
 
-function Steps({ item }: { item: Item }) {
+function Steps({ item, asked }: { item: Item; asked: Asked }) {
   if (!item.steps.length) return null;
   return (
     <section class="steps">
       <h3>What it did</h3>
       <ol>
         {item.steps.map((step) => (
-          <StepLine key={step.key} step={step} startedAt={item.askedAt ?? 0} />
+          <StepLine
+            key={step.key}
+            step={step}
+            startedAt={item.askedAt ?? 0}
+            wanted={asked.key === step.key ? asked.times : 0}
+          />
         ))}
       </ol>
     </section>
@@ -192,7 +211,9 @@ const PENDING = {
 /** One question in full: what a right answer says beside what the agent did and answered. */
 export function Inspector({ item, test }: { item: Item; test: Test }) {
   const [pointedAt, setPointedAt] = useState("");
-  const { question, mark, answer } = item;
+  const [asked, setAsked] = useState<Asked>({ key: "", times: 0 });
+  const showCall = (key: string) => setAsked(({ times }) => ({ key, times: times + 1 }));
+  const { question, mark, answer, slips } = item;
   const pending = PENDING[stageOf(item)];
   return (
     <article class="inspector">
@@ -206,12 +227,26 @@ export function Inspector({ item, test }: { item: Item; test: Test }) {
         </div>
         {mark && <Stamp key={question.number} verdict={mark.verdict} isLarge />}
       </header>
+      {slips.length > 0 && (
+        <section class="traces" aria-label="Where it went wrong">
+          {slips.map((slip, place) => (
+            <Trace
+              key={`${slip.point}-${slip.claim}`}
+              slip={slip}
+              item={item}
+              test={test}
+              isOpen={!place}
+              onCall={showCall}
+            />
+          ))}
+        </section>
+      )}
       <div class="inspector-body">
         <AnswerKey item={item} test={test} onQuote={setPointedAt} />
         <div class="work">
           {pending && <p class="pending">{pending}</p>}
           {answer && <AnswerText answer={answer} mark={mark} pointedAt={pointedAt} />}
-          <Steps item={item} />
+          <Steps item={item} asked={asked} />
         </div>
       </div>
     </article>

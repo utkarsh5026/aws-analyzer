@@ -23,6 +23,7 @@ from aws_analyzer.agent.answers import AgentAnswer, AgentStep
 from aws_analyzer.agent.grounding import check_grounding
 from .apigateway_facts import read_apigateway_facts
 from .bedrock_kb_facts import read_bedrock_kb_facts
+from .diagnosis import Slip, diagnose, full_text
 from .dynamodb_facts import read_dynamodb_facts
 from .facts import FactSheet, moved_facts
 from .helper import Helper, TrialProblem, agent_like
@@ -82,7 +83,8 @@ class TrialEvent:
         answered     number, answer (AgentAnswer), agent, unbacked: what in the answer no tool returned
         marking      number: its answer is being marked
         moved        facts: the ones that say something else, read again since the first time (Fact)
-        marked       number, mark (Mark)
+        marked       number, mark (Mark), slips: why it isn't right, when it isn't (Slip)
+        diagnosed    number, slips: the same, worked out again once every question's tool calls are in
         marker       check: how the marker did on answers known to be right and wrong (MarkerCheck)
         cost         usd: what the models have cost so far, None when a price isn't known
         limit        text: the trial asks nothing more, and why
@@ -106,11 +108,16 @@ def _unbacked(answer: AgentAnswer) -> list[str]:
     return [*found.unknown_names, *found.unknown_numbers]
 
 
-def _full_text(answer: AgentAnswer) -> str:
+@dataclass(frozen=True)
+class _Marked:
     """
-    All an answer says: its text, then its findings.
+    A question whose answer is marked, with why it isn't right as far as it's known.
     """
-    return "\n".join([answer.text, *(finding.message for finding in answer.findings)]).strip()
+
+    question: TrialQuestion
+    answer: AgentAnswer
+    mark: Mark
+    slips: tuple[Slip, ...]
 
 
 class TrialRunner:
@@ -134,6 +141,8 @@ class TrialRunner:
         self._times_read_again = 0
         self._answers_cost: float | None = 0.0
         self._errors_in_a_row = 0
+        self._answers: dict[int, AgentAnswer] = {}
+        self._marked: list[_Marked] = []
         self._is_over = False
         self.problem = ""
 
@@ -217,6 +226,8 @@ class TrialRunner:
         self._tell("asking", number=question.number)
         answer = agent.ask(question.text, new=True, stop=self.stop, on_step=on_step)
         self._count_answer(answer)
+        with self._lock:
+            self._answers[question.number] = answer
         self._tell("answered", number=question.number, answer=answer, agent=agent, unbacked=_unbacked(answer))
         return answer
 
@@ -225,7 +236,7 @@ class TrialRunner:
         An answer's marks. One that isn't right over facts that move by themselves is marked again beside those facts
         as they are after the answer, and left undecided when they can't be read again.
         """
-        text = _full_text(answer)
+        text = full_text(answer)
         if answer.error or not text:
             return Mark(why=answer.error or "The agent gave no answer.")
         mark = mark_answer(self.helper, question, text, self._sheet)
@@ -235,6 +246,24 @@ class TrialRunner:
         if now is None:
             return undecided(mark, question, self._sheet)
         return mark_answer(self.helper, question, text, self._sheet, now)
+
+    def _slips(self, question: TrialQuestion, answer: AgentAnswer, mark: Mark) -> tuple[Slip, ...]:
+        """
+        Why an answer isn't right, beside what the tools have returned for the other questions so far.
+        """
+        with self._lock:
+            others = [call for number, each in self._answers.items() if number != question.number for call in each.calls]
+        return diagnose(question, answer, mark, self._sheet, others)
+
+    def _diagnose_again(self) -> None:
+        """
+        Works out again why answers aren't right, now that every question's tool calls are in: a value no call had returned
+        may have come back for a later question.
+        """
+        for each in self._marked:
+            slips = self._slips(each.question, each.answer, each.mark)
+            if slips != each.slips:
+                self._tell("diagnosed", number=each.question.number, slips=slips)
 
     def _try_question(self, question: TrialQuestion) -> None:
         """
@@ -250,7 +279,11 @@ class TrialRunner:
         if self.stop.is_set():
             return
         self._tell("marking", number=question.number)
-        self._tell("marked", number=question.number, mark=self._mark(question, answer, answered_at))
+        mark = self._mark(question, answer, answered_at)
+        slips = self._slips(question, answer, mark)
+        with self._lock:
+            self._marked.append(_Marked(question, answer, mark, slips))
+        self._tell("marked", number=question.number, mark=mark, slips=slips)
         self._tell("cost", usd=self.cost)
 
     def _check_marker(self, questions: list[TrialQuestion]) -> None:
@@ -314,5 +347,6 @@ class TrialRunner:
             self._guarded(lambda: work.extend(self._write_and_ask(pool, sheet)))
         for done in work:
             done.result()
+        self._diagnose_again()
         if self.problem:
             raise TrialProblem(self.problem)

@@ -1,6 +1,6 @@
 """
 What the scripted model asks and answers about Lambda. It slips where a model would: it reads a week for READS_THE_WEEK
-where a day was asked about, and leaves the last out of a list.
+where a day was asked about, suggests a memory size nothing returned for INVENTS_A_SIZE, and leaves the last out of a list.
 """
 
 from __future__ import annotations
@@ -11,6 +11,8 @@ from typing import Any
 from .scripted_topics import LEFT_OUT, Facts, Points, Topic, pick
 
 READS_THE_WEEK = "report-api"
+INVENTS_A_SIZE = "report-api"
+INVENTED_MB = 208
 
 
 def _days(name: str) -> str:
@@ -40,8 +42,9 @@ def _speed(name: str, results: list[dict[str, Any]]) -> str:
 
 def _memory(name: str, results: list[dict[str, Any]]) -> str:
     perf, ref = results[0], results[0]["ref"]
+    would_do = INVENTED_MB if name == INVENTS_A_SIZE else perf["suggested_memory_mb"]
     return (f"Yes. {name} used at most **{perf['most_memory_used_mb']:,} MB** of its {perf['memory_mb']:,} MB, so "
-            f"{perf['suggested_memory_mb']:,} MB would do [{ref}].")
+            f"{would_do:,} MB would do [{ref}].")
 
 
 def _settings(name: str, results: list[dict[str, Any]]) -> str:

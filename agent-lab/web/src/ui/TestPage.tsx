@@ -1,6 +1,7 @@
-import { Square } from "lucide-preact";
-import { useState } from "preact/hooks";
-import { stopTest, type TestSummary } from "../api";
+import { Square, X } from "lucide-preact";
+import { useRef, useState } from "preact/hooks";
+import { type Cause, stopTest, type TestSummary } from "../api";
+import { CAUSES, mainCause } from "../causes";
 import {
   byKind,
   countVerdicts,
@@ -15,6 +16,8 @@ import {
   verdictOf,
 } from "../test";
 import { Board } from "./Board";
+import { Causes } from "./Causes";
+import { Facts } from "./Facts";
 import { Inspector } from "./Inspector";
 import { useTest } from "./useTest";
 import { VerdictCells } from "./Verdict";
@@ -77,7 +80,8 @@ function Numbers({ test, about, now }: { test: Test; about: TestSummary; now: nu
   );
 }
 
-type Shown = "all" | "not-right";
+/** Which questions the board shows: every one, the ones that aren't right, or those of one cause. */
+type Shown = "all" | "not-right" | Cause;
 
 function Filters(props: { items: Item[]; shown: Shown; onShown: (shown: Shown) => void }) {
   const { items, shown, onShown } = props;
@@ -95,6 +99,11 @@ function Filters(props: { items: Item[]; shown: Shown; onShown: (shown: Shown) =
       >
         Not right {notRight}
       </button>
+      {shown !== "all" && shown !== "not-right" && (
+        <button type="button" aria-pressed="true" onClick={() => onShown("all")}>
+          {CAUSES[shown].label} <X size={13} aria-label="Show every question again" />
+        </button>
+      )}
       <ul>
         {byKind(items).map(({ kind, right, marked }) => (
           <li key={kind}>
@@ -111,37 +120,27 @@ function Filters(props: { items: Item[]; shown: Shown; onShown: (shown: Shown) =
 
 const isNotRight = (item: Item) => item.mark !== null && item.mark.verdict !== "right";
 
-function Behind({ test }: { test: Test }) {
-  const facts = test.sheet?.facts ?? [];
-  const problems = test.sheet?.problems ?? [];
-  if (!facts.length) return null;
+function shownOf(items: Item[], shown: Shown): Item[] {
+  if (shown === "all") return items;
+  return items.filter((item) => (shown === "not-right" ? isNotRight(item) : mainCause(item) === shown));
+}
+
+function ThrownAway({ test }: { test: Test }) {
+  const { thrownAway } = test;
+  if (!thrownAway.length) return null;
   return (
-    <section class="behind">
-      <details>
-        <summary>The {facts.length} facts the questions come from</summary>
-        {problems.length > 0 && <p class="trouble">Couldn't be read: {problems.join("; ")}</p>}
-        <ul>
-          {facts.map((fact) => (
-            <li key={fact.key}>{fact.says}</li>
-          ))}
-        </ul>
-      </details>
-      {test.thrownAway.length > 0 && (
-        <details>
-          <summary>
-            {test.thrownAway.length === 1 ? "1 question" : `${test.thrownAway.length} questions`} thrown away before
-            asking
-          </summary>
-          <ul>
-            {test.thrownAway.map(({ text, why }) => (
-              <li key={`${text}${why}`}>
-                {text} <span class="small">{why}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
+    <details class="thrown-away">
+      <summary>
+        {thrownAway.length === 1 ? "1 question" : `${thrownAway.length} questions`} thrown away before asking
+      </summary>
+      <ul>
+        {thrownAway.map(({ text, why }) => (
+          <li key={`${text}${why}`}>
+            {text} <span class="small">{why}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -150,6 +149,11 @@ export function TestPage({ id }: { id: string }) {
   const { test, about, problem, now } = useTest(id);
   const [picked, setPicked] = useState(0);
   const [shown, setShown] = useState<Shown>("all");
+  const inspector = useRef<HTMLDivElement>(null);
+  const openAndGo = (number: number) => {
+    setPicked(number);
+    requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: "start" }));
+  };
   if (!about) return problem ? <p class="trouble">{problem}</p> : <p class="pending">Opening the test</p>;
 
   const { headline, detail } = verdictOf(test);
@@ -181,10 +185,16 @@ export function TestPage({ id }: { id: string }) {
       <Numbers test={test} about={about} now={now} />
       {problem && <p class="trouble">{problem}</p>}
       {doubt && <p class="trouble">{doubt}</p>}
+      <Causes
+        items={test.items}
+        picked={shown === "all" || shown === "not-right" ? null : shown}
+        onPick={(cause) => setShown(cause ?? "all")}
+        onOpen={openAndGo}
+      />
       {test.items.length > 0 && <Filters items={test.items} shown={shown} onShown={setShown} />}
       <Board
         test={test}
-        items={shown === "all" ? test.items : test.items.filter(isNotRight)}
+        items={shownOf(test.items, shown)}
         now={now}
         open={open?.question.number ?? 0}
         onOpen={setPicked}
@@ -195,8 +205,9 @@ export function TestPage({ id }: { id: string }) {
           Follow the agent again
         </button>
       )}
-      {open && <Inspector key={open.question.number} item={open} test={test} />}
-      <Behind test={test} />
+      <div ref={inspector}>{open && <Inspector key={open.question.number} item={open} test={test} />}</div>
+      <Facts test={test} onOpen={openAndGo} />
+      <ThrownAway test={test} />
     </div>
   );
 }

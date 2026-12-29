@@ -2,6 +2,23 @@
 
 export type Verdict = "right" | "partly" | "missed" | "wrong" | "unsure" | "failed";
 export type PointVerdict = "stated" | "missing" | "wrong" | "unsure";
+/** Why an answer isn't right (agent_lab/trials/diagnosis.py says what each means). */
+export type Cause =
+  | "no_answer"
+  | "made_up"
+  | "misread"
+  | "worked_out"
+  | "other_window"
+  | "vague"
+  | "disagree"
+  | "no_look"
+  | "read_failed"
+  | "wrong_tool"
+  | "not_returned"
+  | "left_out"
+  | "untraced"
+  | "marker"
+  | "unsettled";
 export type TestState = "running" | "done" | "stopped" | "failed";
 
 export interface Fact {
@@ -83,6 +100,33 @@ export interface Mark {
   wrong_claims: { quote: string; fact: string; why: string }[];
 }
 
+/** Where a tool result holds a value. */
+export interface Place {
+  /** The call's key, its number among the answer's calls, and the call as written. */
+  call: string;
+  ref: number;
+  code: string;
+  /** The way to it in the result: "cloudwatch.errors". */
+  path: string;
+  holds: string;
+  value: string;
+}
+
+/** One thing an answer got wrong or left out, followed from the account to the answer. */
+export interface Slip {
+  cause: Cause;
+  why: string;
+  /** Which point, from 1; 0 for another wrong claim (`claim`, its place among them) or a failed answer. */
+  point: number;
+  claim: number;
+  truth: string[];
+  said: string[];
+  truth_at: Place[];
+  said_at: Place[];
+  /** Where another question's call returned the truth. */
+  elsewhere: Place | null;
+}
+
 export interface MarkerCheck {
   given: number;
   got_right: number;
@@ -100,7 +144,8 @@ interface EventData {
   answered: { number: number; answer: Answer };
   marking: { number: number };
   moved: { facts: { key: string; says: string }[] };
-  marked: { number: number; mark: Mark };
+  marked: { number: number; mark: Mark; slips: Slip[] };
+  diagnosed: { number: number; slips: Slip[] };
   marker: MarkerCheck;
   cost: { usd: number | null };
   limit: { text: string };
