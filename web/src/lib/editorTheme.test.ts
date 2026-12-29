@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { EDITOR_THEMES, editorTheme, PAGE_THEME_KEY, type ThemeColours, themeVariables } from "./editorTheme";
+import {
+  drawnTheme,
+  EDITOR_THEMES,
+  editorTheme,
+  PAGE_THEME_KEY,
+  type ThemeColours,
+  themeVariables,
+  VS_CODE_KEY,
+} from "./editorTheme";
 
 const TEXT_CONTRAST = 4.5;
 const COMMENT_CONTRAST = 3;
@@ -20,14 +28,20 @@ function contrast(one: string, other: string): number {
 const themed = EDITOR_THEMES.flatMap(({ label, colours }) => (colours ? [{ label, colours }] : []));
 
 describe("editor themes", () => {
-  it("have a key each, the page's own first", () => {
+  it("have a key each, VS Code's first", () => {
     expect(new Set(EDITOR_THEMES.map((theme) => theme.key)).size).toBe(EDITOR_THEMES.length);
-    expect(EDITOR_THEMES[0]?.key).toBe(PAGE_THEME_KEY);
+    expect(EDITOR_THEMES[0]?.key).toBe(VS_CODE_KEY);
   });
 
-  it("match the page for a key they don't know, setting nothing", () => {
-    expect(editorTheme("vim").key).toBe(PAGE_THEME_KEY);
-    expect(themeVariables(editorTheme("vim"))).toEqual({});
+  it("are VS Code's for a key they don't know, light or dark as the page is", () => {
+    expect(editorTheme("vim").key).toBe(VS_CODE_KEY);
+    expect(drawnTheme("vim", "light").key).toBe("light-modern");
+    expect(drawnTheme(VS_CODE_KEY, "dark").key).toBe("dark-modern");
+    expect(drawnTheme("dracula", "light").key).toBe("dracula");
+  });
+
+  it("set nothing to match the page", () => {
+    expect(themeVariables(drawnTheme(PAGE_THEME_KEY, "dark"))).toEqual({});
     expect(themeVariables(editorTheme("dracula"))["--surface"]).toBe("#282a36");
   });
 

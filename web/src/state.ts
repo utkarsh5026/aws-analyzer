@@ -36,7 +36,7 @@ import {
   tabsAsText,
   tabsFromText,
 } from "./lib/tabs";
-import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
+import { resolveTheme, type Theme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 import { type Update, updateFrom } from "./lib/whatsNew";
 
 const TABS_KEY = "aa-tabs";
@@ -388,12 +388,16 @@ export function keepAttention(attention: Attention) {
 
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
+/** Light or dark, as the page is drawn now: the code editor's VS Code theme goes by it. */
+export const pageTheme = signal<Theme>(resolveTheme(themeChoice.peek(), systemDark.matches));
+
 /**
  * Puts the theme and the colour scheme on <html> (the page's own colours) and the theme on <body> the way JupyterLab
  * does (the reports').
  */
 export function applyTheme() {
   const theme = resolveTheme(themeChoice.value, systemDark.matches);
+  pageTheme.value = theme;
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.scheme = scheme.value;
   document.body.dataset.jpThemeLight = theme === "dark" ? "false" : "true";

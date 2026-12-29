@@ -18,7 +18,7 @@ import { FileLanguage } from "./language";
 import { LinePills, LinesAdded, type Part, PartsUnder, SelectionBar } from "./parts";
 import "./monaco.css";
 
-const LINE_HEIGHT = 1.6;
+const LINE_HEIGHT = 1.5;
 const TOP_MARGIN_PX = 8;
 const REVEAL_MARGIN_PX = 18;
 const HOVER_MS = 450;
@@ -26,7 +26,7 @@ const HEADERS_KEPT = 2;
 const FIRST_NOTE = 1;
 const FIRST_ASSIST = 1000;
 const { MouseTargetType } = monaco.editor;
-const RULER_LANE = monaco.editor.OverviewRulerLane.Full;
+const RULER_LANE = monaco.editor.OverviewRulerLane.Right;
 const MAP_PLACE = monaco.editor.MinimapPosition.Inline;
 
 type Decoration = monaco.editor.IModelDeltaDecoration;
@@ -58,7 +58,7 @@ function newEditor(parent: HTMLElement, look: ViewerLook, language: string): Cod
     glyphMargin: true,
     guides: { indentation: true },
     hover: { delay: HOVER_MS },
-    lineDecorationsWidth: 14,
+    lineDecorationsWidth: 16,
     lineNumbersMinChars: 4,
     maxTokenizationLineLength: Number.MAX_SAFE_INTEGER,
     minimap: { enabled: look.map ?? false, renderCharacters: false },

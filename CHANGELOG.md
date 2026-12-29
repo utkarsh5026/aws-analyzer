@@ -16,8 +16,15 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - It works on a function's files and on S3 files, and never changes them.
   - *Tidy* does the same for the input you start a state machine with.
 
+- 🌐 **Browser: every code file has its language's icon** ([#600](https://github.com/utkarsh5026/aws-analyzer/pull/600))
+  - Python, JavaScript, TypeScript, JSON, YAML, SQL and more, in the file tree, tabs, search results, Go to and the agent's `@` list.
+
 ### Changed
 
+- 🌐 **Browser: the code editor looks and works like VS Code** ([#600](https://github.com/utkarsh5026/aws-analyzer/pull/600))
+  - The Explorer, search, tabs, path, command list and status bar are where VS Code has them.
+  - It starts in VS Code's light or dark colours, as the page is. The gear at the bottom left has other themes, and *Match the page* for the look it had.
+  - New keys: Ctrl Shift E for the files, Ctrl \ to split, Alt Z to wrap.
 - 🌐 **Browser: the code editor is now Monaco, the one in VS Code** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
   - The full-window editor has VS Code's find box, folding, go to line (Ctrl G) and details on hover. Marks, notes and the agent work as before.
   - The scroll bar shows where the lines that failed are.

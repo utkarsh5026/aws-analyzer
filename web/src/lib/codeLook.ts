@@ -3,7 +3,7 @@
  * its side is open and how wide, whether the map of the file shows and whether JSON is laid out. Kept in the browser as one piece of JSON.
  */
 
-import { editorTheme, PAGE_THEME_KEY } from "./editorTheme";
+import { editorTheme, VS_CODE_KEY } from "./editorTheme";
 
 export interface CodeLook {
   theme: string;
@@ -25,7 +25,7 @@ const NARROWEST_SIDE = 180;
 const WIDEST_SHARE = 0.5;
 
 export const FIRST_CODE_LOOK: CodeLook = {
-  theme: PAGE_THEME_KEY,
+  theme: VS_CODE_KEY,
   size: 13,
   isSideOpen: true,
   sideWidth: null,

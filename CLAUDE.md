@@ -1892,7 +1892,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `CodeEditor.tsx`'s `commands`. The pane last clicked is what the outline, Find, the status line and the chat are about, and
   each function side by side has a conversation of its own. Its themes are `lib/editorTheme.ts`'s `EDITOR_THEMES`, the
   page's colour variables set on the editor's element (`EditorTheme.tsx`'s `themed()`; `lib/codeLook.ts`, kept as
-  `aa-code-look`), so colour everything in it through those. **The full-window editor is Monaco, everything else
+  `aa-code-look`), so colour everything in it through those. **Its frame is VS Code's**, so change it
+  towards VS Code, never away: `ui/editor/`'s `TitleBar`, `ActivityBar`, `FileTabs`, `Breadcrumbs` and `EditorStatus`, drawn
+  with codicons (`codicons.tsx`, `react-icons/vsc`), not Lucide, and in its Light or Dark Modern colours until the reader picks
+  a theme (`VS_CODE_KEY`). A code file's icon is `<LanguageIcon path>` everywhere: another language is a line in the pure
+  `lib/codeFiles.ts` and its drawing in `languageDrawings.ts`, which loads on its own. **The full-window editor is Monaco, everything else
   CodeMirror**: both are a `Viewer` (`code/editor.ts`), and `CodeView` imports Monaco only for an `assist` that
   `isEditor`, so nothing outside the editor loads its megabyte (a page test checks). In `code/monaco/`, `core.ts` is the
   parts of Monaco used (none of its languages; its own chunk, `vite.config.ts`), `language.ts` a file's colours, symbols

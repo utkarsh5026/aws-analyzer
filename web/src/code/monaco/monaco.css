@@ -5,8 +5,6 @@
 
 .aa-mc { height: 100%; }
 .aa-mc .monaco-editor { --vscode-focusBorder: transparent; outline: none; }
-/* The gutter's edge, with a little room between it and the code. */
-.aa-mc .margin { background-image: linear-gradient(to left, var(--surface) 7px, var(--line) 7px 8px, transparent 8px); }
 .aa-mc .line-numbers { cursor: pointer; }
 
 .aa-mc .aa-cm-target { background: var(--accent-soft); }
@@ -40,7 +38,7 @@
   text-align: right;
   font-weight: 700;
   color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 15%, var(--paper));
+  background: color-mix(in srgb, var(--ok) 15%, var(--surface));
 }
 
 .aa-mc-pills { height: var(--aa-mc-line); line-height: var(--aa-mc-line); white-space: nowrap; }

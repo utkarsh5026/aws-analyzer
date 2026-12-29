@@ -2253,12 +2253,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## react-icons 5.7.0
 
-The models page's company logos. The page bundles only the icons it imports: Anthropic, Meta, Mistral AI, DeepSeek,
+The models page's company logos, the code editor's icons and its files' language marks. The page bundles only the icons it imports: Anthropic, Meta, Mistral AI, DeepSeek,
 Qwen, MiniMax, Moonshot AI, NVIDIA and Google from Simple Icons (https://simpleicons.org/, CC0 1.0 Universal), Amazon
 from Font Awesome 5 Free (https://fontawesome.com/, CC BY 4.0: https://creativecommons.org/licenses/by/4.0/), and
 OpenAI and Zhipu AI from Remix Icon (https://github.com/Remix-Design/RemixIcon, Apache License 2.0). The logos are
 their companies' trademarks, shown only to say whose models a list holds. The AWS mark beside an AWS CLI command
 (`web/src/ui/AwsMark.tsx`) is Font Awesome 5 Free's too, its smile in its own colour, shown only to say what runs it.
+
+The code editor's own icons (`web/src/ui/editor/`) are VS Code's codicons (https://github.com/microsoft/vscode-codicons,
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/). A file's language mark
+(`web/src/ui/editor/languageDrawings.ts`) is from Simple Icons, or a codicon for a kind of file without one; the marks
+are their owners' trademarks, shown only to say what language a file is in.
 
 ```text
 Copyright 2018 kamijin_fanta <kamijin@live.jp>

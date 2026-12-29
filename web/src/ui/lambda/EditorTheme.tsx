@@ -7,16 +7,27 @@
 
 import { Check, Minus, Palette, Plus } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { VscSettingsGear } from "react-icons/vsc";
 import { BIGGEST_CODE, clampCodeSize, FIRST_CODE_LOOK, SMALLEST_CODE } from "../../lib/codeLook";
-import { EDITOR_THEMES, type EditorTheme, editorTheme, PAGE_THEME_KEY, themeVariables } from "../../lib/editorTheme";
-import { codeLook, setCodeLook, themePreview } from "../../state";
+import {
+  drawnTheme,
+  EDITOR_THEMES,
+  type EditorTheme,
+  editorTheme,
+  PAGE_THEME_KEY,
+  themeVariables,
+} from "../../lib/editorTheme";
+import { codeLook, pageTheme, setCodeLook, themePreview } from "../../state";
+import { Codicon } from "../editor/codicons";
 import { Icon } from "../Icon";
 
 const PANEL = [
-  "aa-code-themes tw:absolute tw:top-[calc(100%_+_6px)] tw:right-0 tw:z-10 tw:w-[348px] tw:p-3 tw:border",
+  "aa-code-themes tw:absolute tw:z-10 tw:w-[348px] tw:p-3 tw:border",
   "tw:border-line-2 tw:rounded-xl tw:bg-surface tw:text-ink tw:[box-shadow:0_18px_50px_rgb(0_0_0_/_22%)]",
   "tw:[outline:none] tw:[font:.82rem_var(--sans)] tw:motion-safe:[animation:aa-tip-in_.14s_ease-out]",
 ].join(" ");
+const UNDER = "tw:top-[calc(100%_+_6px)] tw:right-0";
+const BESIDE = "tw:bottom-0 tw:left-[calc(100%_+_8px)]";
 const TILES = [
   "tw:grid tw:grid-cols-2 tw:gap-2 tw:max-h-[min(430px,60vh)] tw:overflow-y-auto tw:[scrollbar-width:thin]",
   "tw:-mx-1 tw:px-1 tw:py-0.5",
@@ -44,7 +55,7 @@ function themeProps(theme: EditorTheme) {
 /** What an element of the editor takes to be drawn in the reader's theme and size. */
 export function themed() {
   const { theme, size } = codeLook.value;
-  const { style, ...rest } = themeProps(editorTheme(themePreview.value || theme));
+  const { style, ...rest } = themeProps(drawnTheme(themePreview.value || theme, pageTheme.value));
   return { ...rest, style: { ...style, [SIZE_VARIABLE]: `${size}px` } };
 }
 
@@ -62,7 +73,8 @@ function pageColours(): Record<string, string> {
 
 /** A few lines of code in a theme's own colours. */
 function Picture({ theme }: { theme: EditorTheme }) {
-  const look = theme.key === PAGE_THEME_KEY ? { style: pageColours() } : themeProps(theme);
+  const look =
+    theme.key === PAGE_THEME_KEY ? { style: pageColours() } : themeProps(drawnTheme(theme.key, pageTheme.value));
   return (
     <span class={PICTURE} {...look} aria-hidden="true">
       <span class="tw:[color:var(--code-comment)] tw:italic"># load orders</span>
@@ -122,8 +134,9 @@ function SizePicker() {
   );
 }
 
-/** The button that opens the panel of themes; `class` is the look of the bar it's in. Esc and a click elsewhere close it. */
-export function ThemeMenu({ class: look = "", iconOnly = false }: { class?: string; iconOnly?: boolean }) {
+/** The button that opens the panel of themes; `class` is the look of the bar it's in, and with `isManage` it's the gear
+ * at the foot of the editor's activity bar, the panel beside it. Esc and a click elsewhere close it. */
+export function ThemeMenu({ class: look = "", isManage = false }: { class?: string; isManage?: boolean }) {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -159,11 +172,17 @@ export function ThemeMenu({ class: look = "", iconOnly = false }: { class?: stri
         title="Theme and code size"
         onClick={() => setOpen(!isOpen)}
       >
-        {iconOnly ? <Icon of={Palette} alone size={16} /> : <Icon of={Palette} />}
-        {iconOnly ? null : "Theme"}
+        {isManage ? <Codicon of={VscSettingsGear} size={24} /> : <Icon of={Palette} />}
+        {isManage ? null : "Theme"}
       </button>
       {isOpen ? (
-        <div class={PANEL} ref={panel} role="dialog" aria-label="The editor's theme" tabIndex={-1}>
+        <div
+          class={`${PANEL} ${isManage ? BESIDE : UNDER}`}
+          ref={panel}
+          role="dialog"
+          aria-label="The editor's theme"
+          tabIndex={-1}
+        >
           <div class={TILES}>
             {EDITOR_THEMES.map((theme) => (
               <ThemeTile key={theme.key} theme={theme} isOn={theme.key === codeLook.value.theme} />

@@ -24,29 +24,30 @@ import {
   WANTED,
   type Wanted,
 } from "../editor/foundThings";
+import { LanguageIcon } from "../editor/LanguageIcon";
 import type { EditorCommand, Found, Item, PaletteProps } from "../editor/paletteItems";
-import { COMMAND_MARK, THING_MARK } from "../editor/paletteItems";
+import { COMMAND_MARK, LINE_MARK, THING_MARK } from "../editor/paletteItems";
 import { Icon } from "../Icon";
 import { QUIET } from "../look";
 
 const GOTO = [
-  "aa-goto tw:absolute tw:top-14 tw:left-[50%] tw:z-20 tw:w-[min(600px,calc(100%_-_32px))]",
-  "tw:[transform:translateX(-50%)] tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
-  "tw:[box-shadow:0_18px_50px_rgb(0_0_0_/_18%)] tw:overflow-hidden",
+  "aa-goto tw:absolute tw:top-1.5 tw:left-[50%] tw:z-50 tw:w-[min(600px,calc(100%_-_32px))]",
+  "tw:[transform:translateX(-50%)] tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper",
+  "tw:[box-shadow:0_4px_18px_rgb(0_0_0_/_24%)] tw:overflow-hidden",
 ].join(" ");
 const GOTO_BOX = [
-  "aa-goto-box tw:flex tw:items-center tw:gap-2 tw:py-2.5 tw:px-3 tw:border-b tw:border-b-line",
-  "tw:text-muted tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
+  "aa-goto-box tw:flex tw:items-center tw:gap-1.5 tw:m-1.5 tw:h-[26px] tw:px-2 tw:border tw:border-accent",
+  "tw:rounded-sm tw:bg-surface tw:text-muted tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
   "tw:[&_input]:[outline:none]! tw:[&_input]:[background:none] tw:[&_input]:text-ink",
-  "tw:[&_input]:[font:.9rem_var(--mono)]",
+  "tw:[&_input]:[font:13px_var(--sans)]",
 ].join(" ");
 const GOTO_LIST = [
-  "aa-goto-list tw:max-h-[50vh] tw:m-0 tw:p-1.5 tw:overflow-auto tw:list-none tw:[&_button]:flex",
-  "tw:[&_button]:w-full tw:[&_button]:items-center tw:[&_button]:gap-2 tw:[&_button]:py-[7px]",
-  "tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:rounded-lg tw:[&_button]:[background:none]",
-  "tw:[&_button]:text-ink tw:[&_button]:[font:.84rem_var(--sans)] tw:[&_button]:text-left",
+  "aa-goto-list tw:max-h-[50vh] tw:m-0 tw:px-1.5 tw:pb-1.5 tw:overflow-auto tw:list-none tw:[&_button]:flex",
+  "tw:[&_button]:w-full tw:[&_button]:items-center tw:[&_button]:gap-1.5 tw:[&_button]:h-6",
+  "tw:[&_button]:px-2 tw:[&_button]:border-0 tw:[&_button]:rounded-[3px] tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-ink tw:[&_button]:[font:13px_var(--sans)] tw:[&_button]:text-left",
   "tw:[&_button]:cursor-pointer tw:[&_li.aa-on_button]:bg-accent-soft",
-  "tw:[&_button:hover]:bg-accent-soft",
+  "tw:[&_button:hover]:bg-paper-2",
 ].join(" ");
 const KINDS = [
   "aa-goto-kinds tw:m-0 tw:border-x-0 tw:border-t-0 tw:flex tw:gap-1.5 tw:py-2 tw:px-3 tw:border-b tw:border-b-line tw:[&_button]:py-[3px]",
@@ -61,12 +62,12 @@ const DETAIL = `${QUIET} tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:white
 const TAIL = `${QUIET} aa-goto-kind tw:ml-auto tw:flex-none`;
 
 const ADD = [
-  "aa-goto-add tw:[li_>_&]:absolute tw:[li_>_&]:right-1.5 tw:[li_>_&]:top-1 tw:[li_>_&]:w-auto tw:[li_>_&]:py-[3px]",
+  "aa-goto-add tw:[li_>_&]:absolute tw:[li_>_&]:right-1.5 tw:[li_>_&]:top-0.5 tw:[li_>_&]:w-auto tw:[li_>_&]:h-5",
   "tw:[li_>_&]:px-2 tw:[li_>_&]:gap-0 tw:[li_>_&]:border tw:[li_>_&]:border-line-2 tw:[li_>_&]:bg-surface",
   "tw:[li_>_&]:rounded-md tw:[li_>_&]:[font:.76rem_var(--sans)] tw:[li_>_&:hover]:border-accent",
 ].join(" ");
 const ADDED = [
-  "aa-goto-added tw:absolute tw:right-3.5 tw:top-2 tw:text-ok tw:[font:.76rem_var(--sans)] tw:pointer-events-none",
+  "aa-goto-added tw:absolute tw:right-3.5 tw:top-0.5 tw:text-ok tw:[font:.76rem_var(--sans)] tw:pointer-events-none",
 ].join(" ");
 
 const NOTE = "aa-goto-note tw:m-0 tw:py-2 tw:px-3.5 tw:border-t tw:border-t-line tw:text-ink tw:text-[.8rem]";
@@ -93,6 +94,7 @@ function offeredThings(props: PaletteProps, names: ThingNames, query: string): I
 function foundFiles(props: PaletteProps, names: ThingNames, text: string): Found {
   const { open, shown, onOpen } = props;
   const { query, line } = readGoTo(text);
+  if (text === LINE_MARK) return { items: [], none: "Type a line's number.", help: FILE_KEYS };
   if (!query && line) {
     const item = { key: "line", icon: CornerDownRight, label: `Line ${line} of the file shown` };
     return { items: [{ ...item, run: () => onOpen(shown, "", line, false) }], none: null, help: FILE_KEYS };
@@ -101,6 +103,7 @@ function foundFiles(props: PaletteProps, names: ThingNames, text: string): Found
   const files = findEverywhere(packages, query, shown).map(({ of, path, kind }) => ({
     key: `${of}/${path}`,
     icon: FileText,
+    file: path,
     label: baseName(path),
     detail: path.includes("/") ? path : "",
     tail: [kind === "library" ? "library" : "", open.length > 1 ? functionLabel(of) : ""].filter(Boolean).join(" · "),
@@ -160,10 +163,12 @@ function ItemLine({ item, isOn, onPick }: { item: Item; isOn: boolean; onPick: (
       >
         {item.service ? (
           <img src={`static/icons/${item.service}.svg`} alt="" width={16} height={16} />
+        ) : item.file ? (
+          <LanguageIcon path={item.file} />
         ) : (
           <Icon of={item.icon} />
         )}
-        <span class="aa-goto-name tw:font-mono tw:flex-none">{item.label}</span>
+        <span class="aa-goto-name tw:flex-none">{item.label}</span>
         <span class={DETAIL}>{item.detail}</span>
         {item.tail ? <span class={TAIL}>{item.tail}</span> : null}
       </button>
