@@ -25,6 +25,7 @@ import { actionLabel } from "../../lib/overview";
 import { LAMBDA, pageForAction } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
 import { openedInEditor, openInCodeEditor } from "../../state";
+import { FormatButton, FormattedFile, useFormatting } from "../editor/FormattedFile";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble, Trouble } from "../nim/Said";
@@ -173,6 +174,8 @@ function FileView({ name, args, page, marks }: FileViewProps) {
   const language = languageOf(file);
   const isPython = (page.function.runtime ?? "").startsWith(PYTHON);
   const shownMarks = useMemo(() => marksIn(marks.marks, file), [marks, file]);
+  const formatting = useFormatting(file, page.source);
+  const shownText = formatting.shown?.text ?? page.source ?? "";
   const [wrap, flipWrap] = useWrap();
   const [cursor, setCursor] = useState(FIRST_CURSOR);
   const [viewer, setViewer] = useState<Viewer | null>(null);
@@ -205,8 +208,9 @@ function FileView({ name, args, page, marks }: FileViewProps) {
                 <Icon of={WrapText} />
                 Wrap
               </button>
+              <FormatButton formatting={formatting} class={CODE_TOOL} />
               <ThemeMenu class={CODE_TOOL} />
-              <CopyButton text={page.source} label="Copy file" />
+              <CopyButton text={shownText} label="Copy file" />
             </>
           ) : null}
           <CopyButton text={cell} label="Copy as cell" />
@@ -234,20 +238,30 @@ function FileView({ name, args, page, marks }: FileViewProps) {
       {page.source !== null ? (
         <>
           <div class={CODE_EDITBOX}>
-            <CodeView
-              look={look}
-              onLine={(line) => go(codeRoute(name, args, { line: String(line) }))}
-              onName={(symbol) => (isPython ? go(codeRoute(name, args, { symbol })) : undefined)}
-              onCursor={(line, column) => setCursor({ line, column })}
-              onViewer={setViewer}
-              assist={assist}
-            />
-            {toolbar}
+            {formatting.shown ? (
+              <FormattedFile
+                isEditor={false}
+                formatted={formatting.shown}
+                look={look}
+                onCursor={setCursor}
+                onViewer={setViewer}
+              />
+            ) : (
+              <CodeView
+                look={look}
+                onLine={(line) => go(codeRoute(name, args, { line: String(line) }))}
+                onName={(symbol) => (isPython ? go(codeRoute(name, args, { symbol })) : undefined)}
+                onCursor={(line, column) => setCursor({ line, column })}
+                onViewer={setViewer}
+                assist={assist}
+              />
+            )}
+            {formatting.shown ? null : toolbar}
           </div>
           <StatusLine
             language={language}
             cursor={cursor}
-            lines={page.source.split("\n").length}
+            lines={shownText.split("\n").length}
             marks={shownMarks}
             more={isPython ? "Ctrl click a name, or F12, to see where it's defined" : ""}
           />

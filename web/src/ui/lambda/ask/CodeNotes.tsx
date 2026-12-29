@@ -2,7 +2,7 @@
  * The chat written into the code: a card above the lines asked about with the answer's headline, each point as a note
  * under its own line, and a card below them with what can wait, what to ask next and the box. One point is current,
  * its line lit and its words in full; the arrows in the first card step through them. The notes step aside while a
- * suggested change is drawn. CodeMirror places the parts (code/assist.ts); they're drawn here, into elements of the
+ * suggested change is drawn. The editor places the parts (code/monaco/parts.ts); they're drawn here, into elements of the
  * hook's own.
  */
 
@@ -54,7 +54,7 @@ const NEAR_LINES = 8;
 /** How many of the questions about the same lines the first card names; the side panel has them all. */
 const QUESTIONS_MOST = 3;
 
-/** An element CodeMirror can place in the code, with `name` as its class. */
+/** An element the editor can place in the code, with `name` as its class. */
 export function useHost(name: string): HTMLElement {
   return useMemo(() => {
     const host = document.createElement("div");

@@ -30,19 +30,19 @@ class Store { save(item) { return item; } }
 describe("a file's outline", () => {
   it("lists Python's classes, methods and functions with their lines and depth", () => {
     expect(outlineOf(python.parse(PYTHON), PYTHON)).toEqual([
-      { name: "Orders", kind: "class", line: 6, depth: 0 },
-      { name: "__init__", kind: "method", line: 7, depth: 1 },
-      { name: "save", kind: "method", line: 10, depth: 1 },
-      { name: "one", kind: "function", line: 11, depth: 2 },
-      { name: "handler", kind: "function", line: 16, depth: 0 },
+      { name: "Orders", kind: "class", line: 6, last: 13, depth: 0 },
+      { name: "__init__", kind: "method", line: 7, last: 8, depth: 1 },
+      { name: "save", kind: "method", line: 10, last: 13, depth: 1 },
+      { name: "one", kind: "function", line: 11, last: 12, depth: 2 },
+      { name: "handler", kind: "function", line: 16, last: 17, depth: 0 },
     ]);
   });
 
   it("lists JavaScript's function and class declarations and methods", () => {
     expect(outlineOf(javascript.parse(JAVASCRIPT), JAVASCRIPT)).toEqual([
-      { name: "run", kind: "function", line: 2, depth: 0 },
-      { name: "Store", kind: "class", line: 3, depth: 0 },
-      { name: "save", kind: "method", line: 3, depth: 1 },
+      { name: "run", kind: "function", line: 2, last: 2, depth: 0 },
+      { name: "Store", kind: "class", line: 3, last: 3, depth: 0 },
+      { name: "save", kind: "method", line: 3, last: 3, depth: 1 },
     ]);
   });
 });

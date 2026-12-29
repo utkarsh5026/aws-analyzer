@@ -68,6 +68,7 @@ describe("the event typed", () => {
 
   it("is pretty-printed only when it's JSON", () => {
     expect(formatEvent('{"a":1}')).toBe('{\n  "a": 1\n}');
+    expect(formatEvent('{"id":12345678901234567890}')).toBe('{\n  "id": 12345678901234567890\n}');
     expect(formatEvent("{a")).toBe("{a");
   });
 });

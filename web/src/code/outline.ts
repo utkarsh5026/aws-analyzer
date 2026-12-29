@@ -7,8 +7,7 @@
 
 import type { SyntaxNode, Tree } from "@lezer/common";
 
-/** What a definition is, as the outline marks it. */
-/** "state" is a state machine's, which its definition's page names rather than the syntax tree. */
+/** What a definition is, as the outline marks it: "state" is a state machine's, which its definition's page names rather than the syntax tree. */
 export type OutlineKind = "function" | "class" | "method" | "state";
 
 /** A definition in a file: its name, what it is, its line (from 1) and how many definitions hold it. */
@@ -17,6 +16,11 @@ export interface OutlineItem {
   kind: OutlineKind;
   line: number;
   depth: number;
+}
+
+/** One read from the file itself, which says where it ends too. */
+export interface Definition extends OutlineItem {
+  last: number;
 }
 
 const KIND_OF_NODE: Record<string, OutlineKind> = {
@@ -35,6 +39,11 @@ function lineAt(text: string, position: number): number {
   return line;
 }
 
+/** Where a definition's code ends: Python's nodes run on over the blank lines after it. */
+function endOf(text: string, from: number, to: number): number {
+  return from + text.slice(from, to).trimEnd().length;
+}
+
 function nameOf(node: SyntaxNode, text: string): string {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (NAME_NODES.has(child.name)) return text.slice(child.from, child.to);
@@ -48,8 +57,8 @@ function kindIn(kind: OutlineKind, depth: number, holder: OutlineKind | undefine
 }
 
 /** The definitions in `text`, parsed into `tree`, in the order they appear. */
-export function outlineOf(tree: Tree, text: string): OutlineItem[] {
-  const items: OutlineItem[] = [];
+export function outlineOf(tree: Tree, text: string): Definition[] {
+  const items: Definition[] = [];
   const holders: OutlineKind[] = [];
   tree.iterate({
     enter: (node) => {
@@ -58,7 +67,14 @@ export function outlineOf(tree: Tree, text: string): OutlineItem[] {
       const name = nameOf(node.node, text);
       const depth = holders.length;
       const shown = kindIn(kind, depth, holders[depth - 1]);
-      if (name) items.push({ name, kind: shown, line: lineAt(text, node.from), depth });
+      if (name)
+        items.push({
+          name,
+          kind: shown,
+          line: lineAt(text, node.from),
+          last: lineAt(text, endOf(text, node.from, node.to)),
+          depth,
+        });
       holders.push(shown === "method" ? "function" : shown);
     },
     leave: (node) => {

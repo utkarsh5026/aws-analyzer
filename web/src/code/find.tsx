@@ -2,8 +2,7 @@
  * Ctrl F in the code: a small box over the file's top right corner, in place of CodeMirror's own bar, so the code
  * doesn't move down when it opens. It shows the first match while the words are typed, says which it is and of how many,
  * and goes to the next and the one before (Enter, Shift Enter). Case, whole words and patterns are the three buttons in
- * the box (Alt C, Alt W, Alt R). CodeMirror's search does the finding; `foundMatches` is what it found, for the box and
- * for the minimap.
+ * the box (Alt C, Alt W, Alt R). CodeMirror's search does the finding;
  */
 
 import {
@@ -73,7 +72,7 @@ const found = StateField.define<Match[]>({
 });
 
 /** Every match of the find box's words in the file, first to last; none while the box is shut. */
-export function foundMatches(state: EditorState): Match[] {
+function foundMatches(state: EditorState): Match[] {
   return state.field(found, false) ?? [];
 }
 
@@ -237,8 +236,8 @@ const FIND_THEME = EditorView.theme({
   ".cm-panels.cm-panels-top": {
     position: "absolute",
     left: "auto",
-    right: "calc(var(--aa-cm-map, 0px) + 14px)",
-    maxWidth: "calc(100% - var(--aa-cm-map, 0px) - 28px)",
+    right: "14px",
+    maxWidth: "calc(100% - 28px)",
     marginTop: "8px",
     border: "0",
     backgroundColor: "transparent",

@@ -9,6 +9,27 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🌐 **Browser: format JSON in the code editor** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
+  - The *Format* button lays out a JSON file that's all on one line, and JSON Lines too. Press it again to see the file as it is.
+  - It works on a function's files and on S3 files, and never changes them.
+  - *Tidy* does the same for the input you start a state machine with.
+
+### Changed
+
+- 🌐 **Browser: the code editor is now Monaco, the one in VS Code** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
+  - The full-window editor has VS Code's find box, folding, go to line (Ctrl G) and details on hover. Marks, notes and the agent work as before.
+  - The scroll bar shows where the lines that failed are.
+  - It loads only when you open the editor, so the rest of the page is as light as it was.
+- 🌐 **Browser: the code editor's file map is off** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
+  - It slowed long files down. *Show or hide the map of the file* in the Ctrl Shift P list brings it back.
+
+### Fixed
+
+- ⚡ **Browser: *Tidy* keeps big numbers in an event** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
+  - A number over 16 digits, such as an ID, was rounded when an event was tidied.
+
 ## [0.91.0] - 2026-12-29
 
 ### Added

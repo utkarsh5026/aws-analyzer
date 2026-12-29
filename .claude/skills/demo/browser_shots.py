@@ -161,9 +161,9 @@ def _ask_about_the_loop(page: Any, question: str, headline: str) -> Any:
     editor, once the answer that says `headline` is there.
     """
     editor = page.locator(".aa-code-editor")
-    lines = editor.locator(".aa-cm .cm-line")
+    lines = editor.locator(".view-lines .view-line")
     first = lines.filter(has_text="for row in rows").first
-    first.wait_for()
+    editor.locator(".view-line .mtkb").first.wait_for()
     start = first.bounding_box()
     end = lines.filter(has_text="table.put_item").first.bounding_box()
     page.mouse.move(start["x"] + 8, start["y"] + 6)
@@ -188,7 +188,7 @@ def _with_an_s3_file(page: Any) -> None:
     """
     An S3 file added to what the code editor has open, by its path.
     """
-    page.locator(".aa-ce-beside .cm-line").first.wait_for(timeout=READ_WITHIN_MS)
+    page.locator(".aa-ce-beside .view-line").first.wait_for(timeout=READ_WITHIN_MS)
     page.keyboard.press("Control+o")
     page.keyboard.type("s3://demo-lake/reports/daily.csv")
     page.locator(".aa-goto-list li", has_text="Add").first.wait_for(timeout=READ_WITHIN_MS)
@@ -201,7 +201,7 @@ def _dark_modern(page: Any) -> None:
     The editor in one of its own themes, picked from its menu.
     """
     editor = page.locator(".aa-code-editor")
-    editor.locator(".aa-ce-beside .cm-line").first.wait_for(timeout=READ_WITHIN_MS)
+    editor.locator(".aa-ce-beside .view-line").first.wait_for(timeout=READ_WITHIN_MS)
     editor.get_by_role("button", name="Theme", exact=True).click()
     page.get_by_role("button", name="Dark Modern").click()
     page.keyboard.press("Escape")
