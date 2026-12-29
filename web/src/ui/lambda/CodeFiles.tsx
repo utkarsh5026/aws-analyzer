@@ -4,7 +4,7 @@
  * search across its own files like grep -rn, each line found listed in the tree's place, each opening the file on its line.
  */
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { VscCaseSensitive, VscChevronDown, VscChevronRight, VscLock, VscRegex, VscSearch } from "react-icons/vsc";
 import type { CodeMatch, CodePage, SearchPage } from "../../api/code";
 import { byFile, openAtFirst, openTo, type TreeRow, toggled, treeRows } from "../../lib/codeTree";
@@ -157,7 +157,7 @@ interface FilterProps {
 
 export function FileFilter({ filter, onFilter, isFocused = false }: FilterProps) {
   const box = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isFocused) box.current?.focus();
   }, []);
   return (

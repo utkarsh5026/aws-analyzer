@@ -2337,6 +2337,7 @@ def test_the_editor_takes_vs_codes_keys_and_its_dark_theme_with_the_page(page, s
     page.keyboard.press("Control+Shift+e")
     expect(editor.locator(".aa-code-tree")).to_be_visible()
     editor.get_by_role("button", name="Filter files").click()
+    expect(editor.locator(".aa-code-filter")).to_be_focused()
     page.keyboard.type("endpoints")
     expect(editor.locator(".aa-code-tree li")).to_have_count(3)
     page.evaluate("localStorage.setItem('aa-theme', 'dark')")
