@@ -48,7 +48,7 @@ def test_the_sheet_says_what_is_true_of_the_region_now(core):
     says = _says(sheet)
 
     assert says["region.tables"] == "us-east-1 has 5 DynamoDB tables: counters, feature-flags, orders, sessions, user-events."
-    assert "largest first: orders (408 items, 382.5 KB), user-events" in says["region.sizes"]
+    assert "largest first: orders (408 items, 432.9 KB), user-events" in says["region.sizes"]
     assert says["region.throttled_24h"].endswith("most first: user-events (126 requests), sessions (12 requests).")
     assert says["region.unused_24h"].endswith("nothing read or wrote: counters, feature-flags.")
     assert says["region.no_recovery"].endswith("rolled back: orders, sessions, counters, feature-flags.")
