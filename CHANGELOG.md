@@ -9,13 +9,18 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-29
+
 ### Added
 
+- 🤖 **Browser: ask the agent beside every page** ([#597](https://github.com/utkarsh5026/aws-analyzer/pull/597))
+  - *Ask the agent* opens a panel on the right on every service's pages and lists. It starts with what the page says and questions about it.
+  - Rest the pointer on a run, an execution or a line in a list and click *Ask about this*, and your next question is about that row.
+  - Click a number in the answer, and the row it's about lights up on the page.
 - 🌐 **Browser: format JSON in the code editor** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
   - The *Format* button lays out a JSON file that's all on one line, and JSON Lines too. Press it again to see the file as it is.
   - It works on a function's files and on S3 files, and never changes them.
   - *Tidy* does the same for the input you start a state machine with.
-
 - 🌐 **Browser: every code file has its language's icon** ([#600](https://github.com/utkarsh5026/aws-analyzer/pull/600))
   - Python, JavaScript, TypeScript, JSON, YAML, SQL and more, in the file tree, tabs, search results, Go to and the agent's `@` list.
 
@@ -52,10 +57,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🤖 **Browser: ask the agent beside every page** ([#597](https://github.com/utkarsh5026/aws-analyzer/pull/597))
-  - *Ask the agent* opens a panel on the right on every service's pages and lists. It starts with what the page says and questions about it.
-  - Rest the pointer on a run, an execution or a line in a list and click *Ask about this*, and your next question is about that row.
-  - Click a number in the answer, and the row it's about lights up on the page.
 - 🪣 **Browser: find S3 folders by what's in them** ([#594](https://github.com/utkarsh5026/aws-analyzer/pull/594))
   - *Describe it* now understands "all the folders where the files inside are 4 hours old", "folders nobody wrote to this month" or "export folders over 50 GB".
   - Or type it: `has:newer:4h`, `only:older:30d`, `files:>100`, `is:folder >10GB`. Each folder found shows its total size and when its newest file changed.
@@ -2771,7 +2772,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.91.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.92.0...HEAD
+[0.92.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.91.0...v0.92.0
 [0.91.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.90.0...v0.91.0
 [0.90.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.88.0...v0.89.0
