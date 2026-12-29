@@ -7,9 +7,14 @@ import type { AccessPath, TablePage } from "../api/dynamodb";
 import type { QueryDraft, QueryStep, WriterRequest, WriterTurn } from "../api/queryWriter";
 import { countWords } from "./apiPage";
 import { smallMoney } from "./queryAdvisor";
-import { tablePage, unitsWords, WRITER_TAB } from "./tablePage";
+import { QUERY_TAB, tablePage, unitsWords } from "./tablePage";
 
-export const CHECK_MODE = "check";
+/** The ways to ask on the Query tab: in words, by picking fields (no model needed), or with a query to check. */
+export type AskMode = "words" | "fields" | "check";
+export const CHECK_MODE: AskMode = "check";
+export const FIELDS_MODE: AskMode = "fields";
+export const WORDS_MODE: AskMode = "words";
+const MODES = new Set<string>([WORDS_MODE, FIELDS_MODE, CHECK_MODE]);
 export const STARTERS_SHOWN = 4;
 const RUNS = 1000;
 const DATE_LIKE = /(date|time|created|updated|_at$|day|month)/i;
@@ -26,9 +31,15 @@ export const FOLLOW_ASKS: FollowAsk[] = [
   { label: "What could go wrong?", words: "What could go wrong with this query as the table grows, and what do I do?" },
 ];
 
-/** The writer's tab, on its check side when asked. */
-export function writerRoute(table: string, mode = ""): string {
-  return tablePage(table, WRITER_TAB, mode ? { mode } : {});
+/** The way to ask an address names, '' when it names none; what's picked means fields, as an old advisor's address does. */
+export function askModeOf(args: Record<string, string>): AskMode | "" {
+  if (MODES.has(args.mode ?? "")) return args.mode as AskMode;
+  return args.known || args.tab === "advisor" ? FIELDS_MODE : "";
+}
+
+/** The Query tab, on one way to ask when it's named. */
+export function writerRoute(table: string, mode: AskMode | "" = ""): string {
+  return tablePage(table, QUERY_TAB, mode ? { mode } : {});
 }
 
 function starterFor(path: AccessPath): string {
@@ -109,7 +120,7 @@ export function moneyWords(numbers: DraftNumbers): string {
 export function stepWords(step: QueryStep): string {
   const kind = { query: "Query", scan: "Scan", get: "GetItem" }[step.operation] ?? step.operation;
   const where = step.index ? `on the index ${step.index}` : `on ${step.table}`;
-  const order = step.operation === "query" ? (step.descending ? ", backwards" : "") : "";
+  const order = step.operation === "query" ? (step.descending ? ", highest or newest first" : "") : "";
   return `${kind} ${where}${order}${step.limit ? `, at most ${countWords(step.limit)}` : ""}`;
 }
 

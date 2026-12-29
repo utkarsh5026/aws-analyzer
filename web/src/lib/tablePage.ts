@@ -28,8 +28,9 @@ export const OVERVIEW_TAB = "overview";
 export const ITEMS_TAB = "items";
 export const SCHEMA_TAB = "schema";
 export const PARTIQL_TAB = "partiql";
-export const ADVISOR_TAB = "advisor";
-export const WRITER_TAB = "writer";
+export const QUERY_TAB = "query";
+/** The two tabs the Query tab took the place of, whose addresses still open it. */
+export const OLD_QUERY_TABS = new Set(["writer", "advisor"]);
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -67,29 +68,17 @@ export const TABLE_TABS: TableTab[] = [
     reads: "Query or Scan, which use the table's read units",
   },
   {
-    key: WRITER_TAB,
-    label: "Query writer",
-    about: "Can I just say what I want?",
+    key: QUERY_TAB,
+    label: "Query",
+    about: "How do I get the items I need?",
     shows: [
-      "The query for what you ask in plain words, tried on the table",
-      "Its code in Python, AWS CLI or JavaScript",
-      "What's wrong with a query of yours, and one that works",
-      "Why it's built this way, and a cheaper one when you ask",
+      "The query for what you want, tried on the table",
+      "Ask in your own words, by picking fields, or with a query to check",
+      "Its code in Python, AWS CLI or JavaScript, and what it costs",
+      "The index to add when no key fits",
     ],
     reads:
-      "the table's structure and a sample of items' shapes, then a short try of each query. The model never sees an item",
-  },
-  {
-    key: ADVISOR_TAB,
-    label: "Query advisor",
-    about: "How should my code ask for the items it needs?",
-    shows: [
-      "The key or index that reads the least, tried on your example",
-      "What it costs beside reading the whole table",
-      "The index to add when no key fits, and its cost",
-      "The code: Python, AWS CLI or JavaScript",
-    ],
-    reads: "up to about 1 MB of items for each way it tries, which uses the table's read units",
+      "a sample of items and a short try of each query, which use the table's read units. The model never sees an item",
   },
   {
     key: SCHEMA_TAB,
@@ -118,7 +107,8 @@ export const TABLE_TABS: TableTab[] = [
 
 /** The tab an address names, the Overview when it names none or one there isn't. */
 export function tableTabOf(args: Record<string, string>): TableTab {
-  return TABLE_TABS.find((tab) => tab.key === args.tab) ?? (TABLE_TABS[0] as TableTab);
+  const key = OLD_QUERY_TABS.has(args.tab ?? "") ? QUERY_TAB : args.tab;
+  return TABLE_TABS.find((tab) => tab.key === key) ?? (TABLE_TABS[0] as TableTab);
 }
 
 /** A table's page, on a tab (the Overview when ''), with options for it. */
@@ -406,7 +396,7 @@ export function tablePageForCommand(command: string, args: Record<string, string
 export function tableVerdictLinks(page: TablePage) {
   const { name } = page.table;
   return [
-    { label: "Write a query", href: tablePage(name, WRITER_TAB), isPrimary: false },
+    { label: "Write a query", href: tablePage(name, QUERY_TAB), isPrimary: false },
     { label: "Browse items", href: tablePage(name, ITEMS_TAB), isPrimary: true },
   ];
 }

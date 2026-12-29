@@ -133,6 +133,7 @@ The Lambda function page's other tabs were done this way too (`PerformanceTab.ts
   worst one.
 - **Give each problem a lane on the chart's own clock**: CloudWatch Logs' Lines (`web/src/ui/logs/Story.tsx`, `#/cloudwatch_logs/lines`) draws the errors as bars and, in the same columns, a row of dots per error, so "when did this one start?" needs no click. A tag every row would carry (New, when all are) says nothing: the sentence above says it once (`tellsNewApart`).
 - **Never draw a count that was cut short as if it were whole**: a busy log group's lines stop at a limit, which looked like a spike at the end. The errors are read whole on their own, and the rest is striped.
+- **Two tabs that answer one question are one tab**: DynamoDB's Query writer and Query advisor both answered "how do I get these items?" with a layout each. They're now ways to ask in one box with one answer card (`web/src/ui/dynamodb/QueryTab.tsx`). And a form that needs names nobody remembers should offer them: the fields come from the table, with real values as examples.
 - **Demo data must be big enough to judge a page by**: `tests/fake_s3_lake.py` puts terabytes in moto without storing them; a folder of kilobytes made every price "under $0.01" and every design look alike.
 
 When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than

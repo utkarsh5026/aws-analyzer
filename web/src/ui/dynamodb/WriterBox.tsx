@@ -4,16 +4,18 @@
  * stops the writer while it works.
  */
 
-import { ArrowUp, Bug, PenLine, Square } from "lucide-preact";
+import { ArrowUp, Square } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { WriterRequest } from "../../api/queryWriter";
 import { isSendKey } from "../../lib/chat";
-import { whyNotAsk } from "../../lib/queryWriter";
+import { type AskMode, CHECK_MODE, WORDS_MODE, whyNotAsk } from "../../lib/queryWriter";
 import { Icon } from "../Icon";
-import { QUIET, SEG } from "../look";
+import { QUIET } from "../look";
+import { AskModes } from "./AskModes";
 import { keepShares, sharesValues } from "./writerRequest";
 
-const BOX = [
+/** The box each way to ask is typed in. */
+export const ASK_BOX = [
   "aa-qw-box tw:flex tw:flex-col tw:gap-2 tw:p-3 tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
   "tw:focus-within:border-accent tw:[transition:border-color_.15s_ease] tw:motion-reduce:[transition:none]",
 ].join(" ");
@@ -29,27 +31,11 @@ export const SEND = [
   "tw:text-surface tw:cursor-pointer tw:hover:bg-accent-deep tw:disabled:opacity-35 tw:disabled:cursor-default",
   "tw:[&.aa-stop]:bg-ink",
 ].join(" ");
-function Modes({ isCheck, onPick }: { isCheck: boolean; onPick: (isCheck: boolean) => void }) {
-  return (
-    <fieldset
-      class={`aa-qw-modes ${SEG} tw:[&:is(html_*)_button]:[font-family:inherit] tw:[&_button]:inline-flex tw:[&_button]:items-center tw:[&_button]:gap-1.5`}
-    >
-      <legend class="aa-sr tw:sr-only">What to do</legend>
-      <button type="button" class={isCheck ? "" : "aa-on"} aria-pressed={!isCheck} onClick={() => onPick(false)}>
-        <Icon of={PenLine} />
-        Write a query
-      </button>
-      <button type="button" class={isCheck ? "aa-on" : ""} aria-pressed={isCheck} onClick={() => onPick(true)}>
-        <Icon of={Bug} />
-        Check my query
-      </button>
-    </fieldset>
-  );
-}
 
 interface WriterBoxProps {
   table: string;
-  startsAsCheck: boolean;
+  isCheck: boolean;
+  onMode: (mode: AskMode) => void;
   hasTurns: boolean;
   isBusy: boolean;
   isReady: boolean;
@@ -59,8 +45,7 @@ interface WriterBoxProps {
   onStop: () => void;
 }
 
-export function WriterBox({ table, startsAsCheck, hasTurns, isBusy, isReady, seed, onAsk, onStop }: WriterBoxProps) {
-  const [isCheck, setCheck] = useState(startsAsCheck);
+export function WriterBox({ table, isCheck, onMode, hasTurns, isBusy, isReady, seed, onAsk, onStop }: WriterBoxProps) {
   const [words, setWords] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -69,7 +54,6 @@ export function WriterBox({ table, startsAsCheck, hasTurns, isBusy, isReady, see
 
   useEffect(() => {
     if (!seed.times) return;
-    setCheck(false);
     setWords(seed.text);
     typed.current?.focus();
   }, [seed.times]);
@@ -87,7 +71,6 @@ export function WriterBox({ table, startsAsCheck, hasTurns, isBusy, isReady, see
     setWords("");
     setCode("");
     setError("");
-    setCheck(false);
   };
   const sendOnEnter = (event: KeyboardEvent) => {
     if (!isSendKey(event)) return;
@@ -105,7 +88,7 @@ export function WriterBox({ table, startsAsCheck, hasTurns, isBusy, isReady, see
 
   return (
     <form
-      class={BOX}
+      class={ASK_BOX}
       aria-label="Ask the query writer"
       onSubmit={(event) => {
         event.preventDefault();
@@ -147,7 +130,7 @@ export function WriterBox({ table, startsAsCheck, hasTurns, isBusy, isReady, see
       />
       <div class="tw:flex tw:items-center tw:gap-3">
         <div class="tw:flex tw:flex-1 tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
-          <Modes isCheck={isCheck} onPick={setCheck} />
+          <AskModes mode={isCheck ? CHECK_MODE : WORDS_MODE} onPick={onMode} />
           <label
             class={`${QUIET} tw:inline-flex tw:items-center tw:gap-1.5 tw:cursor-pointer tw:[&]:text-[.8rem]`}
             title="It can then see how an attribute's values are written, such as FAILED or failed. It never sees an item."
