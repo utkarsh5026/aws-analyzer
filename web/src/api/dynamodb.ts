@@ -7,6 +7,7 @@
  */
 
 import type { NimAnswer } from "../lib/nimAnswers";
+import type { Plain, Special } from "../lib/payload/types";
 import type { PageFinding } from "./errors";
 
 export interface PageTable {
@@ -96,6 +97,10 @@ export interface ItemRow {
   key: string;
   size: number;
   cells: Record<string, ItemCell>;
+  /** The values that may hold more than a cell shows, whole. */
+  whole: Record<string, Plain>;
+  /** The attributes too big to send with the rest of the page. */
+  left_out: string[];
 }
 
 export interface ItemsPage {
@@ -178,7 +183,9 @@ export interface ItemField {
   name: string;
   type: string;
   role: string;
-  value: unknown;
+  value: Plain;
+  /** The sets and bytes in it, by the path to each. */
+  special: { path: string[]; kind: Special }[];
 }
 
 export interface OneItem {

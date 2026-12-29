@@ -10,6 +10,7 @@ follows in full.
 | @preact/signals | 2.12.0 | MIT | https://github.com/preactjs/signals |
 | @preact/signals-core | 1.15.0 | MIT | https://github.com/preactjs/signals |
 | lucide-preact | 1.94.0 | ISC | https://lucide.dev |
+| yaml | 2.9.1 | ISC | https://eemeli.org/yaml/ |
 | hyparquet | 1.35.2 | MIT | https://github.com/hyparam/hyparquet |
 | recharts | 3.11.3 | MIT | https://github.com/recharts/recharts |
 | react-is | 19.3.1 | MIT | https://react.dev/ |
@@ -224,6 +225,24 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## yaml 2.9.1
+
+```text
+Copyright Eemeli Aro <eemeli@gmail.com>
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
 ```
 
 ## hyparquet 1.35.2

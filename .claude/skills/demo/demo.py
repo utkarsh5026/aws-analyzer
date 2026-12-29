@@ -252,6 +252,58 @@ def seed_s3() -> None:
 # ----------------------------------------------------------------------------- DynamoDB
 
 
+PAYLOADS_USER = 7
+_BANK_ANSWER = """<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.002.001.10"><CstmrPmtStsRpt><GrpHdr><MsgId>BNK-88121</MsgId>\
+<CreDtTm>2026-05-28T10:02:44</CreDtTm></GrpHdr><OrgnlPmtInfAndSts><TxInfAndSts><StsId>PAY-7-1</StsId>\
+<TxSts>RJCT</TxSts><StsRsnInf><Rsn><Cd>AM04</Cd></Rsn><AddtlInf>Insufficient funds</AddtlInf></StsRsnInf>\
+<Amt Ccy="EUR">412.50</Amt></TxInfAndSts></OrgnlPmtInfAndSts></CstmrPmtStsRpt></Document>"""
+_FAILURE = """Traceback (most recent call last):
+  File "/var/task/handler.py", line 41, in handler
+    receipt = charge(order, attempt=attempt)
+  File "/var/task/payments.py", line 88, in charge
+    response.raise_for_status()
+  File "/opt/python/requests/models.py", line 1024, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 402 Client Error: Payment Required for url: https://api.payments.example/v1/charges"""
+_ROUTING = """# how this order is packed and sent
+route: express
+warehouse: pune-2
+steps:
+  - name: pick
+    timeout: 30
+  - name: pack
+    retries: 2
+notify: [ops, customer]"""
+
+
+def _order_payloads(user: int, order: int) -> dict:
+    """
+    What one customer's orders carry besides their own attributes: the payloads tables like this one collect (an SNS
+    event with JSON in its JSON, a bank's XML answer, a traceback, YAML, CSV, a compressed snapshot, a wide export).
+    """
+    if user != PAYLOADS_USER:
+        return {}
+    lines = [{"sku": "SKU-089", "name": "Running shoes", "qty": 2, "price": 98.5},
+             {"sku": "SKU-036", "name": "Rain jacket", "qty": 1, "price": 215.5}]
+    details = {"order": {"id": f"{user}-{order}", "total": 412.5, "currency": "EUR",
+                         "customer": {"name": "Asha Rao", "city": "Pune"}, "lines": lines},
+               "invoice": f"s3://acme-ml-data/invoices/{user}-{order}.pdf", "sent": 1_779_962_531}
+    event = {"Type": "Notification", "TopicArn": "arn:aws:sns:us-east-1:123456789012:order-events",
+             "Subject": "OrderPlaced", "Message": json.dumps(details)}
+    late = {**details, "order": {**details["order"], "status": "payment_failed", "total": 397.5}}
+    snapshot = base64.b64encode(gzip.compress(json.dumps(late).encode(), mtime=0)).decode()
+    export = [{"row_id": 4100 + row, "customer": f"CUST-{200 + row * 7:05d}", "status": "failed" if row == 3 else "paid",
+               "order_date": f"2026-05-{1 + row:02d}", "total": 120.5 + row * 31,
+               **{f"feature_{number:02d}": round((row * number % 17) / 17, 3) for number in range(1, 60)},
+               "currency": "EUR", "region": "ap-south-1", "export_version": 14,
+               **{f"reserved_{number:02d}": None for number in range(1, 33)}} for row in range(24)]
+    packing = "sku,name,qty,price\nSKU-089,Running shoes,2,98.50\nSKU-036,\"Rain jacket, blue\",1,215.50\n"
+    payloads = [{"event": json.dumps(event)}, {"answer": _BANK_ANSWER, "failure": _FAILURE}, {"routing": _ROUTING},
+                {"snapshot": snapshot}, {"packing_list": packing}, {"rows": json.dumps(export)}]
+    return payloads[order] if order < len(payloads) else {}
+
+
 def seed_dynamodb() -> None:
     import boto3
 
@@ -295,7 +347,8 @@ def seed_dynamodb() -> None:
                            "amount": "n/a" if (user, order) == (3, 1) else order,  # one string among numbers
                            "lines": [{"sku": f"SKU-{rng.randrange(100):03d}", "qty": rng.randint(1, 4)}
                                      for _ in range(rng.randint(1, 4))],
-                           "note": "" if order % 9 == 4 else "gift wrap" if order % 5 == 0 else "ok"})
+                           "note": "" if order % 9 == 4 else "gift wrap" if order % 5 == 0 else "ok",
+                           **_order_payloads(user, order)})
     put("orders", {"pk": "USER#999", "sk": "EXPORT", "payload": "x" * (330 * 1024)})
 
     ddb.create_table(

@@ -2200,7 +2200,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_items.py`: `GET /api/dynamodb/items/<table>?index=&partition=&op=&sort=&descending=&where=&start=`
   (`ItemsPage`: a Query with a partition key, else a Scan, `ITEMS_PER_PAGE` items, a filtered read stopping after
   `SCAN_LIMIT`; `where` is JSON `[[attribute, op, value], ...]`, a value compared as a number and as text) and `GET
-  /api/dynamodb/item/<table>?key=` (`OneItem`, a GetItem by the key its row carries); the Schema tab is
+  /api/dynamodb/item/<table>?key=` (`OneItem`, a GetItem by the key its row carries; `special` says which values are
+  sets or bytes, which JSON can't). A row also carries what a cell cuts, `whole`, up to `WHOLE_CHARS` a page
+  (`left_out` names the rest), because the page works out what each value holds itself: `web/src/lib/payload/` (pure:
+  `detect.ts`'s `readPayload` tries the strictest format first and counts one only when the whole value parses, layer
+  by layer, `inner` being the payloads inside it; `shape.ts` says how a value is laid out, a wide table's telling
+  columns included; `python.ts` the expression that reaches a value; `words.ts`, `compare.ts`, `columnChoice.ts`).
+  **A payload's names are anyone's**: look one up with `own()`, since `map["constructor"]` answers with JavaScript's
+  own and breaks the page. **Another format** is a kind in `types.ts`, its reader, its place in `detect.ts` and its
+  colour in `ui/payload/Kind.tsx`. `ui/payload/` draws them (`PayloadBox.tsx`, `Tree.tsx`, `RowsTable.tsx`), and
+  `ui/dynamodb/ItemsView.tsx` is the list and the open item (`ItemsGrid`, `ItemsList`, `ItemReader`), shared by the
+  Items, PartiQL and Query writer tabs: keep it to one row of tools, the rest under `ui/MoreMenu.tsx`'s three dots. the Schema tab is
   `ddb_schema.py`: `GET /api/dynamodb/schema/<table>?n=` (`SchemaPage`: one `sample()`, then the pure
   `dynamodb/shapes.py`'s `table_shape`: `item_kinds` tells items apart by the words in their keys' shapes, each
   `SchemaAttribute` counted `by_kind` with its commonest values, `schema_verdict`), drawn by `SchemaTab.tsx`,

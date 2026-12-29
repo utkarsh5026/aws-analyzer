@@ -20,6 +20,7 @@ from aws_analyzer.dynamodb import (
     table_shape, to_dynamo,
 )
 from aws_analyzer.dynamodb.analysis import units_per_hour
+from aws_analyzer.server import ddb_items
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.ddb_items import ITEMS_PER_PAGE, key_text, read_key
 from aws_analyzer.server.runner import ReportRunner, Settings
@@ -163,6 +164,26 @@ def test_an_item_opens_whole_from_a_row_of_an_index(client):
     assert item["paths"] == [{"index": "", "attribute": "pk", "value": "USER#1"},
                              {"index": "by-status", "attribute": "status", "value": "failed"}]
     assert item["call"].startswith("ui.get('orders', 'USER#1', 'ORDER#")
+
+
+def test_rows_carry_whole_what_a_cell_cuts_and_an_item_says_which_values_are_sets(client):
+    _put("orders", {"pk": "USER#3", "sk": "EVENT", "event": json.dumps({"note": "y" * 400}), "blob": b"\x01\x02",
+                    "short": "ok", "inside": {"roles": {"admin", "ops"}}})
+    page = _items(client, partition="USER#3")
+    [row] = page["rows"]
+    assert json.loads(row["whole"]["event"])["note"] == "y" * 400
+    assert row["whole"]["inside"] == {"roles": ["admin", "ops"]}
+    assert set(row["whole"]) == {"event", "blob", "inside"} and row["left_out"] == []
+    item = _get(client, "item", "orders", key=row["key"]).json()
+    special = {field["name"]: field["special"] for field in item["fields"] if field["special"]}
+    assert special == {"blob": [{"path": [], "kind": "binary"}], "inside": [{"path": ["roles"], "kind": "set"}]}
+
+
+def test_a_page_of_huge_items_names_the_values_it_leaves_out(monkeypatch):
+    monkeypatch.setattr(ddb_items, "WHOLE_CHARS", 1_000)
+    rows = ddb_items.item_rows([{"pk": "1", "body": "a" * 900}, {"pk": "2", "body": "b" * 900}], ["pk"])
+    assert list(rows[0].whole) == ["body"] and rows[0].left_out == []
+    assert rows[1].whole == {} and rows[1].left_out == ["body"]
 
 
 def test_an_open_item_keeps_big_numbers_exact(client):
