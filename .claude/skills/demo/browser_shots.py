@@ -351,7 +351,8 @@ FIGURES = (
     Figure("chat", "#/bedrock_kb/chat", (*ASK_REFUNDS, click(".aa-chat-answer .aa-md-mark", nth=1))),
     Figure("tables", "#/dynamodb/tables", height=720),
     Figure("table", "#/dynamodb/@table/sessions", height=960),
-    Figure("items", f"{ORDERS}?tab=items&pk=USER%231", (click(".aa-ddb-row", nth=1),)),
+    Figure("items", f"{ORDERS}?tab=items&pk=USER%237", (wait_for(".aa-ddb-holds"),), 720),
+    Figure("item", f"{ORDERS}?tab=items&pk=USER%237", (click(".aa-ddb-row"), wait_for(".aa-pl-table"))),
     Figure("advisor", f"{ORDERS}?tab=advisor", (
         fill("Attribute to ask by", "status"), fill("Value to ask by", "failed"),
         fill("Attribute to order by", "created"),

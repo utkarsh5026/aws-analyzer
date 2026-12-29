@@ -4,10 +4,10 @@
  * reload, back and a link in a report run the same one. Nothing but a SELECT is sent.
  */
 
-import { KeyRound, Play, RotateCw, ScanLine } from "lucide-preact";
+import { KeyRound, Play, ScanLine } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { ItemsPage, TablePage } from "../../api/dynamodb";
-import { CopyButton } from "../../blocks/actions";
+import { copyText } from "../../blocks/actions";
 import {
   boxesFor,
   readingOf,
@@ -19,15 +19,15 @@ import {
   whyNotRun,
 } from "../../lib/partiql";
 import type { Route } from "../../lib/route";
-import { partiqlRoute } from "../../lib/tablePage";
+import { homeOf, partiqlRoute, tableKeysOf } from "../../lib/tablePage";
 import { SqlText } from "../athena/parts";
 import { Icon } from "../Icon";
-import { B_NOTE, CHIP, GHOST, OV_PANEL, QUIET, RUN } from "../look";
+import { B_NOTE, CHIP, OV_PANEL, QUIET, RUN } from "../look";
 import { Trouble } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
-import { ItemPanel } from "./ItemPanel";
-import { Foot, ItemsGrid, readingWords, useMore } from "./ItemsGrid";
+import { Foot, readingWords, useMore } from "./ItemsGrid";
+import { ItemsView } from "./ItemsView";
 
 const TEXT = [
   "tw:m-0 tw:py-3 tw:px-3.5 tw:border tw:rounded-lg tw:box-border tw:w-full tw:min-h-[118px]",
@@ -171,7 +171,6 @@ export function SqlTab({ page, route }: { page: TablePage; route: Route }) {
   const more = useMore((start) => sqlAddress(name, statement, values, start), asked ?? "", first.data);
   const pages = first.data ? [first.data, ...more.pages] : [];
   const last = pages.at(-1);
-  const hasRows = pages.some((each) => each.rows.length > 0);
 
   const run = (next: string, nextValues: string[]) => {
     if (sqlAddress(name, next, nextValues) === asked) first.readAgain();
@@ -187,34 +186,31 @@ export function SqlTab({ page, route }: { page: TablePage; route: Route }) {
       {!first.data && first.reading ? <Waiting service="dynamodb">Asking DynamoDB…</Waiting> : null}
       {first.data ? (
         <div class="aa-ddb-found tw:flex tw:flex-col tw:gap-2.5">
-          <div class="tw:flex tw:items-center tw:gap-2.5">
-            <span class={`${QUIET} aa-ddb-read`} role="status">
-              {readingWords(pages)}
-            </span>
-            <span class="tw:ml-auto" />
-            <CopyButton text={first.data.call} label="Copy as cell" />
-            <button type="button" class={GHOST} disabled={first.reading} onClick={first.readAgain}>
-              <Icon of={RotateCw} />
-              Run again
-            </button>
-          </div>
-          <div
-            class={`tw:grid tw:gap-4 tw:items-start ${open ? "tw:grid-cols-[minmax(0,1fr)_400px]" : "tw:grid-cols-1"}`}
-          >
-            <div class="tw:flex tw:flex-col tw:gap-2.5 tw:min-w-0">
-              {hasRows ? (
-                <ItemsGrid pages={pages} open={open} onOpen={show} />
-              ) : (
-                <p class={B_NOTE}>
-                  {last?.next ? "None of the items read so far match. More items reads on." : "No item matches."}
-                </p>
-              )}
-              <Foot more={more} last={last} />
-            </div>
-            {open ? (
-              <ItemPanel table={name} ttlAttribute={ttlAttribute} itemKey={open} onClose={() => show("")} />
-            ) : null}
-          </div>
+          <ItemsView
+            key={asked}
+            table={name}
+            ttlAttribute={ttlAttribute}
+            tableKeys={tableKeysOf(page.paths)}
+            home={homeOf(page)}
+            pages={pages}
+            open={open}
+            onOpen={show}
+            status={
+              <span class={`${QUIET} aa-ddb-read`} role="status">
+                {readingWords(pages)}
+              </span>
+            }
+            menu={[
+              { label: "Copy as cell", act: () => copyText(first.data?.call ?? "") },
+              { label: "Run again", act: first.readAgain, disabled: first.reading },
+            ]}
+            empty={
+              <p class={B_NOTE}>
+                {last?.next ? "None of the items read so far match. More items reads on." : "No item matches."}
+              </p>
+            }
+            foot={<Foot more={more} last={last} />}
+          />
         </div>
       ) : null}
     </>

@@ -32,7 +32,7 @@ from ..dynamodb import (
     request_cost,
 )
 from .agent_chat import AgentBusy, AgentChats, CantAsk, _model_json, call_json, step_json
-from .ddb_items import ITEMS_PER_PAGE, SCAN_LIMIT, ItemsPage, item_row, key_text, read_key
+from .ddb_items import ITEMS_PER_PAGE, SCAN_LIMIT, ItemsPage, item_rows, key_text, read_key
 from .jobs import DONE, FAILED, STOPPED, Job
 from .page_parts import page_json
 from .runner import ReportRunner
@@ -185,7 +185,7 @@ def rows_page(core: DynamoDBAnalyzer, read: NativeRead, start: str = "") -> Item
     info = core.table(read.table)
     most = min(read.limit, ITEMS_PER_PAGE) if read.limit else ITEMS_PER_PAGE
     page: ItemPage = core.native(read, n=most, start_key=read_key(start) if start else None, scan_limit=SCAN_LIMIT)
-    rows = [item_row(item, info.keys) for item in page.items]
+    rows = item_rows(page.items, info.keys)
     for row, item in zip(rows, page.items):
         row.key = row.key if all(name in item for name in info.keys) else ""
     columns, _ = items_table(page.items, page.keys, flatten=False)

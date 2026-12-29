@@ -13,12 +13,11 @@ import {
   type ItemsQuery,
   NO_QUERY,
   pathName,
-  pathWords,
   SORT_OPERATORS,
   takesValue,
 } from "../../lib/tablePage";
 import { Icon } from "../Icon";
-import { CHIP, GHOST, QUIET, RUN, SEG } from "../look";
+import { GHOST, QUIET, RUN } from "../look";
 
 /** A text box or list of the table page's forms. */
 export const BOX = [
@@ -26,14 +25,25 @@ export const BOX = [
   "tw:min-w-0 tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:1px]",
   "tw:disabled:opacity-50",
 ].join(" ");
-const KEY_FIELD = "aa-ddb-keyfield tw:flex tw:flex-col tw:gap-1 tw:min-w-0 tw:text-[.76rem] tw:text-muted";
+const KEY_FIELD = [
+  "aa-ddb-keyfield tw:flex tw:items-center tw:gap-1.5 tw:h-8.5 tw:pl-2.5 tw:pr-1 tw:min-w-0 tw:box-border",
+  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-page tw:text-[.84rem]",
+  "tw:has-[input:focus-visible]:[outline:2px_solid_var(--focus)] tw:has-[input:focus-visible]:[outline-offset:1px]",
+].join(" ");
+/** A box inside a field that has the border. */
+const BARE = [
+  "aa-ddb-box tw:h-7 tw:px-1.5 tw:border-0 tw:rounded-md tw:bg-transparent tw:text-ink tw:text-[.84rem] tw:min-w-0",
+  "tw:focus-visible:[outline:none]",
+].join(" ");
+/** Says what type a key takes to a screen reader, and on hover: the box has no room for it. */
+const HIDDEN = "tw:absolute tw:w-px tw:h-px tw:overflow-hidden tw:[clip-path:inset(50%)]";
 const COLUMNS_LIST = "aa-ddb-columns";
 const EMPTY_FILTER: ItemFilter = { attribute: "", op: "=", value: "" };
 
-export function Operators({ value, options, label, onPick, disabled = false }: OperatorsProps) {
+export function Operators({ value, options, label, onPick, disabled = false, isBare = false }: OperatorsProps) {
   return (
     <select
-      class={BOX}
+      class={isBare ? `${BARE} tw:text-muted` : BOX}
       aria-label={label}
       value={value}
       disabled={disabled}
@@ -54,6 +64,8 @@ interface OperatorsProps {
   label: string;
   onPick: (op: string) => void;
   disabled?: boolean;
+  /** Drawn inside a field that has the border. */
+  isBare?: boolean;
 }
 
 /** One condition as boxes: an attribute, how it compares and a value; `what` names it for a screen reader. */
@@ -99,25 +111,31 @@ interface FilterRowProps {
   list?: string;
 }
 
-function PathChips({ paths, index, onPick }: { paths: AccessPath[]; index: string; onPick: (index: string) => void }) {
+/** The table's key or an index's, to ask by. */
+function PathPicker({ paths, index, onPick }: { paths: AccessPath[]; index: string; onPick: (index: string) => void }) {
   if (paths.length < 2) return null;
   return (
-    <fieldset class="aa-ddb-ask tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:m-0 tw:p-0 tw:border-0">
-      <legend class="tw:float-left tw:mr-1.5 tw:p-0 tw:text-muted tw:text-[.82rem] tw:leading-8">
-        Ask by the key of
-      </legend>
+    <select
+      class={BOX}
+      aria-label="Which key to ask by"
+      value={index}
+      onChange={(event) => onPick(event.currentTarget.value)}
+    >
       {paths.map((path) => (
-        <button
-          key={path.index}
-          type="button"
-          class={`${CHIP}${path.index === index ? " aa-on" : ""}`}
-          aria-pressed={path.index === index}
-          onClick={() => onPick(path.index)}
-        >
-          {pathName(path)}
-        </button>
+        <option key={path.index} value={path.index}>
+          {`${pathName(path)}, by ${path.partition_key}`}
+        </option>
       ))}
-    </fieldset>
+    </select>
+  );
+}
+
+function KeyName({ name, type }: { name: string; type: string }) {
+  return (
+    <span class="tw:relative tw:flex-none" title={`${name}, a ${type}`}>
+      <code class="tw:font-mono tw:text-[.82rem] tw:text-muted">{name}</code>
+      <span class={HIDDEN}>{`, a ${type}`}</span>
+    </span>
   );
 }
 
@@ -126,36 +144,29 @@ function KeyFields({ path, draft, onDraft }: { path: AccessPath; draft: ItemsQue
   return (
     <>
       <label class={`${KEY_FIELD} tw:[flex:1_1_200px]`}>
-        <span>
-          <code class="tw:text-ink">{path.partition_key}</code>
-          {`, a ${path.partition_type}`}
-        </span>
+        <KeyName name={path.partition_key} type={path.partition_type} />
         <input
-          class={`${BOX} tw:font-mono`}
-          placeholder="empty reads from the start"
+          class={`${BARE} tw:flex-1 tw:font-mono`}
+          placeholder="any value, from the start"
           value={draft.partition}
           onInput={(event) => onDraft({ ...draft, partition: event.currentTarget.value })}
         />
       </label>
-      {path.sort_key ? (
+      {path.sort_key && hasPartition ? (
         <label class={`${KEY_FIELD} tw:[flex:1.4_1_280px]`}>
-          <span>
-            <code class="tw:text-ink">{path.sort_key}</code>
-            {`, a ${path.sort_type}`}
-          </span>
-          <span class="tw:flex tw:gap-1.5">
+          <KeyName name={path.sort_key} type={path.sort_type} />
+          <span class="tw:flex tw:flex-1 tw:gap-1 tw:min-w-0">
             <Operators
+              isBare
               value={draft.op}
               options={SORT_OPERATORS}
               label={`How ${path.sort_key} compares`}
-              disabled={!hasPartition}
               onPick={(op) => onDraft({ ...draft, op })}
             />
             <input
-              class={`${BOX} tw:flex-1 tw:font-mono`}
+              class={`${BARE} tw:flex-1 tw:font-mono`}
               aria-label={`${path.sort_key} value`}
-              placeholder={hasPartition ? "any" : `needs a ${path.partition_key} first`}
-              disabled={!hasPartition}
+              placeholder="any"
               value={draft.sort}
               onInput={(event) => onDraft({ ...draft, sort: event.currentTarget.value })}
             />
@@ -173,37 +184,12 @@ function OrderButton({ draft, onDraft }: { draft: ItemsQuery; onDraft: DraftSett
     <button
       type="button"
       class={`${GHOST} tw:[&]:h-8.5 tw:inline-flex tw:items-center tw:gap-1.5`}
-      disabled={draft.partition === ""}
       title="Which end of the sort key comes first"
       onClick={() => onDraft({ ...draft, isDescending: !draft.isDescending })}
     >
       <Icon of={draft.isDescending ? ArrowDownWideNarrow : ArrowUpNarrowWide} />
       {draft.isDescending ? "Highest first" : "Lowest first"}
     </button>
-  );
-}
-
-/** Where to read from when no partition key is given: the start, or a few items from each part of the table. */
-function StartPicker({ isSpread, onPick }: { isSpread: boolean; onPick: (isSpread: boolean) => void }) {
-  const choices = [
-    { isSpread: false, label: "From the start", title: "The first items, then the next: neighbours share keys" },
-    { isSpread: true, label: "Spread across", title: "A few items from each part of the table: a fairer look at it" },
-  ];
-  return (
-    <fieldset class={`${SEG} aa-ddb-start`} aria-label="Where to read from">
-      {choices.map((choice) => (
-        <button
-          key={choice.label}
-          type="button"
-          class={choice.isSpread === isSpread ? "aa-on" : ""}
-          aria-pressed={choice.isSpread === isSpread}
-          title={choice.title}
-          onClick={() => onPick(choice.isSpread)}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </fieldset>
   );
 }
 
@@ -235,14 +221,22 @@ export function ItemsQueryBar({ paths, query, columns, onAsk }: ItemsQueryBarPro
   };
   return (
     <form class="aa-ddb-query tw:flex tw:flex-col tw:gap-2.5" onSubmit={ask}>
-      <PathChips
-        paths={paths}
-        index={path.index}
-        onPick={(index) => onAsk(finished({ ...NO_QUERY, index, filters: draft.filters }))}
-      />
-      <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-2.5">
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <PathPicker
+          paths={paths}
+          index={path.index}
+          onPick={(index) => onAsk(finished({ ...NO_QUERY, index, filters: draft.filters }))}
+        />
         <KeyFields path={path} draft={draft} onDraft={setDraft} />
-        {path.sort_key ? <OrderButton draft={draft} onDraft={setDraft} /> : null}
+        {path.sort_key && draft.partition ? <OrderButton draft={draft} onDraft={setDraft} /> : null}
+        <button
+          type="button"
+          class={`${GHOST} tw:[&]:h-8.5 tw:inline-flex tw:items-center`}
+          onClick={() => setDraft({ ...draft, filters: [...draft.filters, EMPTY_FILTER] })}
+        >
+          <Icon of={Plus} />
+          Filter
+        </button>
         <button type="submit" class={`${RUN} tw:h-8.5`}>
           Read
         </button>
@@ -255,20 +249,7 @@ export function ItemsQueryBar({ paths, query, columns, onAsk }: ItemsQueryBarPro
           onDrop={() => setDraft({ ...draft, filters: draft.filters.filter((_, index) => index !== at) })}
         />
       ))}
-      <div class="tw:flex tw:items-center tw:gap-3">
-        <button
-          type="button"
-          class={`${GHOST} tw:inline-flex tw:items-center`}
-          onClick={() => setDraft({ ...draft, filters: [...draft.filters, EMPTY_FILTER] })}
-        >
-          <Icon of={Plus} />
-          Add a filter
-        </button>
-        {draft.partition ? null : (
-          <StartPicker isSpread={draft.isSpread} onPick={(isSpread) => onAsk(finished({ ...draft, isSpread }))} />
-        )}
-        <span class={QUIET}>{draft.filters.length ? FILTER_NOTE : pathWords(path)}</span>
-      </div>
+      {draft.filters.length ? <span class={QUIET}>{FILTER_NOTE}</span> : null}
       <datalist id={COLUMNS_LIST}>
         {columns.map((column) => (
           <option key={column} value={column} />

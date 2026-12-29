@@ -7,6 +7,7 @@
 import type { AccessPath, TablePage, TableUsage } from "../api/dynamodb";
 import type { Action } from "../blocks/types";
 import { type DayWindow, dayLimits, dayQuery, inDays, isUsual, lastDays, shortDays } from "./dayWindow";
+import type { Home } from "./links";
 import { pageRoute } from "./route";
 
 export const DYNAMODB = "dynamodb";
@@ -470,6 +471,19 @@ export function expiryWords(value: unknown, now = Date.now()): string {
   const left = value - now / MS;
   if (left > 0) return `expires in ${spanWords(left)}`;
   return `expired ${spanWords(-left)} ago, DynamoDB deletes it within a few days`;
+}
+
+/** The table's own key attributes: its way to ask that names no index. */
+export function tableKeysOf(paths: AccessPath[]): string[] {
+  const own = paths.find((path) => !path.index);
+  return own ? [own.partition_key, own.sort_key].filter(Boolean) : [];
+}
+
+const ACCOUNT_PART = 4;
+
+/** Where the table is, which decides what a name in its items can open. */
+export function homeOf({ table }: TablePage): Home {
+  return { region: table.region, account: table.arn.split(":")[ACCOUNT_PART] ?? "" };
 }
 
 /** What a page of items read, in words: '50 items', '12 items match, of 5,000 read'. */

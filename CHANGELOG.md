@@ -21,6 +21,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 📊 **Browser: DynamoDB items show what their payloads hold** ([#602](https://github.com/utkarsh5026/aws-analyzer/pull/602))
+  - JSON, YAML, XML, CSV, tracebacks, pictures and tokens are recognised and laid out to read, compressed ones too. An open item takes most of the page.
+  - Click a value for the Python that reaches it, compare two items, and search inside every payload read.
+  - *Columns* picks what a wide table shows, and is remembered. A huge text in one column stays on one line, and opens under its row.
 - 🌐 **Browser: long AWS commands are laid out to read** ([#601](https://github.com/utkarsh5026/aws-analyzer/pull/601))
   - A long `aws ...` command shows each option on its own line, and opens up the JSON it's given. Short ones stay on one line.
   - It's the same command, and *Copy* still copies it on one line, ready for any terminal.

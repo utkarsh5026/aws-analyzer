@@ -16,7 +16,7 @@ from .._kit.render import _call
 from ..dynamodb.analysis import request_cost
 from ..dynamodb.analyzer import DynamoDBAnalyzer
 from ..dynamodb.models import ItemPage, items_table
-from .ddb_items import ITEMS_PER_PAGE, ItemsPage, item_row, typed_values
+from .ddb_items import ITEMS_PER_PAGE, ItemsPage, item_rows, typed_values
 
 READ_PER_REQUEST = 200
 MOST_REQUESTS = 10
@@ -64,7 +64,7 @@ def sql_page(core: DynamoDBAnalyzer, table: str, statement: str, values: str = "
     asked = values_of(values)
     info = core.table(table)
     page = _read(core, statement.strip(), asked, start)
-    rows = [item_row(item, info.keys) for item in page.items]
+    rows = item_rows(page.items, info.keys)
     for row, item in zip(rows, page.items):
         can_open = page.table == table and all(key in item for key in info.keys)
         row.key = row.key if can_open else ""

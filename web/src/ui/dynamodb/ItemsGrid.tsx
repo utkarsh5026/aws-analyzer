@@ -1,13 +1,19 @@
 /**
- * A page of a table's items as rows, for the Items and PartiQL tabs: the key's columns first and held in place as the
- * rest scroll, a click opening the item, More reading on from where the last page stopped, and what it all read and cost.
+ * A table's items as rows (ItemsView draws them for the Items and PartiQL tabs and a written query): the key's columns
+ * first and held in place as the rest scroll, what each item's payloads hold in a line, a click opening the item, More
+ * reading on from where the last page stopped, and what it all read and cost.
  */
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { ItemRow, ItemsPage } from "../../api/dynamodb";
+import type { HeldItem } from "../../lib/heldItems";
+import { own } from "../../lib/payload/types";
+import { humanSize } from "../../lib/progress";
 import { readWords, unitsWords } from "../../lib/tablePage";
 import { GHOST, QUIET } from "../look";
+import { Kind } from "../payload/Kind";
+import { Marked } from "../payload/Value";
 
 const SMALL_COST = 0.01;
 const FRAME = [
@@ -23,10 +29,7 @@ const GRID = [
   "tw:[&_:is(th,td):first-child]:sticky tw:[&_:is(th,td):first-child]:left-0 tw:[&_td:first-child]:z-1",
   "tw:[&_td:first-child]:bg-surface tw:[&_th:first-child]:z-3",
 ].join(" ");
-const ROW = [
-  "aa-ddb-row tw:cursor-pointer tw:hover:[&_td]:bg-paper tw:[&.aa-on_td]:bg-paper-2",
-  "tw:focus-within:[&_td]:bg-paper",
-].join(" ");
+const ROW = ["aa-ddb-row tw:cursor-pointer tw:hover:[&_td]:bg-paper", "tw:focus-within:[&_td]:bg-paper"].join(" ");
 const KEY_BUTTON = [
   "tw:p-0 tw:border-0 tw:bg-transparent tw:text-accent tw:[font:inherit] tw:font-medium tw:cursor-pointer",
   "tw:max-w-60 tw:overflow-hidden tw:text-ellipsis tw:text-left tw:align-bottom",
@@ -80,62 +83,113 @@ export function columnsOf(pages: ItemsPage[]): string[] {
   return [...new Set(pages.flatMap((page) => page.columns))];
 }
 
-function Cell({ row, column }: { row: ItemRow; column: string }) {
-  const cell = row.cells[column];
+interface CellProps {
+  row: ItemRow;
+  column: string;
+  held: HeldItem | null;
+  words: string;
+}
+
+function Cell({ row, column, held, words }: CellProps) {
+  const cell = own(row.cells, column);
   if (!cell) return <td class="tw:text-muted" aria-label="not there" />;
+  const payload = held?.payloads.find((each) => each.name === column);
+  if (payload)
+    return (
+      <td title={payload.summary}>
+        <Kind payload={payload.payload} /> <span class="tw:font-sans tw:text-muted">{payload.summary}</span>
+      </td>
+    );
   return (
     <td class={cell.type === NUMBER ? "tw:[&]:text-right" : ""} title={cell.text}>
-      {cell.text}
+      <Marked text={cell.text} words={words} />
+    </td>
+  );
+}
+
+/** The payload that says most about an item, in a line, and how many more it has. */
+function Holds({ row, held }: { row: ItemRow; held: HeldItem | null }) {
+  const [first] = held?.payloads ?? [];
+  const more = (held?.payloads.length ?? 0) + row.left_out.length - 1;
+  const others = held?.payloads.slice(1).map(({ name }) => name) ?? [];
+  return (
+    <td class="aa-ddb-holds tw:[&]:w-full tw:[&]:max-w-0">
+      <span class="tw:flex tw:items-baseline tw:gap-2">
+        {first ? (
+          <>
+            <span class="tw:text-muted">{first.name}</span>
+            <Kind payload={first.payload} />
+            <span class="tw:min-w-0 tw:font-sans tw:text-[.82rem] tw:overflow-hidden tw:text-ellipsis">
+              {first.summary}
+            </span>
+          </>
+        ) : null}
+        {!first && row.left_out.length ? (
+          <span class="tw:font-sans tw:text-[.82rem] tw:text-muted">{`${row.left_out[0]}, too big to read here`}</span>
+        ) : null}
+        {more > 0 ? (
+          <span
+            class="tw:font-sans tw:text-[.8rem] tw:text-muted tw:flex-none"
+            title={[...others, ...row.left_out].join(", ")}
+          >
+            {`+${more}`}
+          </span>
+        ) : null}
+      </span>
     </td>
   );
 }
 
 interface RowProps {
-  row: ItemRow;
+  shown: ShownItem;
   columns: string[];
-  isOpen: boolean;
+  hasPayloads: boolean;
+  words: string;
   onOpen: () => void;
 }
 
-function Row({ row, columns, isOpen, onOpen }: RowProps) {
-  const [first = "", ...rest] = columns;
-  if (!row.key)
-    return (
-      <tr class="aa-ddb-row">
-        {columns.map((column) => (
-          <Cell key={column} row={row} column={column} />
-        ))}
-      </tr>
-    );
+function Row({ shown, columns, hasPayloads, words, onOpen }: RowProps) {
+  const { row, held } = shown;
+  const [first = "", ...rest] = row.key ? columns : ["", ...columns];
   return (
-    <tr class={`${ROW}${isOpen ? " aa-on" : ""}`} onClick={onOpen}>
-      <td>
-        <button type="button" class={KEY_BUTTON} aria-pressed={isOpen} title={row.cells[first]?.text}>
-          {row.cells[first]?.text ?? "open"}
-        </button>
-      </td>
+    <tr class={row.key ? ROW : "aa-ddb-row"} onClick={row.key ? onOpen : undefined}>
+      {row.key ? (
+        <td>
+          <button type="button" class={KEY_BUTTON} title={own(row.cells, first)?.text}>
+            <Marked text={own(row.cells, first)?.text ?? "open"} words={words} />
+          </button>
+        </td>
+      ) : null}
       {rest.map((column) => (
-        <Cell key={column} row={row} column={column} />
+        <Cell key={column} row={row} column={column} held={held} words={words} />
       ))}
+      {hasPayloads ? <Holds row={row} held={held} /> : null}
+      <td class="tw:[&]:text-right tw:text-muted">{humanSize(row.size)}</td>
     </tr>
   );
 }
 
-/** The items as rows; one that carries its key opens. */
-export function ItemsGrid({
-  pages,
-  open,
-  onOpen,
-}: {
-  pages: ItemsPage[];
-  open: string;
+/** A row and what it was found to hold. */
+export interface ShownItem {
+  row: ItemRow;
+  held: HeldItem | null;
+}
+
+interface ItemsGridProps {
+  items: ShownItem[];
+  /** The columns to show, the key's first. */
+  columns: string[];
+  keys: string[];
+  /** Whether to say in a column of its own what payloads the items hold. */
+  hasPayloads: boolean;
+  words: string;
   onOpen: (key: string) => void;
-}) {
-  const columns = columnsOf(pages);
-  const rows = pages.flatMap((page) => page.rows);
-  const keys = new Set(pages[0]?.keys);
+}
+
+/** The items as rows; one that carries its key opens. */
+export function ItemsGrid({ items, columns, keys, hasPayloads, words, onOpen }: ItemsGridProps) {
   const numbers = new Set(
-    columns.filter((column) => rows.every((row) => (row.cells[column]?.type ?? NUMBER) === NUMBER)),
+    columns.filter((column) => items.every(({ row }) => (own(row.cells, column)?.type ?? NUMBER) === NUMBER)),
   );
   return (
     <div class={FRAME}>
@@ -145,19 +199,21 @@ export function ItemsGrid({
             {columns.map((column, at) => (
               <th key={column} scope="col" class={at && numbers.has(column) ? "tw:[&]:text-right" : ""}>
                 {column}
-                {keys.has(column) ? <span class="tw:ml-1 tw:text-muted tw:font-normal">key</span> : null}
+                {keys.includes(column) ? <span class="tw:ml-1 tw:text-muted tw:font-normal">key</span> : null}
               </th>
             ))}
+            {hasPayloads ? <th scope="col">What it holds</th> : null}
+            <th scope="col" class="tw:[&]:text-right">
+              Size
+            </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, at) => (
+          {items.map((shown, at) => (
             <Row
-              key={row.key || at}
-              row={row}
-              columns={columns}
-              isOpen={row.key === open}
-              onOpen={() => onOpen(row.key)}
+              key={shown.row.key || at}
+              {...{ shown, columns, hasPayloads, words }}
+              onOpen={() => onOpen(shown.row.key)}
             />
           ))}
         </tbody>

@@ -5728,7 +5728,7 @@ def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, ser
     expect(paths).to_have_count(2)
     expect(paths.nth(1)).to_contain_text("Give a status to get its items in created order")
     paths.nth(1).get_by_role("link").click()
-    expect(page.locator(".aa-chip.aa-on")).to_have_text("by-status")
+    expect(page.get_by_label("Which key to ask by")).to_have_value("by-status")
 
 
 def test_dynamodb_opens_on_its_tables_the_worst_first(page, served):
@@ -5760,9 +5760,12 @@ def test_an_old_dynamodb_report_opens_the_page_that_does_it(page, served, report
 
 def test_a_table_is_counted_and_its_values_and_largest_items_looked_for(page, served):
     _open(page, served, "#/dynamodb/@table/orders?tab=items")
-    page.get_by_role("button", name="Spread across").click()
+    more = page.get_by_role("button", name="More for these items")
+    more.click()
+    page.get_by_role("menuitem", name="Look across the whole table").click()
     expect(page.get_by_text("A few items from each part of the table.", exact=False)).to_be_visible()
-    page.get_by_role("button", name="Count them all").click()
+    more.click()
+    page.get_by_role("menuitem", name="Count every item").click()
     expect(page.get_by_label("Count every item")).to_contain_text("Counting reads every item")
     page.get_by_role("button", name="Count", exact=True).click()
     expect(page.locator(".aa-ddb-counted")).to_have_text("408 items")
@@ -5788,6 +5791,7 @@ def test_a_select_runs_on_a_tables_page_and_its_items_open(page, served):
     rows = page.locator(".aa-ddb-row")
     expect(rows).to_have_count(13)
     rows.first.click()
+    page.get_by_role("button", name="All attributes").click()
     expect(page.get_by_label("Item", exact=True)).to_contain_text("partition key, string")
     page.reload()
     expect(page.get_by_label("Value 1")).to_have_value("USER#1")
@@ -5807,15 +5811,16 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     page.get_by_label("sk value").fill("ORDER#")
     page.keyboard.press("Enter")
     expect(rows).to_have_count(12)
-    page.get_by_role("button", name="Add a filter").click()
+    page.get_by_role("button", name="Filter", exact=True).click()
     page.get_by_label("Attribute to filter by").fill("status")
     page.get_by_label("Value to filter by").fill("failed")
     page.keyboard.press("Enter")
     expect(page.locator(".aa-ddb-read")).to_contain_text("of 12 read")
     rows.first.click()
     item = page.get_by_label("Item", exact=True)
+    expect(item.get_by_role("link", name="All with status = failed")).to_be_visible()
+    item.get_by_role("button", name="All attributes").click()
     expect(item).to_contain_text("partition key, string")
-    expect(item).to_contain_text("All with status = failed")
     page.keyboard.press("Escape")
     expect(item).to_have_count(0)
     page.reload()
@@ -5823,9 +5828,107 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     expect(rows.first).to_contain_text("USER#1")
 
 
+PAYLOADS = "#/dynamodb/@table/orders?tab=items&pk=USER%237"
+
+
+def test_a_tables_payloads_are_read_by_what_is_in_them(page, served):
+    _open(page, served, PAYLOADS)
+    rows = page.locator(".aa-ddb-row")
+    expect(rows.nth(1).locator(".aa-pl-kind")).to_have_text("XML")
+    rows.first.click()
+    item = page.get_by_label("Item", exact=True)
+    expect(item).to_contain_text("text holding JSON")
+    expect(item.locator(".aa-pl-table")).to_contain_text("Running shoes")
+    item.get_by_role("button", name="customer").click()
+    item.get_by_role("button", name="total").click()
+    expect(item.locator(".aa-pl-reach")).to_contain_text('json.loads(json.loads(item["event"])["Message"])["order"]')
+    page.keyboard.press("ArrowDown")
+    expect(item).to_contain_text("ORDER#0001")
+    item.get_by_role("button", name="failure").click()
+    expect(item.locator(".aa-pl-trace")).to_contain_text("where your code stopped")
+    rows.nth(3).click()
+    expect(item.locator(".aa-pl-how")).to_contain_text("base64")
+
+
+def test_a_search_looks_inside_payloads_and_two_are_compared(page, served):
+    _open(page, served, PAYLOADS)
+    rows = page.locator(".aa-ddb-row")
+    expect(rows).to_have_count(11)
+    page.keyboard.press("/")
+    page.keyboard.type("payment_failed")
+    expect(rows).to_have_count(1)
+    expect(page.locator(".aa-ddb-matches")).to_contain_text("1 item with")
+    page.get_by_label("Find in these items").fill("")
+    rows.first.click()
+    page.get_by_role("button", name="Compare", exact=True).click()
+    rows.nth(3).click()
+    compared = page.locator(".aa-pl-compared")
+    expect(compared).to_contain_text("3 values changed")
+    expect(compared).to_contain_text("397.5")
+
+
+def test_the_columns_picked_for_a_table_are_remembered(page, served):
+    _open(page, served, PAYLOADS)
+    heads = page.locator(".aa-ddb-items th")
+    expect(heads.filter(has_text="note")).to_have_count(1)
+    page.get_by_role("button", name=re.compile("^Columns")).click()
+    page.get_by_role("checkbox", name="vip").check()
+    page.get_by_role("checkbox", name="note").uncheck()
+    page.reload()
+    expect(heads.filter(has_text="vip")).to_have_count(1)
+    expect(heads.filter(has_text="note")).to_have_count(0)
+    page.locator(".aa-ddb-row", has_text="24 rows").click()
+    table = page.locator(".aa-pl-table")
+    expect(table).to_contain_text("24 rows, 99 columns, showing the 7")
+    table.get_by_role("button", name="Columns").click()
+    table.get_by_label("Find a column").fill("feature_42")
+    table.get_by_role("checkbox", name="feature_42").check()
+    page.reload()
+    expect(table).to_contain_text("showing the 8 you picked")
+
+
+def test_a_huge_column_keeps_to_its_place_and_opens_under_its_row(page, served):
+    line = "The parcel left the warehouse on time but came back. "
+    rows = [{"id": at, "customer": f"C-{at}", "status": "paid", "total": at * 2, "notes": line * times}
+            for at, times in enumerate([2_000, 1, 40], start=1)]
+    rows[0]["notes"] += "THE VERY END"
+    _open(page, served, PAYLOADS)
+    page.get_by_role("button", name="More for these items").click()
+    page.get_by_role("menuitem", name="Paste a payload to read").click()
+    page.get_by_label("The payload to read").fill(json.dumps(rows))
+    page.get_by_role("button", name="Read it").click()
+
+    table = page.locator(".aa-pl-table")
+    expect(table.locator("tbody tr")).to_have_count(3)
+    assert table.evaluate("each => [...each.querySelectorAll('*')].every(one => one.clientWidth === 0 "
+                          "|| !['auto', 'scroll'].includes(getComputedStyle(one).overflowX) "
+                          "|| one.scrollWidth <= one.clientWidth)"), "the other columns stay in view"
+    assert table.locator("tbody tr").first.bounding_box()["height"] < 40
+
+    table.get_by_role("button", name="The parcel left").first.click()
+    whole = page.locator(".aa-pl-cell")
+    expect(whole).to_contain_text("notes")
+    expect(whole).to_contain_text("characters")
+    whole.get_by_label("Close the cell").click()
+    expect(whole).to_have_count(0)
+
+
+def test_a_pasted_payload_is_read_without_being_sent(page, served):
+    _open(page, served, PAYLOADS)
+    page.get_by_role("button", name="More for these items").click()
+    page.get_by_role("menuitem", name="Paste a payload to read").click()
+    sent = []
+    page.on("request", lambda request: sent.append(request.url))
+    page.get_by_label("The payload to read").fill("route: express\nsteps:\n  - name: pick\n    timeout: 30\n")
+    page.get_by_role("button", name="Read it").click()
+    expect(page.locator(".aa-pl-try .aa-pl-tree").first).to_contain_text("express")
+    assert not [url for url in sent if "/api/dynamodb" in url]
+
+
 def test_the_code_that_reads_the_same_items_is_there_to_copy(page, served):
     _open(page, served, "#/dynamodb/@table/orders?tab=items&pk=USER%231")
-    page.get_by_role("button", name="Code", exact=True).click()
+    page.get_by_role("button", name="More for these items").click()
+    page.get_by_role("menuitem", name="Code for this read").click()
     code = page.locator(".aa-ddb-snippets")
     expect(code).to_contain_text('Key("pk").eq("USER#1")')
     code.get_by_role("button", name="JavaScript").click()
@@ -5852,7 +5955,7 @@ def test_the_query_advisor_finds_the_way_that_reads_the_least(page, served):
     page.reload()
     expect(page.get_by_label("Value to ask by")).to_have_value("failed")
     page.get_by_role("link", name="See these items").first.click()
-    expect(page.locator(".aa-chip.aa-on")).to_have_text("by-status")
+    expect(page.get_by_label("Which key to ask by")).to_have_value("by-status")
     expect(page.locator(".aa-ddb-row").first).to_contain_text("failed")
 
 
@@ -5912,7 +6015,7 @@ def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
     _open(page, served, "#/dynamodb/@table/orders?tab=schema")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("'amount' is a number in 366 items but a string in 1")
     rows = page.locator(".aa-ddb-attr")
-    expect(rows).to_have_count(16)
+    expect(rows).to_have_count(23)
     page.locator(".aa-ddb-kind", has_text="PROFILE").click()
     expect(rows).to_have_count(9)
     page.get_by_label("Find an attribute").fill("city")

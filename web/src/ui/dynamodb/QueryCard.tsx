@@ -28,8 +28,8 @@ import { STRIP, Stat } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { CodeTabs } from "./CodeTabs";
-import { ItemPanel } from "./ItemPanel";
-import { Foot, ItemsGrid, readingWords, useMore } from "./ItemsGrid";
+import { Foot, readingWords, useMore } from "./ItemsGrid";
+import { ItemsView } from "./ItemsView";
 
 const CARD = `aa-qw-card ${OV_PANEL} tw:flex tw:flex-col tw:gap-4 tw:min-w-0 ${OV_ENTER}`;
 const PART_HEAD = "tw:m-0 tw:mb-1.5 tw:text-[.92rem] tw:font-semibold";
@@ -129,6 +129,14 @@ function Numbers({ draft }: { draft: QueryDraft }) {
   );
 }
 
+const NO_HOME = { region: "", account: "" };
+
+/** The table's own key, from the key a row opens by. */
+function keysOfRow(pages: ItemsPage[]): string[] {
+  const key = pages[0]?.rows[0]?.key;
+  return key ? Object.keys(JSON.parse(key) as Record<string, unknown>) : [];
+}
+
 /** What a read finds, a page at a time, read by the server for this page only. */
 function Rows({ table, step, ttlAttribute }: { table: string; step: QueryStep; ttlAttribute: string }) {
   const [open, setOpen] = useState("");
@@ -136,23 +144,28 @@ function Rows({ table, step, ttlAttribute }: { table: string; step: QueryStep; t
   const first = useRead<ItemsPage>(address);
   const more = useMore((start) => writerRowsAddress(table, step.read, start), address, first.data);
   const pages = first.data ? [first.data, ...more.pages] : [];
-  const hasRows = pages.some((page) => page.rows.length > 0);
   if (first.error) return <Trouble>{first.error}</Trouble>;
   if (!first.data) return <Waiting service="dynamodb">Asking DynamoDB…</Waiting>;
   return (
     <div class="aa-qw-rows tw:flex tw:flex-col tw:gap-2 tw:min-w-0">
-      <span class={QUIET} role="status">
-        {readingWords(pages)}
-      </span>
-      {hasRows ? (
-        <ItemsGrid pages={pages} open={open} onOpen={(key) => setOpen(key === open ? "" : key)} />
-      ) : (
-        <p class={B_NOTE}>{pages.at(-1)?.next ? "None of the items read so far match." : "No item matches."}</p>
-      )}
-      <Foot more={more} last={pages.at(-1)} />
-      {open ? (
-        <ItemPanel table={step.table} ttlAttribute={ttlAttribute} itemKey={open} onClose={() => setOpen("")} />
-      ) : null}
+      <ItemsView
+        key={address}
+        table={step.table}
+        ttlAttribute={ttlAttribute}
+        tableKeys={keysOfRow(pages)}
+        home={NO_HOME}
+        pages={pages}
+        open={open}
+        onOpen={(key) => setOpen(key === open ? "" : key)}
+        status={
+          <span class={QUIET} role="status">
+            {readingWords(pages)}
+          </span>
+        }
+        empty={<p class={B_NOTE}>{pages.at(-1)?.next ? "None of the items read so far match." : "No item matches."}</p>}
+        foot={<Foot more={more} last={pages.at(-1)} />}
+        isNarrow
+      />
     </div>
   );
 }

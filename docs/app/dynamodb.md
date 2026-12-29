@@ -42,20 +42,36 @@ Open one from the [list](#tables), from the search, or from whatever uses it, su
 
 **Overview** says in a sentence what matters most, then has a box for a query in plain words (the *Query writer*, below), then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you, how much it was used in the last day, and whether it was throttled. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
 
-![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](../images/browser-items-light.webp#only-light){ width="1280" height="800" loading=lazy }
-![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](../images/browser-items-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+![The orders table's Items tab: the table's key pk is USER#7, any sk; 11 items for 1 read unit, a row each with pk, sk, status, created, total, amount and note, then What it holds: event is JSON with subject OrderPlaced, answer is XML, routing is YAML, packing_list is CSV with 2 rows, rows is JSON with 24 rows of 99 columns](../images/browser-items-light.webp#only-light){ width="1280" height="720" loading=lazy }
+![The orders table's Items tab: the table's key pk is USER#7, any sk; 11 items for 1 read unit, a row each with pk, sk, status, created, total, amount and note, then What it holds: event is JSON with subject OrderPlaced, answer is XML, routing is YAML, packing_list is CSV with 2 rows, rows is JSON with 24 rows of 99 columns](../images/browser-items-dark.webp#only-dark){ width="1280" height="720" loading=lazy }
 
-One customer's orders, the failed one open.
+One customer's orders, and what each one's payloads hold.
 { .muted }
 
 **Items** shows what's in the table, 50 items at a time.
 
-- **Leave the key empty** to read from the start (a Scan), or pick *Spread across* for a few items from each part of the table, a fairer first look. Or give a partition key to read only its items (a Query), narrowed by the sort key if you like. The chips above switch between the table's key and an index's.
-- **Add a filter** keeps the items whose other attributes match. DynamoDB filters after it reads, so a filtered page stops after 5,000 items read and says how many it read; *More items* carries on.
-- **Count them all** gives the exact number, of every item or of those your filter keeps. DynamoDB only counts by reading them all, so it says first what that takes.
-- **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
-- **Code** writes the same read as Python, an AWS CLI command, JavaScript or a notebook cell, ready to copy: reserved words and value types are taken care of. An open item has it too.
-- **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
+- **Leave the key empty** to read from the start (a Scan). Or give a partition key to read only its items (a Query), narrowed by the sort key if you like. The menu on the left switches between the table's key and an index's.
+- **Filter** keeps the items whose other attributes match. DynamoDB filters after it reads, so a filtered page stops after 5,000 items read and says how many it read; *More items* carries on.
+- **What it holds** says what's inside the attributes that hold more than a value: JSON, YAML, XML, CSV, a traceback, a picture, a signed token, or any of them compressed. It's worked out from the value itself, never its name.
+- **Find in these items** (or press <kbd>/</kbd>) looks inside those payloads too, compressed ones included, in the items read so far.
+- **Columns** picks which attributes the list shows, and remembers it for each table. Until you pick, it shows the ones most items have.
+- **The three dots** hold the rest: the same read as code (Python, AWS CLI, JavaScript or a notebook cell), an exact count, a look across the whole table, and a box to paste a payload of your own in.
+
+![An order open beside the list of the others: its status, created, total, amount and note, then its event read as JSON: Type, TopicArn with an Open link, Subject, and Message, a text holding JSON of its own, opened in place to the order, its customer and a table of its lines](../images/browser-item-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![An order open beside the list of the others: its status, created, total, amount and note, then its event read as JSON: Type, TopicArn with an Open link, Subject, and Message, a text holding JSON of its own, opened in place to the order, its customer and a table of its lines](../images/browser-item-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+An event with JSON inside its JSON, opened in place.
+{ .muted }
+
+**A click on a row** opens the item, with a tab for each payload.
+
+- **Payloads are laid out to read.** Lists become tables, and text that holds more JSON opens in its place. A traceback starts at its error and marks where your code stopped. Long lists of numbers are drawn as a line.
+- **Big ones stay readable.** A table of 100 columns shows the 7 that tell its rows apart and says what's the same in every row; *Columns* adds others, and is remembered. A row unfolds to all its values.
+- **One huge column keeps to its place.** A very long text takes the width that's left, on one line with its size, so the other columns stay in view. A click opens all of it under its row, as it does for a nested value or JSON in a cell.
+- **Click any value** for the Python that reaches it, through every layer of decoding, ready to copy. *Items with this* finds the others that have it.
+- **Compare** puts the payload beside another item's and lists only what changed.
+- **All attributes** is the whole item with each attribute's type, and **Code** is how to read it. An underlined value, such as its status, opens every item that has it.
+- <kbd>↑</kbd> and <kbd>↓</kbd> go to the next item, and <kbd>Esc</kbd> goes back to the list. The address holds what's open, so a reload or a bookmark shows the same item.
 
 ![The orders table's Query writer: asked for the latest failed orders, newest first, it answers that it asks the index by-status and nothing else, with Why this way?, Make it cheaper and What could go wrong? to ask next; beside it the query: 8 items found, 8 read, 1 read unit, under $0.01 for a thousand runs, and its code in Python, AWS CLI or JavaScript](../images/browser-query-writer-light.webp#only-light){ width="1280" height="960" loading=lazy }
 ![The orders table's Query writer: asked for the latest failed orders, newest first, it answers that it asks the index by-status and nothing else, with Why this way?, Make it cheaper and What could go wrong? to ask next; beside it the query: 8 items found, 8 read, 1 read unit, under $0.01 for a thousand runs, and its code in Python, AWS CLI or JavaScript](../images/browser-query-writer-dark.webp#only-dark){ width="1280" height="960" loading=lazy }
