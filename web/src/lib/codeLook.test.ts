@@ -3,7 +3,7 @@ import { BIGGEST_CODE, clampSideWidth, codeLookFrom, FIRST_CODE_LOOK, SMALLEST_C
 
 describe("the code editor's look", () => {
   it("comes back as it was kept", () => {
-    const look = { theme: "dracula", size: 15, isSideOpen: false, sideWidth: 320 };
+    const look = { theme: "dracula", size: 15, isSideOpen: false, sideWidth: 320, hasMap: true, isFormatted: true };
     expect(codeLookFrom(JSON.stringify(look))).toEqual(look);
   });
 
@@ -11,6 +11,10 @@ describe("the code editor's look", () => {
     for (const text of [null, "", "{", "null", '{"theme": "vim", "size": "big", "sideWidth": -4}']) {
       expect(codeLookFrom(text)).toEqual(FIRST_CODE_LOOK);
     }
+  });
+
+  it("leaves the map of the file off until it's asked for", () => {
+    expect(codeLookFrom('{"theme": "dracula", "size": 15}').hasMap).toBe(false);
   });
 
   it("keeps sizes and widths within reason", () => {

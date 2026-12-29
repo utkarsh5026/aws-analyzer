@@ -86,6 +86,8 @@ export interface ViewerLook {
   needle: string;
   marks: LineMark[];
   wrap: boolean;
+  /** Whether the whole file is drawn in small beside the code (minimap.ts). */
+  map?: boolean;
   /** Names the file among all that are read, to come back to where the reader was in it; '' starts each at its top. */
   place?: string;
 }
@@ -98,7 +100,7 @@ export interface ViewerHandlers {
   /** Ctrl or Cmd and a click on a line, or F12: whether it did something, else the name there is asked for. */
   onLineAsked?: (line: number) => boolean;
   /**
-   * With it, the viewer has what the full-window editor adds: lines picked and asked about (assist.ts), the minimap,
+   * With it, the viewer has what the full-window editor adds: lines picked and asked about (assist.ts),
    * the function's header kept in view and details on hover.
    */
   assist?: AssistHandlers | undefined;
@@ -456,13 +458,14 @@ function reveal(view: EditorView, target: number | HTMLElement): void {
 function editorExtras(handlers: ViewerHandlers, isPython: () => boolean): Extension {
   if (!handlers.assist) return [];
   if (!handlers.assist.isEditor) return assistant(handlers.assist);
-  return [assistant(handlers.assist), minimap(), headersAndHover((state) => state.field(looks).marks, isPython)];
+  return [assistant(handlers.assist), headersAndHover((state) => state.field(looks).marks, isPython)];
 }
 
 /** A read-only editor in `parent` showing `look`, telling `handlers` what the reader does in it. */
 export async function createViewer(parent: HTMLElement, look: ViewerLook, handlers: ViewerHandlers): Promise<Viewer> {
   const languageSlot = new Compartment();
   const wrapSlot = new Compartment();
+  const mapSlot = new Compartment();
   const labelSlot = new Compartment();
   const support = await languageSupport(look.language);
   let shown = look;
@@ -491,6 +494,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
         asksForName(handlers),
         tellsCursor(handlers),
         PAGE_THEME,
+        mapSlot.of(look.map ? minimap() : []),
         editorExtras(handlers, () => shown.language === "python"),
       ],
     }),
@@ -502,6 +506,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
     if (next.place !== shown.place) leavePlace(view, shown.place);
     if (next.language !== shown.language) effects.push(languageSlot.reconfigure(nextSupport ?? []));
     if (next.wrap !== shown.wrap) effects.push(wrapSlot.reconfigure(next.wrap ? EditorView.lineWrapping : []));
+    if (next.map !== shown.map) effects.push(mapSlot.reconfigure(next.map ? minimap() : []));
     if (next.label !== shown.label) {
       effects.push(labelSlot.reconfigure(EditorView.contentAttributes.of({ "aria-label": next.label })));
     }

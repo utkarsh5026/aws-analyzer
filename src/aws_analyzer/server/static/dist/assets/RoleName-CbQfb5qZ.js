@@ -1,0 +1,1 @@
+import{To as e,ib as t,mh as n,sb as r}from"./main-CAntzXXY.js";r();function i({role:r}){return r?e(`a`,{href:n(r.split(`/`).at(-1)??r),children:e(`code`,{children:r})}):e(t,{children:`none`})}export{i as t};

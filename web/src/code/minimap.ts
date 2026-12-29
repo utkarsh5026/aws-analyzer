@@ -2,7 +2,8 @@
  * The whole file in small down the editor's right edge: a bar per line as long as the line, the picked lines and the
  * ones that failed in colour, the lines Ctrl F found behind them, and the part in view shaded. A click or a drag scrolls there. It's one SVG path per
  * colour, so a file of thousands of lines costs five elements and the page's theme colours it. An editor under NARROW pixels
- * wide (a second file beside the first) keeps the room for its code.
+ * wide (a second file beside the first) keeps the room for its code. It's off until the reader turns it on, since it
+ * reads every line of the file again whenever something in it is marked.
  */
 
 import type { EditorState, Extension } from "@codemirror/state";
@@ -141,6 +142,7 @@ class Minimap {
   destroy() {
     this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
     this.dom.remove();
+    this.view.dom.style.removeProperty("--aa-cm-map");
   }
 }
 

@@ -202,7 +202,7 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 
 - **The cards and findings** say how big the package is, which file holds the handler, and what's wrong: a secrets file packed in it, a handler no file matches, size close to Lambda's limit, libraries the runtime already has.
 - **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A dot beside a file says a line in it is worth a look. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
-- **The file** is in a code editor you can read but not change (Python, JavaScript, TypeScript, JSON and YAML in colour): fold a block with the arrow beside its line, **Ctrl F** to find in it, **Ctrl G** to go to a line, and **Wrap** for long lines. A click on a line number puts that line in the address, so you can send a link to it.
+- **The file** is in a code editor you can read but not change (Python, JavaScript, TypeScript, JSON and YAML in colour): fold a block with the arrow beside its line, **Ctrl F** to find in it, **Ctrl G** to go to a line, **Wrap** for long lines, and **Format** to lay out JSON that's on one line. A click on a line number puts that line in the address, so you can send a link to it.
 - **Marks beside the lines** of a Python function: a square for each AWS call (point at it for the operation), and under a line, what's worth changing there and why: errors dropped, an HTTP request with no timeout, a list call that reads only its first page, one request per item where a batch call would do. The line under the file counts them.
 - **Search its code** finds every place in its own files that holds the text, in any case, with the function it's in and the lines around it, and marks it in the file. Tick `Aa` to tell upper from lower case, or `.*` for a regular expression, which can run over several lines. When nothing matches, it offers the closest words in the code.
 - In a Python file, **Ctrl click a name** (Cmd click on a Mac), press **F12** on it, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
@@ -230,9 +230,10 @@ etl.py on line 22, with db.py beside it and the package's files on the left.
 - **Find** (Ctrl F) says which match you're on and of how many, and shows the first one as you type. Enter goes to the next, Shift Enter to the one before. The three buttons in the box match case, whole words or a regular expression.
 - **Search** (Ctrl Shift F) looks through everything open, grouped by what it's in. In a function that's its own files, not its libraries.
 - **Theme** has 13 looks, such as Dark Modern, Dracula, GitHub and Solarized, and the size of the code. Your pick stays.
+- **Format** (the `{}` button) lays out a JSON file that's all on one line, a value to a line, and JSON Lines too. Only the view changes: numbers and keys stay as written, and pressing it again shows the file as it is. It's greyed out when the file isn't valid JSON or is laid out already, and in a function's files while the agent's chat is open.
 - **Every command** is in the list that Ctrl Shift P opens. Point at a theme there to try it.
 - **The rail on the left** switches between the files, the search, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look. Ctrl B folds the panel beside it; drag its edge to make it wider.
-- **Where you are**: the path above the code names the function, loops and conditions the cursor's line is inside, and a function's first line stays at the top as you scroll through it. The strip on the right is the whole file in small; click it to go there.
+- **Where you are**: the path above the code names the function, loops and conditions the cursor's line is inside, and a function's first line stays at the top as you scroll through it. *Show or hide the map of the file*, in the Ctrl Shift P list, adds a strip on the right with the whole file in small. It's off at first, because it slows long files down.
 - **Esc** closes Go to, then what the agent has open, then a name's panel, then the full-window editor. In the Code editor tab, Esc never closes what you have open. What's open is in the address, so a link opens the same view.
 
 ![The Code editor tab, with 3 things open: at the left the state machine order-fulfilment with its definition.asl.json, the Lambda function validate-order with app.py, and the S3 bucket demo-lake with daily.csv, each under its service's icon; the definition in front, its lines that run a function marked, and app.py beside it, in the Dark Modern theme](../images/browser-code-together-light.webp#only-light){ width="1280" height="800" loading=lazy }
@@ -344,7 +345,7 @@ Run the function with several events side by side, and watch every call as it ha
 Three events, four calls: both sent without a customer failed.
 { .muted }
 
-1. **Write an event, or start from one.** The buttons over the editor fill in an event its own runs logged, one shaped like what calls the function, or a sample. *Upload .json* takes a file.
+1. **Write an event, or start from one.** The buttons over the editor fill in an event its own runs logged, one shaped like what calls the function, or a sample. *Upload .json* takes a file, and *Tidy* lays the event out.
 2. **Add more with *New input*.** Each event has a tab and a name you can change. Your browser keeps them for next time.
 3. **Press *Invoke*, as often as you like.** It sends the open event and doesn't wait for the calls before it. *Invoke all* sends every tab's event.
 

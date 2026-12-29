@@ -2219,6 +2219,52 @@ def test_an_s3_file_opens_in_the_code_editor_from_its_browser(page, served):
     expect(page.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
 
 
+def _put_scratch(key: str, body: bytes) -> str:
+    """
+    Puts a file in demo-scratch; the code editor's options that open it.
+    """
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key=key, Body=body)
+    return f"?with=@s3:demo-scratch&fn=@s3:demo-scratch&file={key}"
+
+
+def test_format_lays_out_a_one_line_json_file_and_puts_it_back(page, served):
+    opened = _put_scratch("cfg/one-line.json", b'{"id":12345678901234567890,"tags":["a","b"]}')
+    editor = _editor_tab(page, served, opened)
+    lines = editor.locator(".aa-cm .cm-line")
+    expect(lines).to_have_count(1, timeout=20_000)
+    button = editor.get_by_role("button", name="Format", exact=True)
+    expect(button).to_have_attribute("aria-pressed", "false")
+    button.click()
+    expect(lines).to_have_count(7)
+    expect(lines.nth(1)).to_have_text('  "id": 12345678901234567890,')
+    expect(editor.locator(".aa-cm-status")).to_contain_text("7 lines")
+    page.keyboard.press("Control+p")
+    page.keyboard.type(":4")
+    page.keyboard.press("Enter")
+    expect(editor.locator(".aa-cm-status")).to_contain_text("Ln 4")
+    page.reload()
+    expect(lines).to_have_count(7, timeout=20_000)
+    button.click()
+    expect(lines).to_have_count(1)
+
+
+def test_format_says_why_it_cant(page, served):
+    editor = _editor_tab(page, served, _put_scratch("cfg/broken.json", b'{"id": 1,}'))
+    button = editor.get_by_role("button", name="Format", exact=True)
+    expect(button).to_be_disabled(timeout=20_000)
+    expect(button).to_have_attribute("title", re.compile("isn't valid JSON"))
+
+
+def test_the_map_of_the_file_is_off_until_asked_for(page, served):
+    editor = _editor(page, served)
+    expect(editor.locator(".aa-cm-map")).to_have_count(0)
+    for shown in (1, 0):
+        page.keyboard.press("Control+Shift+p")
+        page.keyboard.type("map of the file")
+        page.keyboard.press("Enter")
+        expect(editor.locator(".aa-cm-map")).to_have_count(shown)
+
+
 def test_go_to_and_search_work_across_the_functions_open(page, served):
     editor = _editor_tab(page, served, "?with=orders-etl,support-agent-actions")
     expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)

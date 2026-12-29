@@ -1,6 +1,6 @@
 /**
  * A file in the code editor that the agent isn't asked about: a state machine's definition or an S3 file, with the
- * editor's minimap, folding and Find. A line that runs a Lambda function says so at its end, and that, or Ctrl and a
+ * editor's folding and Find. A line that runs a Lambda function says so at its end, and that, or Ctrl and a
  * click on the line, opens the function's code.
  */
 

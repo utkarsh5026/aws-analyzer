@@ -53,7 +53,7 @@ export interface AssistLook {
 
 /** What the reader does: selects lines (null once nothing is), or clicks a pill. */
 export interface AssistHandlers {
-  /** Whether it's the full-window editor, which has the minimap, kept headers, details on hover and indent guides too. */
+  /** Whether it's the full-window editor, which has kept headers, details on hover and indent guides too. */
   isEditor: boolean;
   onSelect: (lines: LineRange | null) => void;
   onPill: (pill: LinePill) => void;

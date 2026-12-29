@@ -74,7 +74,18 @@ export function CodeView({ look, onLine, onName, onCursor, onLineAsked, onViewer
     const shown = viewer.current;
     if (!shown) return;
     shown.show(look).then(() => handlers.current.onViewer?.(shown));
-  }, [look.text, look.language, look.label, look.line, look.needle, look.marks, look.wrap, look.place, isReady]);
+  }, [
+    look.text,
+    look.language,
+    look.label,
+    look.line,
+    look.needle,
+    look.marks,
+    look.wrap,
+    look.map,
+    look.place,
+    isReady,
+  ]);
 
   const { size } = codeLook.value;
   useEffect(() => viewer.current?.measure(), [size]);

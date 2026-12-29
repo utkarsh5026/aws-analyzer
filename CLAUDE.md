@@ -1893,7 +1893,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   each function side by side has a conversation of its own. Its themes are `lib/editorTheme.ts`'s `EDITOR_THEMES`, the
   page's colour variables set on the editor's element (`EditorTheme.tsx`'s `themed()`; `lib/codeLook.ts`, kept as
   `aa-code-look`), so colour everything in it through those. Ctrl F is `code/find.tsx`, a box over the code on
-  CodeMirror's search, and `foundMatches` what the minimap marks. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
+  CodeMirror's search, and `foundMatches` what the map of the file marks (`code/minimap.ts`, off until the reader turns it on:
+  `codeLook`'s `hasMap`). **Format** lays JSON out (`ui/editor/FormattedFile.tsx`, pure side `lib/formatJson.ts`, which moves
+  the text and never parses a number; `Formatted.cameFrom` maps its lines to the file's, so a line goes to the address or
+  the agent only as the file's). **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
   `useCodeAsk.ts` holds the lines selected, where the chat is, the question shown, the change shown and one
   conversation, the same session as the Ask drawer (which `App.tsx` leaves out while editor=1). The chat has three
   places (`lib/codeChat.ts`, kept as `aa-code-chat`): `AskPanel.tsx` beside the code, `AskTab.tsx` a tab of the editor
@@ -1904,7 +1907,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and `ChangeBar` with `createPortal` into elements that `code/assist.ts` places in CodeMirror, and
   `useSelectionAsk.tsx` is
   the Code tab's toolbar, which opens the editor. A viewer gets all that only with `assist` in its handlers
-  (`isEditor` adds `code/minimap.ts` and `code/headers.ts`, headers kept in view and hover details), so Step Functions'
+  (`isEditor` adds `code/headers.ts`, headers kept in view and hover details), so Step Functions'
   Definition tab stays plain. A question sent with a `lines` part (`etl.py:20-22`) in its focus is what ties an answer
   to its lines, and gives the agent its Code toolkit. An `@` in its question boxes picks files of the package
   (`Composer`'s `files`, `ui/agent/MentionMenu.tsx`, pure side `lib/mentions.ts`), which go as `mentioned_file` parts.

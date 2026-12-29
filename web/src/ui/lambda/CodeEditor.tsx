@@ -54,9 +54,11 @@ import {
   workspaceRoute,
 } from "../../lib/codeWorkspace";
 import { isFunctionThing, KIND_WORDS, thingKind, thingPage } from "../../lib/editorThings";
+import { fileLine } from "../../lib/formatJson";
 import { codeChat, codeLook, editorFiles, keepEditorFiles, openInNewTab, setCodeChat, setCodeLook } from "../../state";
 import { PanelEdge } from "../agent/PanelEdge";
 import { AgentMark } from "../agent/parts";
+import { FormatButton, FormattedFile, type Formatting, flipFormatted, useFormatting } from "../editor/FormattedFile";
 import { PlainFile } from "../editor/PlainFile";
 import { COMMAND_MARK, type EditorCommand, THING_MARK } from "../editor/paletteItems";
 import { Icon } from "../Icon";
@@ -266,6 +268,7 @@ function ChatTab({ ask, isOn, onOpen }: { ask: CodeAsk; isOn: boolean; onOpen: (
 
 interface PaneProps {
   pane: Pane;
+  formatting: Formatting;
   isMain: boolean;
   line: number;
   needle: string;
@@ -289,7 +292,8 @@ function hasTab(tabs: string[], of: string): boolean {
 }
 
 /** What the status line says can be done with the file. */
-function paneHint(pane: Pane): string {
+function paneHint(pane: Pane, isFormatted: boolean): string {
+  if (isFormatted) return "laid out to read: the file itself isn't changed";
   if (pane.links.length) return "Ctrl and a click on a function opens its code";
   if (!isFunctionThing(pane.of) || !pane.page?.source) return "";
   return pane.causesError
@@ -298,7 +302,7 @@ function paneHint(pane: Pane): string {
 }
 
 /** One file of the editor: its text in CodeMirror with the agent in it, or why there's none. */
-function FilePane({ pane, line, needle, wrap, onOpen, ...rest }: PaneProps) {
+function FilePane({ pane, formatting, line, needle, wrap, onOpen, ...rest }: PaneProps) {
   const { of, page, file, error, marks, causes, cut } = pane;
   const text = page?.source ?? null;
   const failing = useMemo(
@@ -310,8 +314,18 @@ function FilePane({ pane, line, needle, wrap, onOpen, ...rest }: PaneProps) {
     return <p class={`${QUIET} tw:p-4`}>Pick one of its files at the left, or open another with Ctrl O.</p>;
   if (!page) return <p class={`${QUIET} aa-cm-wait tw:p-4`}>{`Reading ${file || `${functionLabel(of)}'s code`}…`}</p>;
   if (text === null) return <p class={B_NOTE}>{page.note ?? `${file} has no text to show.`}</p>;
-  const look = { text, language: languageOf(file), label: file, line, needle, marks, wrap, place: `${of}/${file}` };
-  const drawn = isFunctionThing(of) ? (
+  const { hasMap: map } = codeLook.value;
+  const place = `${of}/${file}`;
+  const look = { text, language: languageOf(file), label: file, line, needle, marks, wrap, map, place };
+  const drawn = formatting.shown ? (
+    <FormattedFile
+      key="formatted"
+      formatted={formatting.shown}
+      look={look}
+      onCursor={rest.onCursor}
+      onViewer={rest.onViewer}
+    />
+  ) : isFunctionThing(of) ? (
     <AssistedFile key="assisted" name={of} file={file} look={look} failing={failing} {...rest} />
   ) : (
     <PlainFile
@@ -540,7 +554,13 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const focusedSide: Side = besideOf ? side : "main";
   const focused = focusedSide === "beside" ? beside : main;
   const cursor = cursors[focusedSide];
-  const atCursor = { file: focused.file, first: cursor.line, last: cursor.line };
+  const isAsked = (pane: Pane) => isAskOpen && isFunctionThing(pane.of);
+  const mainFormatting = useFormatting(main.file, main.page?.source ?? null, isAsked(main));
+  const besideFormatting = useFormatting(beside.file, beside.page?.source ?? null, isAsked(beside));
+  const formatting = focusedSide === "beside" ? besideFormatting : mainFormatting;
+  const shownText = formatting.shown?.text ?? focused.page?.source ?? "";
+  const cursorLine = formatting.shown ? fileLine(formatting.shown, cursor.line) : cursor.line;
+  const atCursor = { file: focused.file, first: cursorLine, last: cursorLine };
   const isBesideAsked = isTwo && focusedSide === "beside";
   const askSetup = (pane: Pane, isUsed: boolean, isShown: boolean) => ({
     name: isFunctionThing(pane.of) ? pane.of : NO_FUNCTION,
@@ -572,7 +592,11 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     setBesideLine(to);
     viewers.current.beside?.goTo(to);
   };
-  const toLine = focusedSide === "beside" ? toBesideLine : toMainLine;
+  const toFileLine = focusedSide === "beside" ? toBesideLine : toMainLine;
+  const toLine = (to: number) => {
+    if (formatting.shown) viewers.current[focusedSide]?.goTo(to);
+    else toFileLine(to);
+  };
   const askName = (pane: Pane) => (symbol: string) => {
     if (!isPythonPage(pane.page)) return;
     setCodeLook({ isSideOpen: true });
@@ -662,6 +686,8 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     besideAsk.select(null);
     setSide("beside");
   }, [beside.of, beside.file]);
+  useEffect(() => keepCursor("main")(FIRST_CURSOR), [mainFormatting.shown === null]);
+  useEffect(() => keepCursor("beside")(FIRST_CURSOR), [besideFormatting.shown === null]);
   useEffect(() => {
     setTabs((before) => tabsOfOpen(before, functions));
   }, [functions.join(",")]);
@@ -730,6 +756,10 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
     ...(isAskable ? [{ label: "Ask the agent", keys: "Ctrl I", run: ask.toggle }] : []),
     { label: "Show or hide the side panel", keys: "Ctrl B", run: flipSide },
     { label: "Wrap long lines, or stop", run: flipWrap },
+    ...(formatting.isOffered && !formatting.whyNot
+      ? [{ label: "Format this JSON, or show it as it is", run: flipFormatted }]
+      : []),
+    { label: "Show or hide the map of the file", run: () => setCodeLook({ hasMap: !codeLook.value.hasMap }) },
     { label: "Bigger code", run: () => stepCodeSize(1) },
     { label: "Smaller code", run: () => stepCodeSize(-1) },
     { label: "Close the other tabs", run: () => setTabs(withTab([], tabKey(main))) },
@@ -740,6 +770,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   const width = sideWidth ?? DEFAULT_SIDE_WIDTH;
   const paneProps = (pane: Pane, at: Side) => ({
     pane,
+    formatting: at === "beside" ? besideFormatting : mainFormatting,
     ask: at === "beside" && isTwo ? besideAsk : mainAsk,
     isMain: at === "main" || isTwo,
     wrap,
@@ -777,8 +808,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
           ) : null}
           <HeadTool icon={Search} label="Find" keys="Ctrl F" onPress={find} />
           <HeadTool icon={WrapText} label="Wrap" isOn={wrap} onPress={flipWrap} />
+          <FormatButton formatting={formatting} class={CE_ICON_TOOL} iconOnly />
           <ThemeMenu class={CE_ICON_TOOL} iconOnly />
-          {focused.page?.source ? <CopyFile text={focused.page.source} /> : null}
+          {shownText ? <CopyFile text={shownText} /> : null}
           {isOwnTab ? null : (
             <button type="button" class={CE_TOOL} onClick={close}>
               <Icon of={X} />
@@ -915,9 +947,11 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
       <StatusLine
         language={languageOf(focused.file)}
         cursor={cursor}
-        lines={focused.page?.source ? focused.page.source.split("\n").length : 0}
+        lines={shownText ? shownText.split("\n").length : 0}
         marks={focused.marks}
-        more={[isNamed ? `${functions.length} open` : "", paneHint(focused)].filter(Boolean).join(" · ")}
+        more={[isNamed ? `${functions.length} open` : "", paneHint(focused, formatting.shown !== null)]
+          .filter(Boolean)
+          .join(" · ")}
       />
       {asking === null ? null : (
         <CodePalette
