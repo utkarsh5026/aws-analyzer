@@ -158,7 +158,7 @@ Move to another page, or reload, and the command goes on: *N running* in the top
 A report's Next steps each get a Run button: it opens the step on its own page, or runs it here when it has none.
 { .gist }
 
-A call inside a finding or a note works the same way: click it to open or run it. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
+A call inside a finding or a note works the same way: click it to open or run it. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same. A long AWS command is shown with each option on its own line; Copy gives the same command on one line.
 
 ![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-light.webp#only-light){ width="1280" height="800" loading=lazy }
 ![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-dark.webp#only-dark){ width="1280" height="800" loading=lazy }

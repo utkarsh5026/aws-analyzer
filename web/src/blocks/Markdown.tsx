@@ -11,6 +11,8 @@
 
 import { type ComponentChildren, createContext } from "preact";
 import { useContext } from "preact/hooks";
+import { isAwsCli } from "../lib/shell";
+import { CodeText as ColouredText } from "../ui/Coloured";
 import { CopyButton } from "./actions";
 import { safeHref } from "./bedrockParts";
 import type { InlineNode, MarkdownNode } from "./bedrockTypes";
@@ -250,9 +252,13 @@ function List({ node }: { node: Extract<MarkdownNode, { t: "list" }> }) {
   return node.ordered ? <ol start={node.start}>{items}</ol> : <ul>{items}</ul>;
 }
 
-/** A code block's text: in colour when the server sent its tokens, else as its pieces (with any citation). */
+/**
+ * A code block's text: in colour when the server sent its tokens, else as its pieces (with any citation). An AWS CLI
+ * command is drawn as the page draws its own, a long one over several lines.
+ */
 function CodeText({ node }: { node: Extract<MarkdownNode, { t: "code" }> }) {
   if (!node.tokens) return <Inlines nodes={node.children} />;
+  if (isAwsCli(node.text)) return <ColouredText text={node.text} language="shell" />;
   return (
     <>
       {node.tokens.map(([text, colour], index) =>

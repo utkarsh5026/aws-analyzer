@@ -25,7 +25,7 @@ const RUNS_IN = [
   "tw:leading-[1.6]",
 ].join(" ");
 const CODE = [
-  "aa-cc-code tw:m-0 tw:max-h-72 tw:overflow-auto tw:py-2.5 tw:px-3 tw:text-ink tw:text-[.78rem] tw:leading-[1.65]",
+  "aa-cc-code tw:m-0 tw:max-h-96 tw:overflow-auto tw:py-2.5 tw:px-3 tw:text-ink tw:text-[.78rem] tw:leading-[1.65]",
   "tw:font-code tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere] tw:[scrollbar-width:thin]",
 ].join(" ");
 const PROMPT = "aa-cc-prompt tw:text-accent tw:select-none";

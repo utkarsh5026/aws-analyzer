@@ -61,7 +61,7 @@ const METER = "aa-st-meter tw:flex tw:items-center tw:gap-2.5 tw:max-w-[420px] t
 const METER_BAR = "tw:relative tw:flex-1 tw:h-1.5 tw:rounded-[3px] tw:bg-paper-2 tw:overflow-hidden";
 const METER_FILL = "tw:absolute tw:inset-y-0 tw:left-0 tw:rounded-[3px] tw:bg-accent tw:[&.aa-tone-warn]:bg-warn";
 const COMMAND = [
-  "aa-st-command tw:flex tw:items-center tw:gap-2 tw:mt-1 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border tw:border-line",
+  "aa-st-command tw:flex tw:items-start tw:gap-2 tw:mt-1 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border tw:border-line",
   "tw:rounded-lg tw:bg-paper tw:min-w-0",
 ].join(" ");
 const COMMAND_TEXT = "tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowrap tw:font-mono tw:text-[.78rem]";

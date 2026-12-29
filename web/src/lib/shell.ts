@@ -41,7 +41,7 @@ const TOKENS: [Kind, RegExp][] = [
 
 const JSON_PIECES = /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g;
 
-interface Token {
+export interface Token {
   kind: Kind;
   text: string;
 }
@@ -157,9 +157,8 @@ function onLines(pieces: Piece[]): Piece[][] {
   return lines;
 }
 
-/** A shell command's lines as coloured pieces. */
-export function shellLines(text: string): Piece[][] {
-  const pieces: Piece[] = [];
+/** A command read a token at a time, `see` told of each with the place it stands in. */
+function readTokens(text: string, see: (token: Token, place: Place) => void): void {
   let place = newCommand();
   let at = 0;
   while (at < text.length) {
@@ -167,10 +166,23 @@ export function shellLines(text: string): Piece[][] {
     const token: Token = isComment
       ? { kind: "comment", text: text.slice(at).split("\n", 1)[0] ?? "" }
       : tokenAt(text, at);
-    pieces.push(...piecesOf(token, place));
+    see(token, place);
     place = placeAfter(token, place);
     at += token.text.length;
   }
+}
+
+/** A shell command's tokens, in order: every character is in one. */
+export function shellTokens(text: string): Token[] {
+  const tokens: Token[] = [];
+  readTokens(text, (token) => tokens.push(token));
+  return tokens;
+}
+
+/** A shell command's lines as coloured pieces. */
+export function shellLines(text: string): Piece[][] {
+  const pieces: Piece[] = [];
+  readTokens(text, (token, place) => pieces.push(...piecesOf(token, place)));
   return onLines(pieces);
 }
 
