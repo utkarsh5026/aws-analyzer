@@ -5,8 +5,6 @@
 
 .aa-mc { height: 100%; }
 .aa-mc .monaco-editor { --vscode-focusBorder: transparent; outline: none; }
-/* The gutter's edge, with a little room between it and the code. */
-.aa-mc .margin { background-image: linear-gradient(to left, var(--surface) 7px, var(--line) 7px 8px, transparent 8px); }
 .aa-mc .line-numbers { cursor: pointer; }
 
 .aa-mc .aa-cm-target { background: var(--accent-soft); }
@@ -30,7 +28,23 @@
 .aa-mc .aa-cm-mark-warn::before { background: var(--warn); }
 .aa-mc .aa-cm-mark-failing::before { background: var(--bad); }
 
-.aa-mc-part { z-index: 3; box-sizing: border-box; background: var(--surface); }
+/* The find box: one card in the corner, as wide as it needs, with nothing to drag. */
+.aa-mc .monaco-editor .find-widget {
+  height: 34px;
+  margin-top: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 16%);
+  opacity: 0;
+}
+.aa-mc .monaco-editor .find-widget.visible { opacity: 1; }
+.aa-mc .monaco-editor .find-widget > .button.toggle { display: none; }
+.aa-mc .monaco-editor .find-widget > .find-part { margin-left: 8px; }
+.aa-mc .monaco-editor .find-widget .monaco-sash { display: none; }
+.aa-mc .monaco-editor .find-widget .input { padding-top: 4px; padding-bottom: 0; }
+.aa-mc .monaco-editor .find-widget > .button.codicon-widget-close { top: 5px; }
+
+.aa-mc-part { z-index: 3; box-sizing: border-box; }
 .aa-mc-part > .aa-cm-host-part { padding: 6px 14px 10px 0; font: 400 .9rem/1.6 var(--sans); }
 .aa-mc-part > .aa-cm-note-part { display: flow-root; padding-right: 14px; }
 
@@ -40,7 +54,7 @@
   text-align: right;
   font-weight: 700;
   color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 15%, var(--paper));
+  background: color-mix(in srgb, var(--ok) 15%, var(--surface));
 }
 
 .aa-mc-pills { height: var(--aa-mc-line); line-height: var(--aa-mc-line); white-space: nowrap; }

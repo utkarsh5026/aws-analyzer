@@ -6,10 +6,9 @@
 import type { LineMark } from "../api/code";
 
 const CM_NOTE = [
-  "aa-cm-note tw:max-w-[72ch] tw:py-1.5 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper",
-  "tw:[font:.8rem/1.5_var(--sans)] tw:whitespace-normal tw:text-ink",
+  "aa-cm-note tw:max-w-[72ch] tw:py-[5px] tw:px-2.5 tw:rounded-[4px] tw:bg-paper",
+  "tw:[font:12.5px/1.5_var(--sans)] tw:whitespace-normal tw:text-ink",
   "tw:[:where(&).aa-cm-note-warn]:[background:color-mix(in_srgb,var(--warn)_10%,var(--surface))]",
-  "tw:[:where(&).aa-cm-note-warn]:[border-color:color-mix(in_srgb,var(--warn)_35%,var(--surface))]",
 ].join(" ");
 const CM_DOT = [
   "aa-cm-dot tw:[.aa-cm-note_&]:inline-block tw:[.aa-cm-note_&]:w-[7px] tw:[.aa-cm-note_&]:h-[7px]",

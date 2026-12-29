@@ -1,7 +1,7 @@
 /**
  * The code editor's colour themes, the ones people know from their own editors, and what they set: the page's colour
  * variables on the editor's element alone, so its bars, tree, tabs, chat and code all take them and the page around it
- * doesn't change. "Match the page" sets nothing. What's worked out from other colours (--bad-soft, --warn-soft, ...) is
+ * doesn't change. The first is VS Code's own light or dark theme, whichever the page is. "Match the page" sets nothing. What's worked out from other colours (--bad-soft, --warn-soft, ...) is
  * said again for a themed element in styles/base.css, since a variable made of others keeps the page's.
  */
 
@@ -42,14 +42,19 @@ export interface ThemeColours {
 export interface EditorTheme {
   key: string;
   label: string;
-  /** null for the one that matches the page. */
+  /** null for the two that go by the page. */
   kind: ThemeKind | null;
   colours: ThemeColours | null;
 }
 
-export const PAGE_THEME_KEY = "page";
+/** VS Code's own theme, light or dark as the page is: the one an editor starts with. */
+export const VS_CODE_KEY = "vscode";
+export const PAGE_THEME_KEY = "site";
+const LIGHT_KEY = "light-modern";
+const DARK_KEY = "dark-modern";
 
 export const EDITOR_THEMES: EditorTheme[] = [
+  { key: VS_CODE_KEY, label: "VS Code", kind: null, colours: null },
   { key: PAGE_THEME_KEY, label: "Match the page", kind: null, colours: null },
   {
     key: "dark-modern",
@@ -443,11 +448,18 @@ export const EDITOR_THEMES: EditorTheme[] = [
   },
 ];
 
-const PAGE_THEME = EDITOR_THEMES[0] as EditorTheme;
+const FIRST_THEME = EDITOR_THEMES[0] as EditorTheme;
 
-/** The theme a key names, the page's own for one it doesn't know. */
+/** The theme a key names, VS Code's for one it doesn't know. */
 export function editorTheme(key: string): EditorTheme {
-  return EDITOR_THEMES.find((theme) => theme.key === key) ?? PAGE_THEME;
+  return EDITOR_THEMES.find((theme) => theme.key === key) ?? FIRST_THEME;
+}
+
+/** The theme a key is drawn in on a page that's `page`: VS Code's is its light or its dark one. */
+export function drawnTheme(key: string, page: ThemeKind): EditorTheme {
+  const theme = editorTheme(key);
+  if (theme.key !== VS_CODE_KEY) return theme;
+  return editorTheme(page === "dark" ? DARK_KEY : LIGHT_KEY);
 }
 
 /** The page's variables as a theme sets them on the editor's element; none for the page's own. */

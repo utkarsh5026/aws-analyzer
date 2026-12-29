@@ -2066,13 +2066,13 @@ def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(pag
     expect(editor.locator(".aa-cm-outline")).to_contain_text("handler")
     editor.get_by_role("button", name="Lines worth a look").click()
     expect(editor.locator(".aa-cm-marklist li")).to_have_count(3)
-    editor.get_by_role("button", name="Files").click()
+    editor.get_by_role("button", name="Explorer").click()
     editor.locator(".aa-code-row", has_text="db.py").click()
     expect(editor.locator(".aa-ce-tab")).to_have_count(2)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("db.py")
-    editor.get_by_role("button", name="Open etl.py beside").click()
+    editor.get_by_role("button", name="Open db.py beside").click()
     expect(editor.locator(".aa-ce-beside .view-line").first).to_be_visible()
-    assert "beside=etl.py" in _hash(page)
+    assert "beside=db.py" in _hash(page)
     page.keyboard.press("Escape")
     expect(editor).to_have_count(0)
     assert "editor=" not in _hash(page) and "beside=" not in _hash(page)
@@ -2318,12 +2318,40 @@ def test_a_theme_is_tried_in_the_command_list_and_kept_once_picked(page, served)
     assert editor.locator(".monaco-editor").evaluate(ground) == "rgb(39, 40, 34)"
 
 
+def test_each_file_has_its_languages_icon(page, served):
+    editor = _editor_tab(page, served, "?with=orders-etl,report-api")
+    tree = editor.locator(".aa-ce-side")
+    for file, mark in (("etl.py", "python"), ("requirements.txt", "text"), ("index.mjs", "javascript")):
+        row = tree.locator(".aa-code-row", has_text=file)
+        expect(row.locator(f".aa-fi-{mark} svg")).to_be_visible(timeout=20_000)
+    expect(editor.locator(".aa-ce-tab.aa-on .aa-fi-python svg")).to_be_visible()
+
+
+def test_the_editor_takes_vs_codes_keys_and_its_dark_theme_with_the_page(page, served):
+    editor = _editor(page, served)
+    expect(editor).to_have_attribute("data-code-theme", "light")
+    page.keyboard.press("Control+\\")
+    expect(editor.locator(".aa-ce-beside .aa-ce-tab")).to_contain_text("etl.py")
+    page.keyboard.press("Control+Shift+f")
+    expect(editor.locator(".aa-code-search input[type='search']")).to_be_focused()
+    page.keyboard.press("Control+Shift+e")
+    expect(editor.locator(".aa-code-tree")).to_be_visible()
+    editor.get_by_role("button", name="Filter files").click()
+    expect(editor.locator(".aa-code-filter")).to_be_focused()
+    page.keyboard.type("endpoints")
+    expect(editor.locator(".aa-code-tree li")).to_have_count(3)
+    page.evaluate("localStorage.setItem('aa-theme', 'dark')")
+    page.reload()
+    expect(editor).to_have_attribute("data-code-theme", "dark")
+    expect(editor.locator(".monaco-editor").first).to_have_css("background-color", "rgb(31, 31, 31)")
+
+
 def test_the_side_panel_folds_and_comes_back(page, served):
     editor = _editor(page, served)
     expect(editor.locator(".aa-ce-side")).to_be_visible()
     page.keyboard.press("Control+b")
     expect(editor.locator(".aa-ce-side")).to_have_count(0)
-    editor.get_by_role("button", name="Files", exact=True).click()
+    editor.get_by_role("button", name="Explorer", exact=True).click()
     expect(editor.locator(".aa-ce-side")).to_be_visible()
 
 

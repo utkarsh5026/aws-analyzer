@@ -7,9 +7,13 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { type LinePill, NO_ASSIST } from "../../code/assist";
 import type { Viewer, ViewerLook } from "../../code/editor";
+import type { PathStep } from "../../code/outline";
 import type { LineLink } from "../../lib/editorThings";
 import type { Cursor } from "../lambda/CodeParts";
 import { CodeView } from "../lambda/CodeView";
+import { Breadcrumbs } from "./Breadcrumbs";
+
+const NO_STEPS: PathStep[] = [];
 
 interface PlainFileProps {
   look: ViewerLook;
@@ -39,7 +43,7 @@ export function PlainFile({ look, links, isEditor = true, onLine, onOpen, onCurs
     const pills = links.map(({ line, label }): LinePill => ({ line, text: label, kind: "opens" }));
     viewer?.assist({ ...NO_ASSIST, pills });
   }, [viewer, links, look.text]);
-  return (
+  const view = (
     <CodeView
       look={look}
       assist={assist}
@@ -52,5 +56,12 @@ export function PlainFile({ look, links, isEditor = true, onLine, onOpen, onCurs
         onViewer(made);
       }}
     />
+  );
+  if (!isEditor) return view;
+  return (
+    <div class="tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[auto_minmax(0,1fr)] tw:min-h-0">
+      <Breadcrumbs file={look.label} steps={NO_STEPS} onLine={(line) => viewer?.reveal(line)} />
+      {view}
+    </div>
   );
 }

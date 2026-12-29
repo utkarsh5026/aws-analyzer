@@ -5,7 +5,6 @@
  * this component's.
  */
 
-import { ChevronRight } from "lucide-preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeChange } from "../../../api/agent";
@@ -23,7 +22,7 @@ import {
   type LineRange,
 } from "../../../lib/codeAsk";
 import type { Piece } from "../../../lib/codeTree";
-import { Icon } from "../../Icon";
+import { Breadcrumbs } from "../../editor/Breadcrumbs";
 import type { Cursor } from "../CodeParts";
 import { CodeView } from "../CodeView";
 import { ChangeBar } from "./ChangeBar";
@@ -31,33 +30,8 @@ import { HOST_CLASS, useCodeNotes, useHost } from "./CodeNotes";
 import { AskBar } from "./parts";
 import type { CodeAsk } from "./useCodeAsk";
 
-const PATH = [
-  "aa-code-path tw:flex tw:items-center tw:gap-1 tw:h-7 tw:px-3.5 tw:border-b tw:border-line tw:overflow-hidden",
-  "tw:whitespace-nowrap tw:text-muted tw:[font:.76rem_var(--mono)] tw:[&_button]:p-0 tw:[&_button]:border-0",
-  "tw:[&_button]:[background:none] tw:[&_button]:text-muted tw:[&_button]:[font:inherit]",
-  "tw:[&_button]:cursor-pointer tw:[&_button:hover]:text-accent-deep tw:[&_button:last-child]:text-ink",
-].join(" ");
 const WHY_FAILS = "Why does this fail?";
 export const BAR_HOST = "aa-cm-bar-part";
-
-/** The file's name, then what the line shown is inside, each a click to its line. */
-function PathBar({ file, steps, onLine }: { file: string; steps: PathStep[]; onLine: (line: number) => void }) {
-  return (
-    <nav class={PATH} aria-label="Where this line is">
-      <button type="button" onClick={() => onLine(1)}>
-        {file}
-      </button>
-      {steps.map((step) => (
-        <>
-          <Icon key={`${step.line}-to`} of={ChevronRight} size={12} />
-          <button key={step.line} type="button" onClick={() => onLine(step.line)}>
-            {step.label}
-          </button>
-        </>
-      ))}
-    </nav>
-  );
-}
 
 /** The lines a change puts in, in the file's own colours, once its language's parser is loaded. */
 function useNewLines(change: CodeChange | null, language: string): { after: number; lines: Piece[][] }[] {
@@ -197,7 +171,7 @@ export function AssistedFile({
 
   return (
     <div class="aa-code-assisted tw:grid tw:grid-cols-[minmax(0,1fr)] tw:grid-rows-[auto_minmax(0,1fr)] tw:min-h-0">
-      <PathBar file={file} steps={steps} onLine={(line) => viewer?.reveal(line)} />
+      <Breadcrumbs file={file} steps={steps} onLine={(line) => viewer?.reveal(line)} />
       <CodeView
         look={look}
         assist={assist}

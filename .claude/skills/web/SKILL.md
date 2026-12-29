@@ -160,7 +160,7 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
 - **A size budget.** The first page load stays under about 300 KB gzipped. Heavy libraries (charts, graph layout,
   DuckDB-WASM, PDF.js, an editor) load with a dynamic `import()` when the page that needs them opens.
 - **Line icons, not emojis.** Buttons, tabs, links and group titles carry Lucide icons (`lucide-preact`, through
-  `ui/Icon.tsx`), or react-icons for one Lucide hasn't got; never an emoji or a symbol character standing in for an
+  `ui/Icon.tsx`), or react-icons for one Lucide hasn't got (the code editor's frame is all codicons, `react-icons/vsc`); never an emoji or a symbol character standing in for an
   icon. AWS services keep their architecture icons.
 - **It works for everyone.** Keyboard first (every action reachable without a mouse), visible focus, ARIA roles on
   custom widgets, `prefers-reduced-motion` honoured, light and dark from `prefers-color-scheme`.
@@ -707,7 +707,8 @@ not started, needs the user.
 | The agent in the code editor | in review | #579 | Select lines in a function's editor and ask (`ui/lambda/ask/`, `code/assist.ts`, `lib/codeAsk.ts`): the answer in a card under the lines or in a panel, lines it names as links, a suggested change drawn in the file and never applied (`agent/code_changes.py`), failing lines marked. Also a minimap, a path, headers kept in view and hover details. Not yet: Step Functions' definition, a run's code. |
 | The editor's chat in three places | in review | #588 | Beside the code, as an editor tab or in the code, one conversation (`lib/codeChat.ts`, `ui/lambda/ask/ChatTools.tsx`), its answers shown whole, the parts (`lib/answerShape.ts`) told apart by size and weight, after the side panel's long text proved hard to read. Prototyped with the user first. |
 | One code editor for functions, definitions and S3 files, and its themes | in review | #592 | The code editor has a tab pinned beside Watch (`#/editor`, `CodeEditorPage.tsx`, `state.ts`'s `openInCodeEditor`), where functions, state machines' definitions and S3 files open together (`lib/editorThings.ts`, `ui/editor/`, `server/sfn_definition.py`, `lib/codeWorkspace.ts`, `CodeSide.tsx`, `CodePalette.tsx`), 13 editor themes (`lib/editorTheme.ts`), a command list, a side panel that folds and resizes, and Ctrl F as a box over the code (`code/find.tsx`). Prototyped with the user first. Not yet: asking the agent about a definition or an S3 file; more than two files side by side; picking functions of another region |
-| Monaco in the code editor | in review | #599 | The full-window editor is Monaco (`code/monaco/`), behind the `Viewer` the Code tab's CodeMirror also is; the Code and Definition tabs, JSON boxes and snippets stay on CodeMirror. JSON laid out by *Format* (`lib/formatJson.ts`), and the map of the file off by default. Not yet: formatting other languages. |
+| The code editor like VS Code | in review | #600 | VS Code's frame (`ui/editor/`: title bar, activity bar, Explorer, tabs with their actions, breadcrumbs, status bar) in codicons, its Light and Dark Modern colours by default, and a language icon per file (`lib/codeFiles.ts`). |
+| Monaco in the code editor | done | #599 | The full-window editor is Monaco (`code/monaco/`), behind the `Viewer` the Code tab's CodeMirror also is; the Code and Definition tabs, JSON boxes and snippets stay on CodeMirror. JSON laid out by *Format* (`lib/formatJson.ts`), and the map of the file off by default. Not yet: formatting other languages. |
 
 ### Motion (December 2026)
 

@@ -6,12 +6,14 @@
 
 import { Braces } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { VscJson } from "react-icons/vsc";
 import type { Viewer, ViewerLook } from "../../code/editor";
 import type { LineLink } from "../../lib/editorThings";
 import { type Formatted, formattedFile, formattedLine, isJsonFile } from "../../lib/formatJson";
 import { codeLook, setCodeLook } from "../../state";
 import { Icon } from "../Icon";
 import type { Cursor } from "../lambda/CodeParts";
+import { Codicon } from "./codicons";
 import { PlainFile } from "./PlainFile";
 
 const NOT_WHILE_ASKING = "While you ask about it, it's shown as it is";
@@ -62,7 +64,7 @@ export function FormatButton({ formatting, class: look, iconOnly = false }: Form
       disabled={whyNot !== ""}
       onClick={flipFormatted}
     >
-      {iconOnly ? <Icon of={Braces} alone size={16} /> : <Icon of={Braces} />}
+      {iconOnly ? <Codicon of={VscJson} /> : <Icon of={Braces} />}
       {iconOnly ? null : "Format"}
     </button>
   );

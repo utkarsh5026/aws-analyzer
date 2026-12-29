@@ -4,14 +4,13 @@
  * it when there's no room above in what scrolls (the card in the code editor, near a file's first lines).
  */
 
-import { FileText } from "lucide-preact";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { PageFile } from "../../api/code";
 import { isSendKey } from "../../lib/chat";
 import { findFiles } from "../../lib/codeEditor";
 import { mentionAt, withMention } from "../../lib/mentions";
-import { Icon } from "../Icon";
+import { LanguageIcon } from "../editor/LanguageIcon";
 import { QUIET } from "../look";
 
 export const MENTION_MENU_ID = "aa-ag-files";
@@ -137,7 +136,7 @@ export function MentionMenu({ mentions }: { mentions: Mentions }) {
               mentions.pick(file);
             }}
           >
-            <Icon of={FileText} />
+            <LanguageIcon path={file.path} />
             <span class="tw:font-mono tw:text-ink">{name}</span>
             <span class={`${QUIET} tw:min-w-0 tw:truncate`}>{file.path === name ? "" : file.path}</span>
             {file.kind === "library" ? <span class={`${QUIET} tw:ml-auto`}>library</span> : null}

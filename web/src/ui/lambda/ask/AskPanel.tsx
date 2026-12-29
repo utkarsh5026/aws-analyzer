@@ -18,7 +18,7 @@ const PANEL = [
   "tw:bg-paper tw:motion-safe:[animation:aa-notice-in_.2s_ease-out]",
 ].join(" ");
 const HEAD = [
-  "tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-[42px] tw:pr-2 tw:pl-3.5 tw:border-b tw:border-line",
+  "tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-[35px] tw:pr-2 tw:pl-3.5 tw:border-b tw:border-line",
 ].join(" ");
 const ABOUT = [
   "aa-ask-about tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:text-[.78rem]",

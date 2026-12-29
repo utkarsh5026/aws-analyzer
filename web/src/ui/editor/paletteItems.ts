@@ -9,6 +9,8 @@ import type { OpenFunction } from "../lambda/useEditorPanes";
 /** What the box's text starts with for a command, and for something to open. */
 export const COMMAND_MARK = ">";
 export const THING_MARK = "+";
+/** And for a line of the file in front. */
+export const LINE_MARK = ":";
 
 /** Something the editor does, by name, with the keys that do it. */
 export interface EditorCommand {
@@ -19,7 +21,10 @@ export interface EditorCommand {
 
 export interface Item {
   key: string;
-  icon: LucideIcon;
+  /** Its drawing; none for a command, whose words say it. */
+  icon?: LucideIcon;
+  /** The path of the file it is, whose language's icon is drawn in place of `icon`. */
+  file?: string;
   /** Its service's icon, drawn in place of `icon`. */
   service?: string;
   label: string;

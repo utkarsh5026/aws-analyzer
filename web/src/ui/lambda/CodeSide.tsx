@@ -5,39 +5,36 @@
  * that finds more.
  */
 
-import { ChevronDown, ChevronRight, Columns2, Plus, X } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
+import { VscAdd, VscChevronDown, VscChevronRight, VscClose, VscFilter, VscSplitHorizontal } from "react-icons/vsc";
 import { filesWarned } from "../../lib/codeEditor";
 import { functionLabel, withoutFunction } from "../../lib/codeWorkspace";
 import { isFunctionThing, KIND_WORDS, searchTexts, thingKind, thingName, uriOf } from "../../lib/editorThings";
+import { panelLabel } from "../editor/ActivityBar";
+import { Codicon, TOOL } from "../editor/codicons";
 import { useS3Texts } from "../editor/useS3Texts";
-import { Icon } from "../Icon";
 import { B_NOTE, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { FileFilter, FileTree, FoundLines, SearchBox, SearchResults } from "./CodeFiles";
 import { besideRoute, CASE_ON, codeRoute, go, REGEX_ON } from "./codeLinks";
 import type { OpenFunction, Pane } from "./useEditorPanes";
 
+const TITLE = [
+  "aa-ce-side-title tw:group tw:flex tw:flex-none tw:items-center tw:gap-0.5 tw:h-[35px] tw:pl-5 tw:pr-2",
+  "tw:[&_h2]:m-0 tw:[&_h2]:mr-auto tw:[&_h2]:[font:11px_var(--sans)] tw:[&_h2]:uppercase",
+].join(" ");
 const ROOT = [
-  "aa-ce-root tw:group tw:flex tw:items-center tw:gap-0.5 tw:h-7 tw:pr-1 tw:rounded-md tw:hover:bg-paper-2",
+  "aa-ce-root tw:group tw:flex tw:items-center tw:gap-0.5 tw:h-5.5 tw:pr-1 tw:hover:bg-paper-2",
   "tw:sticky tw:top-0 tw:z-1 tw:bg-paper",
 ].join(" ");
 const ROOT_NAME = [
-  "tw:flex tw:flex-1 tw:items-center tw:gap-1.5 tw:min-w-0 tw:h-full tw:py-0 tw:px-1 tw:border-0 tw:[background:none]",
-  "tw:text-ink tw:[font:600_.82rem_var(--sans)] tw:text-left tw:cursor-pointer",
+  "tw:flex tw:flex-1 tw:items-center tw:gap-1 tw:min-w-0 tw:h-full tw:py-0 tw:px-0.5 tw:border-0 tw:[background:none]",
+  "tw:text-ink tw:[font:700_12px_var(--sans)] tw:text-left tw:cursor-pointer",
 ].join(" ");
-const ROOT_TOOL = [
-  "tw:grid tw:flex-none tw:place-items-center tw:w-6 tw:h-6 tw:p-0 tw:border-0 tw:rounded-md tw:[background:none]",
-  "tw:text-muted tw:cursor-pointer tw:hover:bg-surface tw:hover:text-ink tw:opacity-0",
-  "tw:group-hover:opacity-100 tw:group-focus-within:opacity-100",
-].join(" ");
-const ADD = [
-  "aa-ce-add tw:flex tw:flex-none tw:items-center tw:w-full tw:py-1.5 tw:px-2.5 tw:border",
-  "tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:[font:.82rem_var(--sans)] tw:cursor-pointer",
-  "tw:hover:border-accent",
-].join(" ");
+const ROOT_TOOL = "tw:opacity-0 tw:group-hover:opacity-100 tw:group-focus-within:opacity-100";
 const NO_FILES_OPEN = "None of its files is open.";
-const FOUND_IN = "tw:sticky tw:top-0 tw:z-1 tw:m-0 tw:py-1 tw:bg-paper tw:[font:600_.82rem_var(--sans)]";
+const FOUND_IN = "tw:sticky tw:top-0 tw:z-1 tw:m-0 tw:py-1 tw:bg-paper tw:[font:700_12px_var(--sans)]";
 
 interface SideProps {
   name: string;
@@ -65,7 +62,7 @@ function RootLine({
   return (
     <div class={ROOT}>
       <button type="button" class={ROOT_NAME} aria-expanded={isOpen} onClick={onToggle}>
-        <Icon of={isOpen ? ChevronDown : ChevronRight} alone size={13} />
+        <Codicon of={isOpen ? VscChevronDown : VscChevronRight} />
         <img src={`static/icons/${icon}.svg`} alt="" width={15} height={15} />
         <span
           class="tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap"
@@ -73,30 +70,30 @@ function RootLine({
         >
           {functionLabel(of)}
         </span>
-        <span class="tw:shrink-[99] tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:font-normal tw:text-[.72rem]">
+        <span class="tw:shrink-[99] tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted tw:font-normal tw:text-[11px]">
           {label}
         </span>
       </button>
       {isBesideReady ? (
         <button
           type="button"
-          class={ROOT_TOOL}
+          class={`${TOOL} ${ROOT_TOOL}`}
           aria-label={`Open ${functionLabel(of)} beside`}
           title="Open beside"
           onClick={beside}
         >
-          <Icon of={Columns2} alone size={14} />
+          <Codicon of={VscSplitHorizontal} />
         </button>
       ) : null}
       {of === name ? null : (
         <button
           type="button"
-          class={ROOT_TOOL}
+          class={`${TOOL} ${ROOT_TOOL}`}
           aria-label={`Close ${functionLabel(of)}`}
           title="Close it and its files"
           onClick={() => go(codeRoute(name, args, withoutFunction(name, args, of)))}
         >
-          <Icon of={X} alone size={14} />
+          <Codicon of={VscClose} />
         </button>
       )}
     </div>
@@ -131,17 +128,50 @@ function Root({ name, args, each, shown, filter }: Omit<RootProps, "open">) {
   );
 }
 
+/** The top of a panel of the side: its title, then what can be done with it. */
+export function PanelTitle({ title, children }: { title: string; children?: ComponentChildren }) {
+  return (
+    <header class={TITLE}>
+      <h2>{title}</h2>
+      {children}
+    </header>
+  );
+}
+
 /** Every open function's files, and the way to open more. */
 export function FilesPanel({ name, args, open, main, onAdd }: SideProps & { main: Pane; onAdd: () => void }) {
   const [filter, setFilter] = useState("");
+  const [isFiltering, setFiltering] = useState(false);
+  const flipFilter = () => {
+    setFilter("");
+    setFiltering(!isFiltering);
+  };
   return (
     <>
-      <button type="button" class={ADD} onClick={onAdd}>
-        <Icon of={Plus} size={14} />
-        Open something
-        <kbd class="tw:ml-auto">Ctrl O</kbd>
-      </button>
-      {open.length ? <FileFilter filter={filter} onFilter={setFilter} /> : null}
+      <PanelTitle title={panelLabel("files")}>
+        {open.length ? (
+          <button
+            type="button"
+            class={TOOL}
+            aria-label="Filter files"
+            title="Filter files by name"
+            aria-pressed={isFiltering}
+            onClick={flipFilter}
+          >
+            <Codicon of={VscFilter} />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          class={TOOL}
+          aria-label="Open something else"
+          title="Open something (Ctrl O)"
+          onClick={onAdd}
+        >
+          <Codicon of={VscAdd} />
+        </button>
+      </PanelTitle>
+      {isFiltering ? <FileFilter filter={filter} onFilter={setFilter} isFocused /> : null}
       {open.map((each) => (
         <Root
           key={each.of}

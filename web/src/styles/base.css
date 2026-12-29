@@ -156,6 +156,15 @@ body {
   --ft-slides: #b0622a;
   --ft-code: #4f6478;
   --ft-text: #6e655c;
+  /* A code file's icon by its language, in the colours VS Code's have (ui/editor/LanguageIcon.tsx). */
+  --fi-blue: #3b7ea1;
+  --fi-yellow: #b08a00;
+  --fi-red: #b8383d;
+  --fi-purple: #9068b0;
+  --fi-green: #5f8f2f;
+  --fi-orange: #c4622a;
+  --fi-pink: #cc4a83;
+  --fi-grey: #6a7d84;
 }
 
 :root[data-theme="dark"], [data-code-theme="dark"] {
@@ -174,6 +183,14 @@ body {
   --ft-slides: #f0a46a;
   --ft-code: #a9bccf;
   --ft-text: #b3a89b;
+  --fi-blue: #519aba;
+  --fi-yellow: #cbcb41;
+  --fi-red: #e0565c;
+  --fi-purple: #b48ad0;
+  --fi-green: #8dc149;
+  --fi-orange: #e37933;
+  --fi-pink: #f55385;
+  --fi-grey: #8ba0a8;
 }
 
 @keyframes aa-fade-in { from { opacity: 0; } to { opacity: 1; } }
