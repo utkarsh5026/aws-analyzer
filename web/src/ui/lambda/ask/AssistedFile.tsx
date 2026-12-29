@@ -1,7 +1,7 @@
 /**
  * A file in the full-window editor with the agent in it: the path to where the cursor is above the code, and in the
  * code the toolbar under a selection, the chat when it's written there (CodeNotes.tsx), the lines that failed, where
- * there are answers, and a suggested change. CodeMirror places those parts (code/assist.ts); they're drawn here, into elements of
+ * there are answers, and a suggested change. The editor places those parts (code/monaco/parts.ts); they're drawn here, into elements of
  * this component's.
  */
 

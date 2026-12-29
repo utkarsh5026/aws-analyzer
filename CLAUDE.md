@@ -1871,7 +1871,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   about, in a sentence). The package is downloaded once and kept by the analyzer. The page is
   `web/src/ui/lambda/CodeTab.tsx` (with `CodeFiles.tsx`, the tree and search, `CodeSymbol.tsx`, `CodeParts.tsx`, the
   status line and wrap, and `codeLinks.ts`, the addresses; pure side `lib/codeTree.ts` and `lib/codeEditor.ts`: Go to's
-  `readGoTo` / `findFiles`, the tabs, the marks per file), each file in a read-only CodeMirror 6 (`CodeView.tsx` over
+  `readGoTo` / `findFiles`, the tabs, the marks per file), each file in a read-only viewer (`CodeView.tsx` over
   `code/editor.ts`, imported when a file is first shown, each language's support with its own `import()`; Lezer's
   `tok-*` classes; the marks a gutter of their own and a note under a line, drawn with `textContent`; Ctrl or Cmd click
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
@@ -1895,8 +1895,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `CodeEditor.tsx`'s `commands`. The pane last clicked is what the outline, Find, the status line and the chat are about, and
   each function side by side has a conversation of its own. Its themes are `lib/editorTheme.ts`'s `EDITOR_THEMES`, the
   page's colour variables set on the editor's element (`EditorTheme.tsx`'s `themed()`; `lib/codeLook.ts`, kept as
-  `aa-code-look`), so colour everything in it through those. Ctrl F is `code/find.tsx`, a box over the code on
-  CodeMirror's search, and `foundMatches` what the minimap marks. **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
+  `aa-code-look`), so colour everything in it through those. **The full-window editor is Monaco, everything else
+  CodeMirror**: both are a `Viewer` (`code/editor.ts`), and `CodeView` imports Monaco only for an `assist` that
+  `isEditor`, so nothing outside the editor loads its megabyte (a page test checks). In `code/monaco/`, `core.ts` is the
+  parts of Monaco used (none of its languages; its own chunk, `vite.config.ts`), `language.ts` a file's colours, symbols
+  and hover from Lezer (`code/parsed.ts`, pure, a file and its tree), `colours.ts` the page's colours read from the
+  stylesheet as a Monaco theme (so a new `.tok-*` class needs its line in `TOKENS`), `parts.ts` what's laid between and
+  beside lines, `monaco.css` its look and `viewer.ts` the `Viewer`. Ctrl F is Monaco's find there and `code/find.tsx`, a
+  box over the code, in CodeMirror; the map of the file is Monaco's minimap, off until the reader turns it on
+  (`codeLook`'s `hasMap`). **Format** lays JSON out (`ui/editor/FormattedFile.tsx`, pure side `lib/formatJson.ts`, which moves
+  the text and never parses a number; `Formatted.cameFrom` maps its lines to the file's, so a line goes to the address or
+  the agent only as the file's). **The agent is in the editor** (`ui/lambda/ask/`, pure side `lib/codeAsk.ts`):
   `useCodeAsk.ts` holds the lines selected, where the chat is, the question shown, the change shown and one
   conversation, the same session as the Ask drawer (which `App.tsx` leaves out while editor=1). The chat has three
   places (`lib/codeChat.ts`, kept as `aa-code-chat`): `AskPanel.tsx` beside the code, `AskTab.tsx` a tab of the editor
@@ -1904,11 +1913,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   All three draw the parts of `QuietAnswer.tsx`, cut from the answer's markdown by the pure `lib/answerShape.ts`
   (headline, a point per line, sections; an answer of another shape stays markdown), and `CodeToolkit`'s
   instructions ask the model for that shape, so change them together. `AssistedFile.tsx` draws the toolbar, the notes
-  and `ChangeBar` with `createPortal` into elements that `code/assist.ts` places in CodeMirror, and
+  and `ChangeBar` with `createPortal` into elements that `code/monaco/parts.ts` places in the code, and
   `useSelectionAsk.tsx` is
-  the Code tab's toolbar, which opens the editor. A viewer gets all that only with `assist` in its handlers
-  (`isEditor` adds `code/minimap.ts` and `code/headers.ts`, headers kept in view and hover details), so Step Functions'
-  Definition tab stays plain. A question sent with a `lines` part (`etl.py:20-22`) in its focus is what ties an answer
+  the Code tab's toolbar, which opens the editor. A viewer lets lines be asked about only with `assist` in
+  its handlers, so Step Functions' Definition tab stays plain. A question sent with a `lines` part (`etl.py:20-22`) in its focus is what ties an answer
   to its lines, and gives the agent its Code toolkit. An `@` in its question boxes picks files of the package
   (`Composer`'s `files`, `ui/agent/MentionMenu.tsx`, pure side `lib/mentions.ts`), which go as `mentioned_file` parts.
 - `lambda_changes.py`: a function's Changes tab (route in `app.py`'s `_add_code_routes`, imported on first use): `GET

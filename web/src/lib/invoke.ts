@@ -4,6 +4,7 @@
  */
 
 import type { InvokePage } from "../api/invoke";
+import { formattedJson } from "./formatJson";
 
 const KB = 1024;
 const MS_PER_SECOND = 1000;
@@ -36,13 +37,9 @@ export function checkEvent(text: string, most: number, taker = "Lambda"): EventC
   }
 }
 
-/** The event pretty-printed, or as typed when it isn't JSON. */
+/** The event laid out, its numbers as written, or as typed when it isn't JSON. */
 export function formatEvent(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
+  return formattedJson(text)?.text ?? text;
 }
 
 const BYTE_ORDER_MARK = "\uFEFF";

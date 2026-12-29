@@ -17,7 +17,7 @@ import { QUIET } from "../look";
 export const MENTION_MENU_ID = "aa-ag-files";
 const MOST_LISTED = 8;
 const TALLEST = 248;
-const SCROLLER = ".cm-scroller";
+const SCROLLER = ".monaco-editor";
 const MENU = [
   "aa-ag-files tw:absolute tw:left-0 tw:right-0 tw:z-10 tw:m-0 tw:p-1.5 tw:list-none tw:max-h-[240px]",
   "tw:overflow-y-auto tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:bottom-[calc(100%_+_8px)]",

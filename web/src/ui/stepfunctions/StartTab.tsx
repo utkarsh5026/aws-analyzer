@@ -12,7 +12,7 @@ import type { ExecutionView, MachinePage, StartedExecution, StartSetup } from ".
 import type { DayWindow } from "../../lib/dayWindow";
 import { executionPage } from "../../lib/executionPage";
 import { STEPFUNCTIONS_READS } from "../../lib/freshness";
-import { byteWords, checkEvent } from "../../lib/invoke";
+import { byteWords, checkEvent, formatEvent } from "../../lib/invoke";
 import { statusWords } from "../../lib/machinePage";
 import {
   followAddress,
@@ -29,7 +29,7 @@ import { useFollowedHere } from "../../notifications";
 import { Icon } from "../Icon";
 import { JobCheck, TryAnyway, useJobCheck } from "../JobCheck";
 import { JsonEditor } from "../JsonEditor";
-import { B_NOTE, CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
+import { B_NOTE, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
 import { Trouble } from "../nim/Said";
 import { BUTTON, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
@@ -221,7 +221,10 @@ function Composer({ setup, days }: { setup: StartSetup; days: DayWindow }) {
             ) : (
               <span class="tw:text-bad">{check.problem}</span>
             )}
-            <span class="tw:ml-auto tw:text-[.74rem]">Ctrl Enter starts it</span>
+            <button type="button" class={`${GHOST} tw:ml-auto`} onClick={() => setInput(formatEvent(input))}>
+              Tidy
+            </button>
+            <span class="tw:text-[.74rem]">Ctrl Enter starts it</span>
           </p>
         </div>
         <div class="tw:flex tw:flex-col tw:gap-3 tw:text-[.84rem]">
