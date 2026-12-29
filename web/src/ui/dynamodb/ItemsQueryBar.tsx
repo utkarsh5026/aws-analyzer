@@ -43,7 +43,7 @@ const EMPTY_FILTER: ItemFilter = { attribute: "", op: "=", value: "" };
 export function Operators({ value, options, label, onPick, disabled = false, isBare = false }: OperatorsProps) {
   return (
     <select
-      class={isBare ? `${BARE} tw:text-muted` : BOX}
+      class={isBare ? `${BARE} tw:text-muted` : `${BOX} tw:flex-none`}
       aria-label={label}
       value={value}
       disabled={disabled}
@@ -69,9 +69,9 @@ interface OperatorsProps {
 }
 
 /** One condition as boxes: an attribute, how it compares and a value; `what` names it for a screen reader. */
-export function FilterRow({ filter, onChange, onDrop, what = "filter", list = COLUMNS_LIST }: FilterRowProps) {
+export function FilterRow({ filter, onChange, onDrop, what = "filter", list = COLUMNS_LIST, example }: FilterRowProps) {
   return (
-    <div class="aa-ddb-filter tw:flex tw:items-center tw:gap-1.5">
+    <div class="aa-ddb-filter tw:flex tw:items-center tw:gap-1.5 tw:min-w-0">
       <input
         class={`${BOX} tw:w-44 tw:font-mono`}
         aria-label={`Attribute to ${what} by`}
@@ -90,14 +90,16 @@ export function FilterRow({ filter, onChange, onDrop, what = "filter", list = CO
         <input
           class={`${BOX} tw:w-52 tw:font-mono`}
           aria-label={`Value to ${what} by`}
-          placeholder="value"
+          placeholder={example ? `such as ${example}` : "value"}
           value={filter.value}
           onInput={(event) => onChange({ ...filter, value: event.currentTarget.value })}
         />
       ) : null}
-      <button type="button" class={GHOST} aria-label={`Remove this ${what}`} onClick={onDrop}>
-        <Icon of={X} alone />
-      </button>
+      {onDrop ? (
+        <button type="button" class={`${GHOST} tw:flex-none`} aria-label={`Remove this ${what}`} onClick={onDrop}>
+          <Icon of={X} alone />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -105,10 +107,13 @@ export function FilterRow({ filter, onChange, onDrop, what = "filter", list = CO
 interface FilterRowProps {
   filter: ItemFilter;
   onChange: (filter: ItemFilter) => void;
-  onDrop: () => void;
+  /** Takes the row away; missing for one that has to stay. */
+  onDrop?: (() => void) | undefined;
   what?: string;
   /** The id of the datalist its attribute box offers. */
   list?: string;
+  /** A value the attribute has, shown while the box is empty. */
+  example?: string | undefined;
 }
 
 /** The table's key or an index's, to ask by. */

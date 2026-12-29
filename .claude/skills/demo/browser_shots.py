@@ -353,11 +353,12 @@ FIGURES = (
     Figure("table", "#/dynamodb/@table/sessions", height=960),
     Figure("items", f"{ORDERS}?tab=items&pk=USER%237", (wait_for(".aa-ddb-holds"),), 720),
     Figure("item", f"{ORDERS}?tab=items&pk=USER%237", (click(".aa-ddb-row"), wait_for(".aa-pl-table"))),
-    Figure("advisor", f"{ORDERS}?tab=advisor", (
-        fill("Attribute to ask by", "status"), fill("Value to ask by", "failed"),
+    Figure("query-fields", f"{ORDERS}?tab=query&mode=fields", (
+        lambda page: page.get_by_role("button", name="Add status", exact=True).click(timeout=READ_WITHIN_MS),
+        fill("Value to ask by", "failed"),
         fill("Attribute to order by", "created"),
         choose("Which end comes first", "1"),
-        fill("How many items", "5"), press("Enter"), wait_for(".aa-ddb-tried")), 1240),
+        fill("How many items", "5"), press("Enter"), wait_for(".aa-qw-card")), 1120),
     Figure("schema", f"{ORDERS}?tab=schema&attr=status", height=960),
     Figure("partiql", f"{ORDERS}?tab=partiql", (
         lambda page: page.get_by_role("button", name="By pk", exact=True).click(timeout=READ_WITHIN_MS),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AccessPath, TablePage } from "../api/dynamodb";
 import type { QueryDraft, QueryStep, WriterRequest, WriterTurn } from "../api/queryWriter";
 import {
+  askModeOf,
   draftNumbers,
   moneyWords,
   requestWords,
@@ -15,6 +16,7 @@ import {
   writerRoute,
 } from "./queryWriter";
 import { parseRoute } from "./route";
+import { tableTabOf } from "./tablePage";
 
 const STEP: QueryStep = {
   read: 1,
@@ -100,7 +102,16 @@ describe("a request", () => {
   });
 
   it("has an address for each side of the tab", () => {
-    expect(parseRoute(writerRoute("orders", "check")).args).toMatchObject({ tab: "writer", mode: "check" });
+    expect(parseRoute(writerRoute("orders", "check")).args).toMatchObject({ tab: "query", mode: "check" });
+  });
+
+  it("opens the side an address asks for, the two old tabs' too", () => {
+    expect(askModeOf({ tab: "query" })).toBe("");
+    expect(askModeOf({ tab: "query", mode: "fields" })).toBe("fields");
+    expect(askModeOf({ tab: "advisor" })).toBe("fields");
+    expect(askModeOf({ tab: "writer", mode: "check" })).toBe("check");
+    expect(tableTabOf({ tab: "advisor" }).key).toBe("query");
+    expect(tableTabOf({ tab: "writer" }).key).toBe("query");
   });
 });
 
@@ -132,7 +143,7 @@ describe("a query's numbers", () => {
   });
 
   it("put a read in words", () => {
-    expect(stepWords(STEP)).toBe("Query on the index by-status, backwards, at most 20");
+    expect(stepWords(STEP)).toBe("Query on the index by-status, highest or newest first, at most 20");
     expect(triedWords(STEP)).toBe("8 items, 2 read units");
   });
 });

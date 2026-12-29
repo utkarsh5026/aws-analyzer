@@ -1,17 +1,22 @@
 /**
- * A table's Query advisor tab, pure: what its address asks (what's known about the items, their order and how many),
- * where a way goes on the Items tab, and the words that say what a way takes beside reading the whole table.
+ * The Query tab's Pick fields side, pure: what its address asks (what's known about the items, their order and how many),
+ * the fields and examples it offers from a few of the table's items, and the answer as a query like the agent's
+ * (QueryDraft), with what it takes beside reading the whole table.
  */
 
-import type { AdvicePage, AdvisedWay, IndexIdea } from "../api/dynamodb";
+import type { AccessPath, AdvicePage, AdvisedWay, IndexIdea, ItemsPage } from "../api/dynamodb";
+import type { QueryDraft, QueryStep } from "../api/queryWriter";
 import { monthlyMoney } from "./functionList";
 import {
-  ADVISOR_TAB,
   DYNAMODB,
+  FILTER_OPERATORS,
   filtersOf,
   filtersText,
   type ItemFilter,
+  type ItemsQuery,
   itemsRoute,
+  NO_QUERY,
+  QUERY_TAB,
   tablePage,
   takesValue,
   unitsWords,
@@ -59,7 +64,8 @@ export function whyNoAdvice(need: AdviceNeed): string {
 
 /** The tab's address for a need. */
 export function advisorRoute(table: string, need: AdviceNeed): string {
-  return tablePage(table, ADVISOR_TAB, {
+  return tablePage(table, QUERY_TAB, {
+    mode: "fields",
     known: filtersText(need.known),
     order: need.order,
     desc: need.order && need.isDescending ? "1" : "",
@@ -79,24 +85,135 @@ export function adviceAddress(table: string, need: AdviceNeed): string {
   return `api/${DYNAMODB}/advice/${encodeURIComponent(table)}?${text}`;
 }
 
-/** The Items tab reading what a way reads. */
-export function wayRoute(table: string, way: AdvisedWay): string {
-  const { index, partition, op, sort, descending, where } = way.asked;
-  return itemsRoute(table, {
-    index,
-    partition,
-    op,
-    sort,
-    isDescending: descending,
-    isSpread: false,
-    filters: filtersOf(where),
-  });
+/** What a way reads, as the Items tab asks it. */
+export function wayQuery({ asked }: AdvisedWay): ItemsQuery {
+  const { index, partition, op, sort, descending, where } = asked;
+  return { index, partition, op, sort, isDescending: descending, isSpread: false, filters: filtersOf(where) };
 }
 
-/** 'Get on the table', 'Query on by-status', 'Scan of the whole table'. */
-export function wayName(way: AdvisedWay): string {
-  if (way.kind === "scan") return "Scan of the whole table";
-  return `${way.kind === "get" ? "Get" : "Query"} on ${way.index || "the table"}`;
+/** The Items tab reading what a way reads. */
+export function wayRoute(table: string, way: AdvisedWay): string {
+  return itemsRoute(table, wayQuery(way));
+}
+
+/** A field to pick: one of the table's attributes, whether a key goes by it, and a value it has ('' for none to show). */
+export interface FieldChoice {
+  name: string;
+  isKey: boolean;
+  example: string;
+}
+
+const EXAMPLE_TYPES = new Set(["S", "N"]);
+const LONGEST_EXAMPLE = 48;
+
+/** A value of the attribute in the items read that can be typed as it is; '' without one. */
+function exampleOf(name: string, seen: ItemsPage | null): string {
+  const cells = (seen?.rows ?? []).map((row) => row.cells[name]);
+  const cell = cells.find((each) => each && EXAMPLE_TYPES.has(each.type) && each.text.length <= LONGEST_EXAMPLE);
+  return cell && cell.text !== '""' ? cell.text : "";
+}
+
+/** The fields to pick from: what the keys go by, then what a few of the table's items have. */
+export function fieldChoices(paths: AccessPath[], seen: ItemsPage | null): FieldChoice[] {
+  const keys = new Set(paths.flatMap((path) => [path.partition_key, path.sort_key]).filter(Boolean));
+  const names = new Set([...keys, ...(seen?.columns ?? [])]);
+  return [...names].map((name) => ({ name, isKey: keys.has(name), example: exampleOf(name, seen) }));
+}
+
+/** The address of a few items from across the table, which the fields to pick are read from. */
+export const SEEN_QUERY: ItemsQuery = { ...NO_QUERY, isSpread: true };
+
+const EXAMPLE_COUNT = "20";
+const FEW_LETTERS = 24;
+const SAYS_SOMETHING = /[a-z]/i;
+
+/** Needs worth trying, with real values: one for each key, then one on a field no key goes by. */
+export function exampleNeeds(paths: AccessPath[], fields: FieldChoice[]): AdviceNeed[] {
+  const exampleFor = new Map(fields.map((field) => [field.name, field.example]));
+  const isEqual = (attribute: string) => [{ attribute, op: "=", value: exampleFor.get(attribute) ?? "" }];
+  const byKey = [...paths]
+    .sort((one, other) => Number(!one.index) - Number(!other.index))
+    .map((path) => ({
+      known: isEqual(path.partition_key),
+      order: path.index ? path.sort_key : "",
+      isDescending: Boolean(path.index && path.sort_key),
+      count: path.index && path.sort_key ? EXAMPLE_COUNT : "",
+    }));
+  const other = fields.find(
+    (field) => !field.isKey && SAYS_SOMETHING.test(field.example) && field.example.length <= FEW_LETTERS,
+  );
+  const without = other ? [{ known: isEqual(other.name), order: "", isDescending: false, count: "" }] : [];
+  return [...byKey.slice(0, 2), ...without].filter((need) => !whyNoAdvice(need));
+}
+
+/** A need in words: '20 items where status is failed, by created, highest or newest first'. */
+export function needWords(need: AdviceNeed): string {
+  const { known, order, isDescending, count } = finishedNeed(need);
+  const conditions = known.map(({ attribute, op, value }) =>
+    [attribute, FILTER_OPERATORS[op] ?? op, takesValue(op) ? value : ""].filter(Boolean).join(" "),
+  );
+  const many = count ? `${count} item${count === "1" ? "" : "s"}` : "All items";
+  const ordered = order ? `, by ${order}, ${isDescending ? "highest or newest" : "lowest"} first` : "";
+  return `${many} where ${conditions.join(" and ")}${ordered}`;
+}
+
+/** How many items the way stops at: DynamoDB can only when they come in order and nothing is left out after the read. */
+function stopsAt(way: AdvisedWay, need: AdviceNeed): number {
+  const isExact = way.kind === "query" && way.is_ordered && !way.filters.length && !way.in_code.length;
+  return isExact ? Number(need.count) || 0 : 0;
+}
+
+/** A way as one read of a query; `unitPrice` is null on provisioned capacity. */
+function stepOf(way: AdvisedWay, advice: AdvicePage, table: string, need: AdviceNeed, unitPrice: number | null) {
+  const tried = way.measured ?? { items: 0, scanned: 0, read_units: 0, is_partial: false };
+  const wholeUnits = way.kind === "scan" && tried.is_partial ? advice.scan_units : null;
+  const step: QueryStep = {
+    read: 0,
+    why: "",
+    operation: way.kind,
+    table,
+    index: way.index,
+    by: way.keys.join(" and "),
+    filter: way.filters.join(" and "),
+    attributes: "",
+    limit: stopsAt(way, need),
+    descending: way.asked.descending,
+    found: tried.items,
+    examined: tried.scanned,
+    read_units: tried.read_units,
+    is_partial: tried.is_partial,
+    whole_units: wholeUnits,
+    cost: unitPrice === null ? null : (wholeUnits ?? tried.read_units) * unitPrice,
+    notes: [],
+    snippets: way.snippets,
+  };
+  return step;
+}
+
+/** The best way as a query like the ones the agent writes, so both are read the same way. */
+export function adviceDraft(
+  advice: AdvicePage,
+  table: string,
+  need: AdviceNeed,
+  unitPrice: number | null,
+): QueryDraft | null {
+  const [best] = advice.ways;
+  if (!best) return null;
+  return {
+    title: advice.verdict.headline,
+    summary: advice.verdict.detail,
+    steps: [stepOf(best, advice, table, need, unitPrice)],
+    program: "",
+    problems: [],
+    changes: [],
+    cautions: [...best.notes, ...(advice.no_index ? [advice.no_index] : [])],
+    index: advice.index,
+  };
+}
+
+/** Whether the index is the answer, rather than the read shown until it's there. */
+export function needsIndex(advice: AdvicePage): boolean {
+  return advice.ways[0]?.kind === "scan" && advice.verdict.tone === "warn" && advice.index !== null;
 }
 
 /** What trying a way took: 'read 15 items to find 3', 'more than 1,000 items read'. */

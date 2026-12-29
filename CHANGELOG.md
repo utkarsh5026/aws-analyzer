@@ -21,6 +21,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 📊 **Browser: one Query tab for DynamoDB** ([#604](https://github.com/utkarsh5026/aws-analyzer/pull/604))
+  - The *Query writer* and *Query advisor* tabs are now one, *Query*: ask in words, pick fields, or check a query. Every way gives the same answer, and old links still open it.
+  - *Pick fields* reads as a sentence and offers the table's own fields, with examples to click. It needs no model.
+  - An index it suggests no longer sorts by a field that its items don't have.
 - 📊 **Browser: DynamoDB items show what their payloads hold** ([#602](https://github.com/utkarsh5026/aws-analyzer/pull/602))
   - JSON, YAML, XML, CSV, tracebacks, pictures and tokens are recognised and laid out to read, compressed ones too. An open item takes most of the page.
   - Click a value for the Python that reaches it, compare two items, and search inside every payload read.

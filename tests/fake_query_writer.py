@@ -1,5 +1,5 @@
 """
-A stand-in for the model behind the page's Query writer, on demo.py's orders table: `next_step(messages)` is what a
+A stand-in for the model behind the page's Query tab, on demo.py's orders table: `next_step(messages)` is what a
 model would do next, tool calls or words, worked out from what it was asked and what its tools have answered so far.
 Its reads are real (moto answers them), so what the page shows is what the tools measured. It knows a handful of
 requests: a query by status, one that needs a program, a cheaper one, a pasted query to check, and why.

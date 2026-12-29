@@ -2,12 +2,13 @@
  * A DynamoDB table's own page (`#/dynamodb/@table/orders`): Overview, from the table read once (GET
  * /api/dynamodb/tables/<table>, server/ddb_pages.py), which reads none of its items; Items, the table's data, asked for
  * by key, from the start or spread across it, and counted; Schema, what a sample of its items looks like, each value
- * counted and the largest found (SchemaTab); Query advisor, how a program should ask for what it needs (AdvisorTab); and PartiQL, a SELECT (SqlTab). It's all DynamoDB has here besides the
- * list it's opened from (TableList). The Query writer (WriterTab) turns plain words into a query, with the agent.
+ * counted and the largest found (SchemaTab); Query, the query that gets what a program needs, asked for in words or by
+ * its fields (QueryTab); and PartiQL, a SELECT (SqlTab). It's all DynamoDB has here besides the list it's opened from
+ * (TableList).
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Braces, LayoutDashboard, RotateCw, Route as RouteIcon, Rows3, SquarePen, SquareTerminal } from "lucide-preact";
+import { Braces, LayoutDashboard, RotateCw, Rows3, SquarePen, SquareTerminal } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { TablePage as Page } from "../../api/dynamodb";
 import type { Service } from "../../api/types";
@@ -18,12 +19,12 @@ import { askedDays } from "../../lib/dayWindow";
 import type { Route } from "../../lib/route";
 import { parseRoute } from "../../lib/route";
 import {
-  ADVISOR_TAB,
   DAY_LIMITS,
   DYNAMODB,
   ITEMS_TAB,
   OVERVIEW_TAB,
   PARTIQL_TAB,
+  QUERY_TAB,
   SCHEMA_TAB,
   TABLE_TABS,
   type TableTab,
@@ -31,7 +32,6 @@ import {
   tablePage,
   tablePageForAction,
   tableTabOf,
-  WRITER_TAB,
 } from "../../lib/tablePage";
 import { ServiceIcon } from "../bits";
 import { DaysPicker, PastDays } from "../DaysPicker";
@@ -44,18 +44,16 @@ import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { WatchPageButton } from "../watch/WatchButton";
-import { AdvisorTab } from "./AdvisorTab";
 import { ItemsTab } from "./ItemsTab";
 import { OverviewTab } from "./OverviewTab";
+import { QueryTab } from "./QueryTab";
 import { SchemaTab } from "./SchemaTab";
 import { SqlTab } from "./SqlTab";
-import { WriterTab } from "./WriterTab";
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
   [ITEMS_TAB]: Rows3,
-  [WRITER_TAB]: SquarePen,
-  [ADVISOR_TAB]: RouteIcon,
+  [QUERY_TAB]: SquarePen,
   [SCHEMA_TAB]: Braces,
   [PARTIQL_TAB]: SquareTerminal,
 };
@@ -186,8 +184,7 @@ export function TablePage({ service, route }: { service: Service; route: Route }
         ) : null}
         {page && isOverview ? <OverviewTab page={page} offered={actions.offered} /> : null}
         {page && tab.key === ITEMS_TAB ? <ItemsTab page={page} route={route} /> : null}
-        {page && tab.key === WRITER_TAB ? <WriterTab page={page} route={route} /> : null}
-        {page && tab.key === ADVISOR_TAB ? <AdvisorTab page={page} route={route} /> : null}
+        {page && tab.key === QUERY_TAB ? <QueryTab page={page} route={route} /> : null}
         {page && tab.key === SCHEMA_TAB ? (
           <SchemaTab table={page.table} route={route} offered={actions.offered} />
         ) : null}

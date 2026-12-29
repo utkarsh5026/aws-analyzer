@@ -2210,22 +2210,25 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   own and breaks the page. **Another format** is a kind in `types.ts`, its reader, its place in `detect.ts` and its
   colour in `ui/payload/Kind.tsx`. `ui/payload/` draws them (`PayloadBox.tsx`, `Tree.tsx`, `RowsTable.tsx`), and
   `ui/dynamodb/ItemsView.tsx` is the list and the open item (`ItemsGrid`, `ItemsList`, `ItemReader`), shared by the
-  Items, PartiQL and Query writer tabs: keep it to one row of tools, the rest under `ui/MoreMenu.tsx`'s three dots. the Schema tab is
+  Items, PartiQL and Query tabs: keep it to one row of tools, the rest under `ui/MoreMenu.tsx`'s three dots. the Schema tab is
   `ddb_schema.py`: `GET /api/dynamodb/schema/<table>?n=` (`SchemaPage`: one `sample()`, then the pure
   `dynamodb/shapes.py`'s `table_shape`: `item_kinds` tells items apart by the words in their keys' shapes, each
   `SchemaAttribute` counted `by_kind` with its commonest values, `schema_verdict`), drawn by `SchemaTab.tsx`,
-  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. The Query advisor tab is
-  `ddb_advice.py`: `GET /api/dynamodb/advice/<table>?known=[[attribute, op, value]]&order=&descending=&count=`
+  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. **The Query tab is the one place that
+  answers "how do I get these items?"** (`QueryTab.tsx`; the old `tab=writer` and `tab=advisor` open it), asked in words
+  or with a query to check (`WordsSide.tsx`) or by picking fields (`FieldsSide.tsx`), `mode=` in the address
+  (`askModeOf`), and answered by the same `QueryCard.tsx` each way: another way to ask makes a `QueryDraft` too, never a
+  layout of its own. Picking fields needs no model: it's `ddb_advice.py`: `GET /api/dynamodb/advice/<table>?known=[[attribute, op, value]]&order=&descending=&count=`
   (`AdvicePage`) over the pure `dynamodb/advisor.py` (`ways_to_ask`: what each key can answer and why the others can't;
-  `design_index`, from a small sample; `advice_verdict`), each likely way tried with a capped Query so its cost is
-  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. The Query writer tab (and
-  the Overview's box, `AskForQuery.tsx`) is an agent of its own per table, on the main agent's model: `ddb_writer.py`'s
+  `design_index`, from a small sample; `advice_verdict`), each likely way (or the Scan) tried, capped, so its cost is
+  measured; pure side `lib/queryAdvisor.ts` (`adviceDraft`, the answer as a `QueryDraft`; `fieldChoices`, from a spread
+  read of 50 items). Asking in words (and the Overview's box, `AskForQuery.tsx`) is an agent of its own per table, on the main agent's model: `ddb_writer.py`'s
   `TableWriters` (routes in `ddb_writer_routes.py`: `GET` / `POST /api/dynamodb/writer/<table>`, `.../new`, `.../rows?read=`)
   over `agent/query_writer.py`'s `QueryWriter` and `toolkits/query_tools.py`'s `QueryWriterToolkit` (not in `TOOLKITS`;
   `try_query` runs a `NativeRead`, `show_query` takes only reads it tried). The pure `dynamodb/native.py` checks a read
   before it's sent (`read_problems`) and writes its code (`native_snippets`), so the code shown is the read tried. The
-  model never gets an item, and an attribute's values only with the request's `shares_values`. Drawn by `WriterTab.tsx`,
-  `WriterBox.tsx` and `QueryCard.tsx` on `useWriter.ts`, pure side `lib/queryWriter.ts`; `tests/fake_query_writer.py`
+  model never gets an item, and an attribute's values only with the request's `shares_values`. Drawn by `WordsSide.tsx` and
+  `WriterBox.tsx` on `useWriter.ts`, pure side `lib/queryWriter.ts`; `tests/fake_query_writer.py`
   scripts it for the demo and the tests. A read as code is the pure
   `dynamodb/snippets.py` (`read_snippets`, `get_snippets`: Python, AWS CLI, JavaScript, written from the boto3
   conditions the read ran with, so the code can't ask for something else), on `ItemsPage`, `OneItem` and each way, drawn

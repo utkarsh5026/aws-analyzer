@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { AdvicePage, AdvisedWay, IndexIdea } from "../api/dynamodb";
+import type { AccessPath, AdvicePage, AdvisedWay, IndexIdea, ItemsPage } from "../api/dynamodb";
 import {
   type AdviceNeed,
   adviceAddress,
+  adviceDraft,
   advisorRoute,
   comparedWords,
+  exampleNeeds,
+  fieldChoices,
   finishedNeed,
   indexCostWords,
   needOf,
+  needsIndex,
+  needWords,
   triedWords,
-  wayName,
   wayRoute,
   whyNoAdvice,
 } from "./queryAdvisor";
@@ -65,9 +69,7 @@ describe("what a way takes", () => {
     expect(args).toMatchObject({ index: "by-status", pk: "paid", desc: "1" });
   });
 
-  it("is named and said in words", () => {
-    expect(wayName(WAY)).toBe("Query on by-status");
-    expect(wayName({ ...WAY, kind: "get", index: "" })).toBe("Get on the table");
+  it("is said in words", () => {
     expect(triedWords(WAY)).toBe("20 items read, all of them wanted");
     expect(triedWords({ ...WAY, measured: { items: 0, scanned: 1, read_units: 1, is_partial: false } })).toBe(
       "1 item read to find 0",
@@ -89,5 +91,86 @@ describe("what a way takes", () => {
     expect(indexCostWords(idea)).toContain("and under $0.01 once to build it.");
     expect(indexCostWords({ ...idea, storage_monthly: 0, writes_monthly: 0 })).toMatch(/^Under \$0.01 a month/);
     expect(indexCostWords({ ...idea, writes_monthly: null, build_cost: 0 })).toContain("without its writes");
+  });
+});
+
+describe("the fields to pick from", () => {
+  const paths = [
+    { index: "", partition_key: "pk", sort_key: "sk" },
+    { index: "by-status", partition_key: "status", sort_key: "created" },
+  ] as AccessPath[];
+  const cell = (type: string, text: string) => ({ type, text });
+  const seen = {
+    columns: ["pk", "sk", "address", "email"],
+    rows: [
+      { cells: { pk: cell("S", "USER#1"), address: cell("M", "{}") } },
+      { cells: { status: cell("S", "paid"), email: cell("S", "a@x.com") } },
+    ],
+  } as unknown as ItemsPage;
+
+  it("are the keys' first, each with a value it has that can be typed", () => {
+    expect(fieldChoices(paths, seen)).toEqual([
+      { name: "pk", isKey: true, example: "USER#1" },
+      { name: "sk", isKey: true, example: "" },
+      { name: "status", isKey: true, example: "paid" },
+      { name: "created", isKey: true, example: "" },
+      { name: "address", isKey: false, example: "" },
+      { name: "email", isKey: false, example: "a@x.com" },
+    ]);
+  });
+
+  it("are the keys' alone before any item is read", () => {
+    expect(fieldChoices(paths, null).map((field) => field.name)).toEqual(["pk", "sk", "status", "created"]);
+    expect(exampleNeeds(paths, fieldChoices(paths, null))).toEqual([]);
+  });
+
+  it("make examples with real values: by an index, by the table's key, and by no key", () => {
+    expect(exampleNeeds(paths, fieldChoices(paths, seen)).map(needWords)).toEqual([
+      "20 items where status is paid, by created, highest or newest first",
+      "All items where pk is USER#1",
+      "All items where email is a@x.com",
+    ]);
+  });
+});
+
+describe("the answer as a query", () => {
+  const advice = {
+    verdict: { headline: "Query the index by-status", detail: "It reads only those.", tone: "ok" },
+    ways: [WAY],
+    index: null,
+    no_index: "",
+    scan_units: 6000,
+  } as unknown as AdvicePage;
+
+  it("has the best way's numbers, what it stops at and its price", () => {
+    const draft = adviceDraft(advice, "orders", NEED, 0.001);
+    expect(draft).toMatchObject({ title: "Query the index by-status", cautions: [] });
+    expect(draft?.steps).toMatchObject([
+      {
+        operation: "query",
+        index: "by-status",
+        by: "status is paid",
+        limit: 20,
+        found: 20,
+        read_units: 2,
+        cost: 0.002,
+      },
+    ]);
+    expect(adviceDraft(advice, "orders", NEED, null)?.steps[0]?.cost).toBeNull();
+    expect(adviceDraft({ ...advice, ways: [] }, "orders", NEED, null)).toBeNull();
+  });
+
+  it("doesn't stop early when items are left out after they're read", () => {
+    const filtered = { ...WAY, filters: ["total > 3"] };
+    expect(adviceDraft({ ...advice, ways: [filtered] }, "orders", NEED, 1)?.steps[0]?.limit).toBe(0);
+  });
+
+  it("prices a scan it only started as the whole table, and leads with the index that saves it", () => {
+    const measured = { items: 1, scanned: 900, read_units: 128, is_partial: true };
+    const scan = { ...WAY, kind: "scan", index: "", keys: [], filters: ["status is paid"], measured };
+    const warned = { ...advice, ways: [scan], index: {} as IndexIdea, verdict: { ...advice.verdict, tone: "warn" } };
+    expect(adviceDraft(warned, "orders", NEED, 0.001)?.steps[0]).toMatchObject({ whole_units: 6000, cost: 6 });
+    expect(needsIndex(warned)).toBe(true);
+    expect(needsIndex(advice)).toBe(false);
   });
 });

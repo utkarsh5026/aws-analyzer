@@ -1,12 +1,12 @@
 /**
  * The Overview's box for a query in plain words: what's typed, or one of the requests worked out from the table's keys,
- * opens the Query writer's tab, which asks it there. A query that doesn't work goes to the tab's check side.
+ * opens the Query tab, which asks it there. Fields to pick and a query that doesn't work go to the tab's other sides.
  */
 
-import { ArrowUp, Bug } from "lucide-preact";
+import { ArrowUp, Bug, ListFilter } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { TablePage } from "../../api/dynamodb";
-import { CHECK_MODE, startersFor, writerRoute } from "../../lib/queryWriter";
+import { CHECK_MODE, FIELDS_MODE, startersFor, writerRoute } from "../../lib/queryWriter";
 import { Icon } from "../Icon";
 import { CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD } from "../look";
 import { SEND } from "./WriterBox";
@@ -21,6 +21,7 @@ const INPUT = [
   "tw:flex-1 tw:min-w-0 tw:border-0 tw:bg-transparent tw:text-ink tw:text-[.95rem] tw:[font-family:inherit]",
   "tw:focus:[outline:none] tw:placeholder:text-muted",
 ].join(" ");
+const LINK = "tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[.84rem] tw:font-medium";
 
 export function AskForQuery({ page }: { page: TablePage }) {
   const { name } = page.table;
@@ -65,13 +66,16 @@ export function AskForQuery({ page }: { page: TablePage }) {
                 {starter}
               </button>
             ))}
-          <a
-            class="aa-qw-check tw:ml-auto tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[.84rem] tw:font-medium"
-            href={writerRoute(name, CHECK_MODE)}
-          >
-            <Icon of={Bug} size={14} />
-            Check a query of mine
-          </a>
+          <span class="tw:ml-auto tw:flex tw:gap-4">
+            <a class={`aa-qw-pick ${LINK}`} href={writerRoute(name, FIELDS_MODE)}>
+              <Icon of={ListFilter} size={14} />
+              Pick fields instead
+            </a>
+            <a class={`aa-qw-check ${LINK}`} href={writerRoute(name, CHECK_MODE)}>
+              <Icon of={Bug} size={14} />
+              Check a query of mine
+            </a>
+          </span>
         </div>
       </form>
     </section>

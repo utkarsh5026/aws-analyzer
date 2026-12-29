@@ -1,0 +1,1 @@
+import{Ul as e}from"./Said-CX7WRWsx.js";import{S as t,h as n,t as r}from"./jsxRuntime-BJSSNVJ4.js";t();function i({role:t}){return t?r(`a`,{href:e(t.split(`/`).at(-1)??t),children:r(`code`,{children:t})}):r(n,{children:`none`})}export{i as t};

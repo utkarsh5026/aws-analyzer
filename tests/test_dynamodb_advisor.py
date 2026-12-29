@@ -185,6 +185,8 @@ def test_the_way_that_reads_the_least_comes_first(client):
 def test_a_need_with_no_key_gets_a_scan_and_an_index(client):
     advice = _advice(client, "orders", [["customer", "=", "C7"]], order="created", descending=True)
     [scan] = advice["ways"]
+    assert scan["measured"]["items"] == 1 and scan["measured"]["scanned"] > 1 and not scan["measured"]["is_partial"]
+    assert scan["notes"] == ["They don't come back in created order: sort them in your code."]
     assert scan["kind"] == "scan" and [i["customer"] for i in _run_python(_code(scan["snippets"], "python"))] == ["C7"]
     idea = advice["index"]
     assert (idea["name"], idea["partition_key"], idea["sort_key"], idea["sort_type"]) == (
@@ -274,6 +276,14 @@ def test_an_index_never_sorts_by_what_should_be_missing():
     items = [{"pk": str(at), "sk": "s", "mail": "a", "gone": "x"} for at in range(30)]
     need = _need(("mail", "=", "a"), ("gone", "not_exists"), order_by="gone")
     assert design_index(_table(), need, items, DYNAMODB_PRICES)[0].sort_key == ""
+
+
+def test_an_index_never_sorts_by_what_its_items_dont_have():
+    profiles = [{"pk": str(at), "sk": "PROFILE", "mail": f"{at}@x"} for at in range(10)]
+    orders = [{"pk": str(at), "sk": f"ORDER#{at}", "created": "2026-01-01"} for at in range(90)]
+    need = _need(("mail", "=", "1@x"), order_by="created")
+    idea, _ = design_index(_table(item_count=100, size_bytes=1000), need, profiles + orders, DYNAMODB_PRICES)
+    assert (idea.partition_key, idea.sort_key, idea.items) == ("mail", "", 10)
 
 
 def test_a_size_of_zero_isnt_a_free_scan():

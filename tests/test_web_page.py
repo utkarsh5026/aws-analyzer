@@ -5939,30 +5939,49 @@ def test_the_code_that_reads_the_same_items_is_there_to_copy(page, served):
     expect(item).to_contain_text("GetCommand")
 
 
-def test_the_query_advisor_finds_the_way_that_reads_the_least(page, served):
-    _open(page, served, "#/dynamodb/@table/orders?tab=advisor")
-    ask = page.get_by_role("button", name="Find the best way")
+def test_a_query_asked_by_picking_fields(page, served):
+    _open(page, served, "#/dynamodb/@table/orders")
+    page.get_by_role("link", name="Pick fields instead").click()
+    ask = page.get_by_role("button", name="Get the query")
     expect(ask).to_be_disabled()
-    page.get_by_label("Attribute to ask by").fill("status")
-    page.get_by_label("Value to ask by").fill("failed")
+    page.get_by_role("button", name="Add status", exact=True).click()
+    value = page.get_by_label("Value to ask by")
+    expect(value).to_be_focused()
+    page.keyboard.type("failed")
     page.get_by_label("Attribute to order by").fill("created")
     page.get_by_label("Which end comes first").select_option("1")
     page.get_by_label("How many items").fill("5")
     page.keyboard.press("Enter")
-    expect(page.locator(".aa-ov-verdict")).to_contain_text("Query the index by-status")
-    expect(page.locator(".aa-ddb-tried")).to_have_text("5 items read, all of them wanted")
-    expect(page.locator(".aa-ddb-others")).to_contain_text("it needs an exact pk, which you don't have")
+    card = page.locator(".aa-qw-card")
+    expect(card).to_contain_text("Query the index by-status")
+    expect(card).to_contain_text("Tried: 5 items, 1 read unit")
+    expect(card.locator("pre").first).to_contain_text("KeyConditionExpression")
+    expect(card.locator(".aa-ddb-others")).to_contain_text("it needs an exact pk, which you don't have")
+    card.get_by_role("button", name="See what it finds").click()
+    expect(card.locator(".aa-ddb-row")).to_have_count(5)
     page.reload()
-    expect(page.get_by_label("Value to ask by")).to_have_value("failed")
-    page.get_by_role("link", name="See these items").first.click()
-    expect(page.get_by_label("Which key to ask by")).to_have_value("by-status")
-    expect(page.locator(".aa-ddb-row").first).to_contain_text("failed")
+    expect(value).to_have_value("failed")
+    page.get_by_role("button", name="Go on in words").click()
+    expect(page.get_by_label("What you want")).to_have_value(
+        "5 items where status is failed, by created, highest or newest first. ")
+    page.get_by_role("button", name="Pick fields").click()
+    expect(value).to_have_value("failed")
 
 
-def test_the_query_advisor_designs_the_index_that_is_missing(page, served):
+def test_an_example_to_pick_is_asked_with_a_click(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=query&mode=fields")
+    page.locator(".aa-qf-examples button", has_text="20 items where status is").click()
+    expect(page.locator(".aa-qw-card")).to_contain_text("Query the index by-status")
+
+
+def test_the_query_tab_designs_the_index_that_is_missing(page, served):
     _open(page, served, "#/dynamodb/@table/orders?tab=advisor&known=%5B%5B%22email%22%2C%22%3D%22%2C%22user1%40example.com%22%5D%5D")
-    expect(page.locator(".aa-ov-verdict")).to_contain_text("No key fits")
-    index = page.get_by_label("An index on email")
+    card = page.locator(".aa-qw-card")
+    expect(card).to_contain_text("No key fits")
+    expect(card).to_contain_text("1 of 408 items")
+    index = card.get_by_label("An index on email would make it cheaper")
+    expect(index.locator("pre").first).to_be_hidden()
+    index.locator("summary").click()
     expect(index).to_contain_text("aws dynamodb update-table \\ --table-name orders")
     expect(index).to_contain_text("by-email")
     page.get_by_label("Value to ask by").fill("")

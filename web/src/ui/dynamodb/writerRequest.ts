@@ -1,24 +1,31 @@
 /**
- * A request typed on a table's Overview, waiting for the Query writer's tab to open and ask it: kept here rather than in
+ * A request typed on a table's Overview, waiting for the Query tab to open and ask it: kept here rather than in
  * the address, so a reload doesn't ask (and pay for) it again. And, per table, whether the
  * model may see an attribute's values, which stays off until it's ticked.
  */
 
 import type { WriterRequest } from "../../api/queryWriter";
 
-let waiting: { table: string; request: WriterRequest } | null = null;
+/** A request left for a table's tab; with `isDraft` it's only put in the box, for the user to finish and send. */
+interface Left {
+  table: string;
+  request: WriterRequest;
+  isDraft: boolean;
+}
+
+let waiting: Left | null = null;
 
 /** Leaves a request for the table's tab. */
-export function leaveRequest(table: string, request: WriterRequest): void {
-  waiting = { table, request };
+export function leaveRequest(table: string, request: WriterRequest, isDraft = false): void {
+  waiting = { table, request, isDraft };
 }
 
 /** The request left for a table, once. */
-export function takeRequest(table: string): WriterRequest | null {
+export function takeRequest(table: string): Left | null {
   if (waiting?.table !== table) return null;
-  const { request } = waiting;
+  const left = waiting;
   waiting = null;
-  return request;
+  return left;
 }
 
 function sharesKey(table: string): string {

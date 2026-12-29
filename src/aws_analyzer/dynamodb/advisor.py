@@ -283,14 +283,17 @@ def _sort_choice(need: Need, partition: str) -> list[str]:
 
 def _index_keys(info: TableInfo, need: Need, items: list[dict[str, Any]]) -> tuple[str, str]:
     """
-    The partition and sort key ('' for none) of the index that would answer it; ('', '') when none can.
+    The partition and sort key ('' for none) of the index that would answer it; ('', '') when none can. It never sorts
+    by an attribute that no sampled item with the partition key has: such an index would hold nothing.
     """
     exact = [each.attribute for each in need.known if each.op == EQUALS]
     usable = [name for name in exact if _seen(info, items, name).type]
     if not usable:
         return "", ""
     partition = max(usable, key=lambda name: _seen(info, items, name).values)
-    sorts = [name for name in _sort_choice(need, partition) if _seen(info, items, name).type]
+    held = [item for item in items if partition in item]
+    choices = [(name, _seen(info, held, name)) for name in _sort_choice(need, partition)]
+    sorts = [name for name, seen in choices if seen.type and (seen.items or not held)]
     return partition, sorts[0] if sorts else ""
 
 

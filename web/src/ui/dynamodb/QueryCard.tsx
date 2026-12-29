@@ -1,20 +1,14 @@
 /**
- * A query the Query writer made: what it gets, what was wrong with the one it replaces, its numbers, each of its reads
- * (what it asks by key, what it filters after, its code, and what it finds, read when asked), the program that puts
- * several together, what to know before using it, and the index that would make it cheaper.
+ * A query, however it was asked for on the Query tab: what it gets, what was wrong with the one it replaces, its numbers,
+ * each of its reads (what it asks by key, what it filters after, its code, and what it finds, read when asked), the
+ * program that puts several together, what to know before using it, and the index that would make it cheaper.
  */
 
 import { ArrowRight, Code, Filter, KeyRound, Rows3, ScanLine } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import type { IndexIdea, ItemsPage } from "../../api/dynamodb";
-import {
-  type QueryDraft,
-  type QueryProblem,
-  type QueryStep,
-  type WriterTurn,
-  writerRowsAddress,
-} from "../../api/queryWriter";
+import type { IndexIdea, ItemsPage, Snippet } from "../../api/dynamodb";
+import type { QueryDraft, QueryProblem, QueryStep, WriterTurn } from "../../api/queryWriter";
 import { countWords } from "../../lib/apiPage";
 import { humanSize } from "../../lib/progress";
 import { indexCostWords } from "../../lib/queryAdvisor";
@@ -48,7 +42,7 @@ const ASKS = [
   "tw:[&_code]:[overflow-wrap:anywhere]",
 ].join(" ");
 
-function Part({ title, children }: { title: string; children: ComponentChildren }) {
+export function Part({ title, children }: { title: string; children: ComponentChildren }) {
   return (
     <section aria-label={title}>
       <h3 class={PART_HEAD}>{title}</h3>
@@ -137,13 +131,27 @@ function keysOfRow(pages: ItemsPage[]): string[] {
   return key ? Object.keys(JSON.parse(key) as Record<string, unknown>) : [];
 }
 
+/** Where what a read finds is, `start` being the page before's `next`. */
+export type RowsAddress = (step: QueryStep, start?: string) => string;
+
+/** A page of items without the ones past what the read stops at. */
+function upTo(limit: number, page: ItemsPage): ItemsPage {
+  return limit && page.rows.length >= limit ? { ...page, rows: page.rows.slice(0, limit), next: "" } : page;
+}
+
+interface RowsProps {
+  step: QueryStep;
+  rowsAddress: RowsAddress;
+  ttlAttribute: string;
+}
+
 /** What a read finds, a page at a time, read by the server for this page only. */
-function Rows({ table, step, ttlAttribute }: { table: string; step: QueryStep; ttlAttribute: string }) {
+function Rows({ step, rowsAddress, ttlAttribute }: RowsProps) {
   const [open, setOpen] = useState("");
-  const address = writerRowsAddress(table, step.read);
+  const address = rowsAddress(step);
   const first = useRead<ItemsPage>(address);
-  const more = useMore((start) => writerRowsAddress(table, step.read, start), address, first.data);
-  const pages = first.data ? [first.data, ...more.pages] : [];
+  const more = useMore((start) => rowsAddress(step, start), address, first.data);
+  const pages = first.data ? [upTo(step.limit, first.data), ...more.pages] : [];
   if (first.error) return <Trouble>{first.error}</Trouble>;
   if (!first.data) return <Waiting service="dynamodb">Asking DynamoDB…</Waiting>;
   return (
@@ -211,15 +219,12 @@ function Asks({ step }: { step: QueryStep }) {
   );
 }
 
-interface StepProps {
-  table: string;
-  step: QueryStep;
+interface StepProps extends RowsProps {
   /** Its place among several reads, whose code is folded under the program's, 0 when it's the only one. */
   place: number;
-  ttlAttribute: string;
 }
 
-function Step({ table, step, place, ttlAttribute }: StepProps) {
+function Step({ step, place, rowsAddress, ttlAttribute }: StepProps) {
   const [isShown, setShown] = useState(false);
   const [isCoded, setCoded] = useState(false);
   return (
@@ -252,15 +257,25 @@ function Step({ table, step, place, ttlAttribute }: StepProps) {
         ) : null}
         <span class={`${QUIET} tw:[&]:text-[.78rem]`}>{`Tried: ${triedWords(step)}`}</span>
       </div>
-      {isShown ? <Rows table={table} step={step} ttlAttribute={ttlAttribute} /> : null}
+      {isShown ? <Rows step={step} rowsAddress={rowsAddress} ttlAttribute={ttlAttribute} /> : null}
     </section>
   );
 }
 
-function IndexOffer({ idea }: { idea: IndexIdea }) {
+interface IndexOfferProps {
+  idea: IndexIdea;
+  /** The query to ask once it's there, none when it isn't known. */
+  snippets: Snippet[];
+  isAnswer: boolean;
+}
+
+/** The index that would help, open when it's the answer, else folded: the query above works without it. */
+function IndexOffer({ idea, snippets, isAnswer }: IndexOfferProps) {
   const keys = idea.sort_key ? `${idea.partition_key}, then by ${idea.sort_key}` : idea.partition_key;
+  const title = isAnswer ? `Add an index on ${keys}` : `An index on ${keys} would make it cheaper`;
   return (
-    <Part title={`An index on ${keys} would make it cheaper`}>
+    <details class="aa-qw-index" aria-label={title} open={isAnswer}>
+      <summary class="tw:mb-1.5 tw:text-[.92rem] tw:font-semibold tw:cursor-pointer">{title}</summary>
       <div class="tw:flex tw:flex-col tw:gap-2.5">
         <p class="tw:m-0 tw:text-[.88rem]">
           <strong class="tw:font-semibold">{indexCostWords(idea)}</strong>
@@ -274,12 +289,26 @@ function IndexOffer({ idea }: { idea: IndexIdea }) {
           </ul>
         ) : null}
         <CodeCard code={idea.command} />
+        {snippets.length ? (
+          <>
+            <h4 class="tw:m-0 tw:text-[.86rem] tw:font-semibold">Then ask it like this</h4>
+            <CodeTabs snippets={snippets} />
+          </>
+        ) : null}
       </div>
-    </Part>
+    </details>
   );
 }
 
-function Versions({ versions, shown, onPick }: { versions: WriterTurn[]; shown: number; onPick: (n: number) => void }) {
+export function Versions({
+  versions,
+  shown,
+  onPick,
+}: {
+  versions: WriterTurn[];
+  shown: number;
+  onPick: (n: number) => void;
+}) {
   if (versions.length < 2) return null;
   return (
     <fieldset class={`aa-qw-versions ${SEG}`} aria-label="Versions">
@@ -299,31 +328,38 @@ function Versions({ versions, shown, onPick }: { versions: WriterTurn[]; shown: 
   );
 }
 
-interface QueryCardProps {
-  table: string;
-  ttlAttribute: string;
-  turn: WriterTurn;
-  versions: WriterTurn[];
-  onPick: (number: number) => void;
+interface QueryCardProps extends Omit<RowsProps, "step"> {
+  draft: QueryDraft;
+  /** Beside the title: the versions to pick from. */
+  aside?: ComponentChildren;
+  indexSnippets?: Snippet[];
+  /** Whether the index is what to do, so it comes before the read that does until then. */
+  leadsWithIndex?: boolean;
+  /** What follows, such as why the other keys don't fit. */
+  children?: ComponentChildren;
 }
 
-export function QueryCard({ table, ttlAttribute, turn, versions, onPick }: QueryCardProps) {
-  const { draft } = turn;
-  if (!draft) return null;
+export function QueryCard(props: QueryCardProps) {
+  const { draft, rowsAddress, ttlAttribute, aside, indexSnippets = [], leadsWithIndex = false, children } = props;
   const isSeveral = draft.steps.length > 1;
+  const index = draft.index ? (
+    <IndexOffer idea={draft.index} snippets={indexSnippets} isAnswer={leadsWithIndex} />
+  ) : null;
   return (
-    <article key={turn.number} class={CARD} aria-label={draft.title}>
+    <article class={CARD} aria-label={draft.title}>
       <header class="tw:flex tw:items-start tw:gap-3">
         <div class="tw:min-w-0">
           <h2 class="tw:m-0 tw:text-[1.12rem] tw:font-semibold tw:leading-snug">{draft.title}</h2>
           <p class="tw:mt-1 tw:mb-0 tw:text-muted tw:text-[.9rem] tw:leading-[1.5]">{draft.summary}</p>
         </div>
         <span class="tw:ml-auto" />
-        <Versions versions={versions} shown={turn.number} onPick={onPick} />
+        {aside}
       </header>
       <Problems problems={draft.problems} />
       <Lines title="What changed" lines={draft.changes} />
       <Numbers draft={draft} />
+      {leadsWithIndex ? index : null}
+      {leadsWithIndex ? <h3 class={`${PART_HEAD} tw:[&]:-mb-2`}>Until it's there</h3> : null}
       {draft.program ? (
         <Part title="The whole program">
           <CodeCard code={draft.program} language="python" />
@@ -331,10 +367,17 @@ export function QueryCard({ table, ttlAttribute, turn, versions, onPick }: Query
       ) : null}
       {isSeveral ? <h3 class={`${PART_HEAD} tw:[&]:-mb-2`}>The reads it makes</h3> : null}
       {draft.steps.map((step, at) => (
-        <Step key={step.read} table={table} step={step} place={isSeveral ? at + 1 : 0} ttlAttribute={ttlAttribute} />
+        <Step
+          key={step.read}
+          step={step}
+          place={isSeveral ? at + 1 : 0}
+          rowsAddress={rowsAddress}
+          ttlAttribute={ttlAttribute}
+        />
       ))}
       <Lines title="Before you use it" lines={draft.cautions} />
-      {draft.index ? <IndexOffer idea={draft.index} /> : null}
+      {leadsWithIndex ? null : index}
+      {children}
     </article>
   );
 }

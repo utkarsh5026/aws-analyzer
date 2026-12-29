@@ -1,11 +1,12 @@
 """
-The query advisor of a DynamoDB table's page (GET /api/dynamodb/advice/<table>?known=&order=&descending=&count=): what
+The best way to ask for some items, for the Pick fields side of a DynamoDB table's Query tab (GET /api/dynamodb/advice/<table>?known=&order=&descending=&count=): what
 the program knows about the items it wants, and the order it wants them in, answered by the pure dynamodb/advisor.py with
 the ways to ask, measured, and as code (dynamodb/snippets.py).
 
-It reads a little of the table, eventually consistent: each of the likeliest MOST_MEASURED ways is tried with the
-example values given, up to about 1 MB each, so what it says a way costs is what it did cost; and when no way is good
-enough, a sample of at most SAMPLED items says what an index on them would be like. `spent` is what that took.
+It reads a little of the table, eventually consistent: each of the likeliest MOST_MEASURED ways (a Scan, when no key
+fits) is tried with the example values given, up to about 1 MB each, so what it says a way costs is what it did cost;
+and when no way is good enough, a sample of at most SAMPLED items says what an index on them would be like. `spent` is
+what that took.
 """
 
 from __future__ import annotations
@@ -190,11 +191,15 @@ class _Advising:
 
     def scan(self) -> PageWay:
         """
-        Reading the whole table, for when no key fits.
+        Reading the whole table, for when no key fits: its start is read, so the page can say what the example finds.
         """
-        asked = _asked(self.info.name, self.need, None)
-        return PageWay(SCAN, "", [], [each.words() for each in self.need.known], [], not self.need.order_by, [], None,
-                       asked, _snippets(self.info, self.region, self.need, None, asked))
+        asked, need = _asked(self.info.name, self.need, None), self.need
+        page = self.core.scan(self.info.name, n=None, where=filter_of(asked.where), scan_limit=self._most_read())
+        self.spent += page.stats.read_units
+        measured = Measured(len(page.items), page.stats.scanned, page.stats.read_units, page.last_key is not None)
+        notes = [f"They don't come back in {need.order_by} order: sort them in your code."] if need.order_by else []
+        return PageWay(SCAN, "", [], [each.words() for each in need.known], [], not need.order_by, notes, measured,
+                       asked, _snippets(self.info, self.region, need, None, asked))
 
     def sample(self) -> list[dict[str, Any]]:
         """
