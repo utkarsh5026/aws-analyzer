@@ -6,7 +6,7 @@
  * the next. The arrow keys move and Esc closes.
  */
 
-import { Check, CornerDownRight, FileText, Palette, Plus, Search, Terminal } from "lucide-preact";
+import { Check, CornerDownRight, FileText, Plus, Search } from "lucide-preact";
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { readGoTo } from "../../lib/codeEditor";
@@ -64,7 +64,8 @@ const TAIL = `${QUIET} aa-goto-kind tw:ml-auto tw:flex-none`;
 const ADD = [
   "aa-goto-add tw:[li_>_&]:absolute tw:[li_>_&]:right-1.5 tw:[li_>_&]:top-0.5 tw:[li_>_&]:w-auto tw:[li_>_&]:h-5",
   "tw:[li_>_&]:px-2 tw:[li_>_&]:gap-0 tw:[li_>_&]:border tw:[li_>_&]:border-line-2 tw:[li_>_&]:bg-surface",
-  "tw:[li_>_&]:rounded-md tw:[li_>_&]:[font:.76rem_var(--sans)] tw:[li_>_&:hover]:border-accent",
+  "tw:[li_>_&]:rounded-sm tw:[li_>_&]:[font:.76rem_var(--sans)] tw:[li_>_&:hover]:border-accent",
+  "tw:opacity-0 tw:[li:hover_>_&]:opacity-100 tw:[li.aa-on_>_&]:opacity-100 tw:focus-visible:opacity-100",
 ].join(" ");
 const ADDED = [
   "aa-goto-added tw:absolute tw:right-3.5 tw:top-0.5 tw:text-ok tw:[font:.76rem_var(--sans)] tw:pointer-events-none",
@@ -116,13 +117,12 @@ function foundFiles(props: PaletteProps, names: ThingNames, text: string): Found
 function foundCommands(commands: EditorCommand[], text: string): Found {
   const themes: Item[] = EDITOR_THEMES.map(({ key, label }) => ({
     key: `theme-${key}`,
-    icon: Palette,
     label: `Color theme: ${label}`,
     tail: codeLook.value.theme === key ? "in use" : "",
     theme: key,
     run: () => setCodeLook({ theme: key }),
   }));
-  const named = commands.map(({ label, keys = "", run }) => ({ key: label, icon: Terminal, label, tail: keys, run }));
+  const named = commands.map(({ label, keys = "", run }) => ({ key: label, label, tail: keys, run }));
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const items = [...named, ...themes].filter(({ label }) => words.every((word) => label.toLowerCase().includes(word)));
   return { items, none: "No command is called that.", help: COMMAND_KEYS };
@@ -165,9 +165,9 @@ function ItemLine({ item, isOn, onPick }: { item: Item; isOn: boolean; onPick: (
           <img src={`static/icons/${item.service}.svg`} alt="" width={16} height={16} />
         ) : item.file ? (
           <LanguageIcon path={item.file} />
-        ) : (
+        ) : item.icon ? (
           <Icon of={item.icon} />
-        )}
+        ) : null}
         <span class="aa-goto-name tw:flex-none">{item.label}</span>
         <span class={DETAIL}>{item.detail}</span>
         {item.tail ? <span class={TAIL}>{item.tail}</span> : null}

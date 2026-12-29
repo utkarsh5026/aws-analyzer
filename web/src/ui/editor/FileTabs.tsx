@@ -14,7 +14,8 @@ import { FormatButton, type Formatting } from "./FormattedFile";
 import { LanguageIcon } from "./LanguageIcon";
 
 const ROW = "tw:flex tw:min-w-0 tw:h-[35px] tw:bg-paper tw:[box-shadow:inset_0_-1px_0_var(--line)]";
-const TABS = "aa-ce-tabs tw:flex tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:[scrollbar-width:none]";
+const TABS =
+  "aa-ce-tabs tw:flex tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:[scrollbar-width:none] tw:[mask-image:linear-gradient(to_left,transparent,#000_14px)]";
 export const TAB = [
   "aa-ce-tab tw:group tw:inline-flex tw:flex-none tw:items-center tw:h-[35px] tw:pr-1.5 tw:border-r tw:border-r-line",
   "tw:text-muted tw:[font:13px_var(--sans)] tw:hover:text-ink tw:[&.aa-on]:text-ink tw:[&.aa-on]:bg-surface",

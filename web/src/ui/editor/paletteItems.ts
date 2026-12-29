@@ -21,7 +21,8 @@ export interface EditorCommand {
 
 export interface Item {
   key: string;
-  icon: LucideIcon;
+  /** Its drawing; none for a command, whose words say it. */
+  icon?: LucideIcon;
   /** The path of the file it is, whose language's icon is drawn in place of `icon`. */
   file?: string;
   /** Its service's icon, drawn in place of `icon`. */

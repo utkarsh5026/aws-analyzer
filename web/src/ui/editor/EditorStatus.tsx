@@ -18,9 +18,7 @@ const ITEM = [
   "tw:inline-flex tw:items-center tw:gap-1 tw:px-2 tw:border-0 tw:[background:none] tw:text-ink tw:[font:inherit]",
   "tw:[button&]:cursor-pointer tw:[button&]:hover:bg-[color-mix(in_srgb,var(--ink)_11%,transparent)]",
 ].join(" ");
-const READ_ONLY = ["tw:inline-flex tw:flex-none tw:items-center tw:gap-1 tw:px-2.5 tw:bg-accent tw:text-surface"].join(
-  " ",
-);
+const READ_ONLY = ["tw:inline-flex tw:flex-none tw:items-center tw:gap-1 tw:pl-3 tw:pr-2 tw:text-muted"].join(" ");
 const HINT = "aa-cm-status-more tw:min-w-0 tw:self-center tw:px-2 tw:text-muted tw:overflow-hidden tw:text-ellipsis";
 const SMALL = 14;
 

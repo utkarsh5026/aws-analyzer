@@ -285,21 +285,24 @@ function MatchLine({ match, needle }: { match: CodeMatch; needle: string }) {
 }
 
 function searchSummary(page: SearchPage): string {
+  if (!page.total) return "No matches";
   const lines = `${page.total.toLocaleString("en-US")} match${page.total === 1 ? "" : "es"}`;
   const files = `${page.files_matched} file${page.files_matched === 1 ? "" : "s"}`;
-  return `${lines} in ${files}, of the ${page.files_searched} of its own files read`;
+  return `${lines} in ${files}`;
 }
 
 interface ResultsProps {
   name: string;
   of?: string;
   args: Record<string, string>;
+  /** Whether to offer a way out of the search beside its summary, where there's room. */
+  hasClear?: boolean;
 }
 
 /** The lines the address's search found in a function's code, which the server reads. */
-export function SearchResults({ name, of = name, args }: ResultsProps) {
+export function SearchResults({ name, of = name, args, hasClear }: ResultsProps) {
   const { data, error } = useRead<SearchPage>(searchAddress(of, args));
-  return <FoundLines name={name} of={of} args={args} page={data} error={error} />;
+  return <FoundLines name={name} of={of} args={args} hasClear={hasClear ?? false} page={data} error={error} />;
 }
 
 /** What a search found, by file, each line opening its file there. */
@@ -307,6 +310,7 @@ export function FoundLines({
   name,
   of = name,
   args,
+  hasClear = false,
   page,
   error,
 }: ResultsProps & { page: SearchPage | null; error: string }) {
@@ -314,12 +318,14 @@ export function FoundLines({
   const searchFor = (word: string) => codeRoute(name, args, { q: word, regex: "", case: "" });
   return (
     <section
-      class="aa-code-results tw:flex tw:flex-col tw:gap-2 tw:[font:13px_var(--sans)]"
+      class="aa-code-results tw:flex tw:flex-col tw:gap-1.5 tw:[font:13px_var(--sans)]"
       aria-label={`Lines that hold ${pattern}`}
     >
       <p class="aa-code-results-head tw:flex tw:flex-wrap tw:justify-between tw:gap-1.5 tw:m-0">
-        <span>{page ? searchSummary(page) : `Searching for “${pattern}”…`}</span>
-        {of === name ? (
+        <span class={QUIET} title={page ? `${page.files_searched} of its own files searched` : undefined}>
+          {page ? searchSummary(page) : `Searching for “${pattern}”…`}
+        </span>
+        {hasClear ? (
           <a class="tw:text-accent" href={codeRoute(name, args, { q: "", regex: "", case: "" })}>
             Clear the search
           </a>
@@ -331,7 +337,9 @@ export function FoundLines({
       {page && page.total > page.matches.length ? (
         <p class={QUIET}>{`Showing the first ${page.matches.length}: search for something longer to narrow it.`}</p>
       ) : null}
-      {page?.skipped.length ? <p class={QUIET}>{`Not read: ${page.skipped.join("; ")}.`}</p> : null}
+      {page?.skipped.length ? (
+        <p class={`${QUIET} tw:m-0 tw:text-[12px]`}>{`Not read: ${page.skipped.join("; ")}.`}</p>
+      ) : null}
       {page
         ? byFile(page.matches).map(([file, matches]) => (
             <div key={file} class={CODE_HITS}>

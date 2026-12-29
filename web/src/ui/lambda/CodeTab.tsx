@@ -316,7 +316,7 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
           <aside class={CODE_SIDE} aria-label="Its files">
             <SearchBox name={name} args={args} />
             {args.q ? (
-              <SearchResults name={name} args={args} />
+              <SearchResults name={name} args={args} hasClear />
             ) : (
               <FileTree name={name} args={args} page={page} shown={read.data?.file ?? null} warned={warned} />
             )}

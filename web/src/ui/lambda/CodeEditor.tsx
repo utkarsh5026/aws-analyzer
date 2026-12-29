@@ -46,6 +46,7 @@ import { ActivityBar, panelLabel, type SidePanel } from "../editor/ActivityBar";
 import { EditorStatus } from "../editor/EditorStatus";
 import { FileActions, FileTab, TAB, TabRow } from "../editor/FileTabs";
 import { FormattedFile, type Formatting, flipFormatted, useFormatting } from "../editor/FormattedFile";
+import { Outline } from "../editor/Outline";
 import { PlainFile } from "../editor/PlainFile";
 import { COMMAND_MARK, type EditorCommand, LINE_MARK, THING_MARK } from "../editor/paletteItems";
 import { TitleBar } from "../editor/TitleBar";
@@ -64,19 +65,6 @@ import { besideRoute, closedRoute, codeRoute, fileRoute, go, REGEX_ON } from "./
 import { stepCodeSize, themed } from "./EditorTheme";
 import { isPythonPage, type Pane, useOpenFunctions, usePane, withBuckets } from "./useEditorPanes";
 
-const CM_OUTLINE = [
-  "aa-cm-outline tw:m-0 tw:p-0 tw:list-none tw:text-[.82rem] tw:[&_button]:flex tw:[&_button]:w-full",
-  "tw:[&_button]:items-center tw:[&_button]:gap-2 tw:[&_button]:py-[5px] tw:[&_button]:px-2",
-  "tw:[&_button]:border-0 tw:[&_button]:rounded-md tw:[&_button]:[background:none]",
-  "tw:[&_button]:text-ink tw:[&_button]:[font:inherit] tw:[&_button]:text-left",
-  "tw:[&_button]:cursor-pointer tw:[&_button:hover]:bg-paper-2",
-].join(" ");
-const CM_OUTLINE_KIND = [
-  "aa-cm-outline-kind tw:flex-none tw:min-w-[5.6em] tw:text-muted tw:text-[.68rem]",
-  "tw:[:where(&).aa-cm-outline-class]:[color:var(--code-type)]",
-].join(" ");
-const CM_OUTLINE_NAME =
-  "aa-cm-outline-name tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:font-mono";
 const CODE_EDITOR = [
   "aa-code-editor tw:fixed tw:inset-0 tw:z-60 tw:[&.aa-in-tab]:z-4 tw:[&.aa-in-tab]:top-[39px] tw:grid tw:grid-rows-[auto_minmax(0,1fr)_auto] tw:bg-page",
   "tw:text-ink tw:[outline:none] tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
@@ -151,23 +139,6 @@ function takeAsking(): string | null {
 
 function isWithCtrl(event: KeyboardEvent, key: string, isShifted = false): boolean {
   return (event.ctrlKey || event.metaKey) && event.shiftKey === isShifted && event.key.toLowerCase() === key;
-}
-
-function OutlineList({ items, onLine }: { items: OutlineItem[]; onLine: (line: number) => void }) {
-  if (!items.length) return <p class={QUIET}>Nothing is defined in this file: no functions, classes or states.</p>;
-  return (
-    <ul class={CM_OUTLINE} aria-label="What this file defines">
-      {items.map((item) => (
-        <li key={`${item.line}:${item.name}`}>
-          <button type="button" style={{ paddingLeft: `${0.5 + item.depth}em` }} onClick={() => onLine(item.line)}>
-            <span class={`${CM_OUTLINE_KIND} aa-cm-outline-${item.kind}`}>{item.kind}</span>
-            <span class={CM_OUTLINE_NAME}>{item.name}</span>
-            <span class={QUIET}>{item.line}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** The chat's tab among the files' and, while it's in front, where to move it and how it looks. */
@@ -662,11 +633,12 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
               ) : (
                 <>
                   <PanelTitle title={panelLabel(panel)} />
+                  {panel === "outline" ? (
+                    <Outline items={focused.outline ?? outlines[focusedSide]} onLine={toLine} />
+                  ) : null}
                   <div class={CE_PADDED}>
-                    {panel === "search" ? (
+                    {panel === "outline" ? null : panel === "search" ? (
                       <SearchPanel name={name} args={args} open={open} />
-                    ) : panel === "outline" ? (
-                      <OutlineList items={focused.outline ?? outlines[focusedSide]} onLine={toLine} />
                     ) : (
                       <MarkList marks={focused.marks} onLine={toLine} />
                     )}
