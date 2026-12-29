@@ -5,7 +5,7 @@
  * both to the second. A tree of files each at the left, any of
  * their files as tabs, a second file beside the first (beside=), and one box for files, lines, commands and functions
  * (CodePalette: Ctrl P, Ctrl O, Ctrl Shift P). Whichever pane was last clicked is what the outline, the status line, Find and the
- * chat are about. Each file is CodeMirror, read-only (CodeView): Ctrl F finds in it, Ctrl G goes to a line, and Ctrl or
+ * chat are about. Each file is Monaco, read-only (CodeView): Ctrl F finds in it, Ctrl G goes to a line, and Ctrl or
  * Cmd and a click on a Python name, or F12, shows where it's defined. Its theme and size are the reader's
  * (EditorTheme). Esc closes the box, then what the agent has open, then the name's panel, then the full-window editor; the page of its own
  * closes with its tab, so Esc never loses what's open.
@@ -96,7 +96,7 @@ const CODE_EDITOR = [
   "aa-code-editor tw:fixed tw:inset-0 tw:z-60 tw:[&.aa-in-tab]:z-4 tw:[&.aa-in-tab]:top-[39px] tw:grid tw:grid-rows-[auto_minmax(0,1fr)_auto] tw:bg-page",
   "tw:text-ink tw:[outline:none] tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
   "tw:[&_kbd]:border-line-2 tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:text-muted",
-  "tw:[&_kbd]:[font:.7rem_var(--mono)] tw:motion-reduce:[&_.cm-scroller]:[scroll-behavior:auto]",
+  "tw:[&_kbd]:[font:.7rem_var(--mono)]",
 ].join(" ");
 const CE_HEAD = [
   "aa-ce-head tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(200px,380px)_minmax(0,1fr)] tw:items-center tw:gap-3",
@@ -301,7 +301,7 @@ function paneHint(pane: Pane, isFormatted: boolean): string {
     : "select code to ask about it";
 }
 
-/** One file of the editor: its text in CodeMirror with the agent in it, or why there's none. */
+/** One file of the editor: its text in Monaco with the agent in it, or why there's none. */
 function FilePane({ pane, formatting, line, needle, wrap, onOpen, ...rest }: PaneProps) {
   const { of, page, file, error, marks, causes, cut } = pane;
   const text = page?.source ?? null;
@@ -378,7 +378,7 @@ function useLockedPage(): void {
 
 type Side = "main" | "beside";
 
-/** What the editor knows of each of its two panes: CodeMirror, the file's outline and where the cursor is. */
+/** What the editor knows of each of its two panes: the viewer, the file's outline and where the cursor is. */
 function useViewers() {
   const viewers = useRef<Record<Side, Viewer | null>>({ main: null, beside: null });
   const [outlines, setOutlines] = useState<Record<Side, OutlineItem[]>>({ main: [], beside: [] });

@@ -72,12 +72,14 @@ interface FormattedFileProps {
   formatted: Formatted;
   /** What the file as it is would be drawn with. */
   look: ViewerLook;
+  /** Whether it's in the full-window editor. */
+  isEditor?: boolean;
   onCursor: (cursor: Cursor) => void;
   onViewer: (viewer: Viewer | null) => void;
 }
 
 /** The file laid out, open on the line `look.line` of the file became. */
-export function FormattedFile({ formatted, look, onCursor, onViewer }: FormattedFileProps) {
+export function FormattedFile({ formatted, look, isEditor = true, onCursor, onViewer }: FormattedFileProps) {
   const [picked, setPicked] = useState(0);
   useEffect(() => setPicked(0), [look.line, formatted]);
   const laidOut = {
@@ -92,6 +94,7 @@ export function FormattedFile({ formatted, look, onCursor, onViewer }: Formatted
     <PlainFile
       look={laidOut}
       links={NO_LINKS}
+      isEditor={isEditor}
       onLine={setPicked}
       onOpen={() => undefined}
       onCursor={onCursor}

@@ -1,6 +1,6 @@
 /**
- * A file of a Lambda function's package in a read-only CodeMirror 6 editor, for the Code tab and its full-window
- * editor: line numbers, folding, the cursor and selection, Ctrl F to find (find.tsx) and Ctrl G to go to a line, Lezer's colours
+ * What a viewer of a file is to the page (`Viewer`), and the one drawn with CodeMirror 6, read-only, for the Code tab
+ * and a state machine's definition; the full-window editor's is Monaco (monaco/viewer.ts). It has line numbers, folding, the cursor and selection, Ctrl F to find (find.tsx) and Ctrl G to go to a line, Lezer's colours
  * (the same `tok-*` classes the rest of the page draws code with), and the lines .../code/marks names marked in a
  * gutter of their own, a finding's sentence under its line. Ctrl or Cmd and a click on a name, or F12 on it, asks
  * where it's defined. The file's text is the editor's document, never HTML, and the marks' words go in as text. This
@@ -26,7 +26,6 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
-  type Range,
   RangeSet,
   StateEffect,
   StateField,
@@ -46,31 +45,18 @@ import {
 } from "@codemirror/view";
 import type { LineMark } from "../api/code";
 import { foundRanges } from "../lib/codeTree";
-import { type AssistHandlers, type AssistLook, assistant, failingIn, showAssist } from "./assist";
+import { type AssistHandlers, type AssistLook, selectionAsk, showAssist } from "./assist";
 import { findInFile } from "./find";
-import { headersAndHover } from "./headers";
-import { minimap } from "./minimap";
+import { gutterKind, marksByLine, notesAmong, notesDom } from "./lineNotes";
 import { type OutlineItem, type PathStep, pathAt } from "./outline";
 import { nameAt, outlineIn, textOf, wholeTree } from "./reading";
 import { CODE_HIGHLIGHTERS } from "./tokens";
 
-const CM_NOTE = [
-  "aa-cm-note tw:max-w-[72ch] tw:py-1.5 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper",
-  "tw:[font:.8rem/1.5_var(--sans)] tw:whitespace-normal tw:text-ink",
-  "tw:[:where(&).aa-cm-note-warn]:[background:color-mix(in_srgb,var(--warn)_10%,var(--surface))]",
-  "tw:[:where(&).aa-cm-note-warn]:[border-color:color-mix(in_srgb,var(--warn)_35%,var(--surface))]",
-].join(" ");
-const CM_DOT = [
-  "aa-cm-dot tw:[.aa-cm-note_&]:inline-block tw:[.aa-cm-note_&]:w-[7px] tw:[.aa-cm-note_&]:h-[7px]",
-  "tw:[.aa-cm-note_&]:mr-[7px] tw:[.aa-cm-note_&]:rounded-[50%] tw:[.aa-cm-note_&]:bg-muted",
-  "tw:[.aa-cm-note_&]:[vertical-align:.1em] tw:[.aa-cm-note-warn_&]:bg-warn",
-].join(" ");
 const CM_GUTTER_MARK = [
   "aa-cm-gutter-mark tw:inline-block tw:flex-none tw:w-2 tw:h-2 tw:rounded-xs",
   "tw:[:where(&).aa-cm-mark-aws]:bg-accent tw:[:where(&).aa-cm-mark-warn]:bg-warn",
   "tw:[:where(&).aa-cm-mark-warn]:rounded-[50%] tw:[:where(&).aa-cm-mark-info]:bg-muted",
-  "tw:[:where(&).aa-cm-mark-info]:rounded-[50%] tw:[:where(&).aa-cm-mark-failing]:bg-bad",
-  "tw:[:where(&).aa-cm-mark-failing]:rounded-[50%]",
+  "tw:[:where(&).aa-cm-mark-info]:rounded-[50%]",
 ].join(" ");
 const CM_MARKS = [
   "aa-cm-marks tw:[.aa-cm_&]:w-3.5 tw:[.aa-cm_&_.cm-gutterElement]:flex",
@@ -86,7 +72,7 @@ export interface ViewerLook {
   needle: string;
   marks: LineMark[];
   wrap: boolean;
-  /** Whether the whole file is drawn in small beside the code (minimap.ts). */
+  /** Whether the full-window editor draws the whole file in small beside the code. */
   map?: boolean;
   /** Names the file among all that are read, to come back to where the reader was in it; '' starts each at its top. */
   place?: string;
@@ -100,8 +86,8 @@ export interface ViewerHandlers {
   /** Ctrl or Cmd and a click on a line, or F12: whether it did something, else the name there is asked for. */
   onLineAsked?: (line: number) => boolean;
   /**
-   * With it, the viewer has what the full-window editor adds: lines picked and asked about (assist.ts),
-   * the function's header kept in view and details on hover.
+   * With it, lines can be selected and asked about (assist.ts), and its `isEditor` says which viewer is made: Monaco
+   * for the full-window editor (monaco/viewer.ts), else CodeMirror.
    */
   assist?: AssistHandlers | undefined;
 }
@@ -146,10 +132,8 @@ function forgetBrowserSelection(within: HTMLElement): void {
   if (selection?.anchorNode && within.contains(selection.anchorNode)) selection.removeAllRanges();
 }
 
-const NOTE_KINDS = new Set(["warn", "info"]);
 const OUTLINE_PARSE_MS = 300;
 const TOP_MARGIN_PX = 8;
-const GUTTER_ORDER: LineMark["kind"][] = ["warn", "aws", "info"];
 const BLANK_LOOK: Look = { line: 0, needle: "", marks: [] };
 
 const loadedLanguages = new Map<string, Promise<LanguageSupport>>();
@@ -183,22 +167,7 @@ class NotesWidget extends WidgetType {
   }
 
   toDOM(): HTMLElement {
-    const box = document.createElement("div");
-    box.className = "aa-cm-notes tw:flex tw:flex-col tw:gap-1 tw:pt-1 tw:pr-4 tw:pb-1.5 tw:pl-1";
-    for (const mark of this.marks) {
-      const note = document.createElement("div");
-      note.className = `${CM_NOTE} aa-cm-note-${mark.kind}`;
-      const dot = document.createElement("span");
-      dot.className = CM_DOT;
-      dot.setAttribute("aria-hidden", "true");
-      const label = document.createElement("strong");
-      label.textContent = `${mark.label}. `;
-      const detail = document.createElement("span");
-      detail.textContent = mark.detail;
-      note.append(dot, label, detail);
-      box.append(note);
-    }
-    return box;
+    return notesDom(this.marks);
   }
 }
 
@@ -212,39 +181,11 @@ class MarkDot extends GutterMarker {
   }
 
   override toDOM(): Node {
-    const kinds = new Set(this.marks.map((mark) => mark.kind));
-    const kind = GUTTER_ORDER.find((each) => kinds.has(each)) ?? "info";
     const dot = document.createElement("span");
-    dot.className = `${CM_GUTTER_MARK} aa-cm-mark-${kind}`;
+    dot.className = `${CM_GUTTER_MARK} aa-cm-mark-${gutterKind(this.marks)}`;
     dot.title = this.marks.map((mark) => mark.label).join(" · ");
     return dot;
   }
-}
-
-class FailDot extends GutterMarker {
-  constructor(readonly says: string) {
-    super();
-  }
-
-  override eq(other: FailDot): boolean {
-    return other.says === this.says;
-  }
-
-  override toDOM(): Node {
-    const dot = document.createElement("span");
-    dot.className = `${CM_GUTTER_MARK} aa-cm-mark-failing`;
-    dot.title = this.says;
-    return dot;
-  }
-}
-
-function marksByLine(marks: LineMark[], lines: number): Map<number, LineMark[]> {
-  const byLine = new Map<number, LineMark[]>();
-  for (const mark of marks) {
-    if (mark.line < 1 || mark.line > lines) continue;
-    byLine.set(mark.line, [...(byLine.get(mark.line) ?? []), mark]);
-  }
-  return byLine;
 }
 
 /** The look as decorations; a note goes before the next line rather than after its own, so folding its line hides it. */
@@ -262,7 +203,7 @@ function lookDecorations(state: EditorState, look: Look): DecorationSet {
     );
   }
   for (const [line, marks] of marksByLine(look.marks, doc.lines)) {
-    const notes = marks.filter((mark) => NOTE_KINDS.has(mark.kind));
+    const notes = notesAmong(marks);
     if (!notes.length) continue;
     const isLast = line === doc.lines;
     const widget = Decoration.widget({ widget: new NotesWidget(notes), block: true, side: isLast ? 1 : -1 });
@@ -294,14 +235,10 @@ function markGutter(): Extension {
     class: CM_MARKS,
     markers: (view) => {
       const doc = view.state.doc;
-      const failing = failingIn(view.state);
-      const dots: Range<GutterMarker>[] = [...marksByLine(view.state.field(looks).marks, doc.lines)]
-        .filter(([line]) => !failing.has(line))
-        .map(([line, marks]) => new MarkDot(marks).range(doc.line(line).from));
-      const failed = [...failing]
-        .filter(([line]) => line <= doc.lines)
-        .map(([line, says]) => new FailDot(says).range(doc.line(line).from));
-      return RangeSet.of([...dots, ...failed], true);
+      const dots = [...marksByLine(view.state.field(looks).marks, doc.lines)].map(([line, marks]) =>
+        new MarkDot(marks).range(doc.line(line).from),
+      );
+      return RangeSet.of(dots, true);
     },
   });
 }
@@ -333,7 +270,7 @@ const PAGE_THEME = EditorView.theme({
 function asksForName(handlers: ViewerHandlers): Extension {
   const ask = (view: EditorView, position: number): boolean => {
     if (handlers.onLineAsked?.(view.state.doc.lineAt(position).number)) return true;
-    const name = nameAt(view.state, position)?.name ?? "";
+    const name = nameAt(view.state, position);
     if (name) handlers.onName(name);
     return Boolean(name);
   };
@@ -454,18 +391,10 @@ function reveal(view: EditorView, target: number | HTMLElement): void {
   });
 }
 
-/** What the full-window editor adds, for a viewer whose page takes it. */
-function editorExtras(handlers: ViewerHandlers, isPython: () => boolean): Extension {
-  if (!handlers.assist) return [];
-  if (!handlers.assist.isEditor) return assistant(handlers.assist);
-  return [assistant(handlers.assist), headersAndHover((state) => state.field(looks).marks, isPython)];
-}
-
 /** A read-only editor in `parent` showing `look`, telling `handlers` what the reader does in it. */
 export async function createViewer(parent: HTMLElement, look: ViewerLook, handlers: ViewerHandlers): Promise<Viewer> {
   const languageSlot = new Compartment();
   const wrapSlot = new Compartment();
-  const mapSlot = new Compartment();
   const labelSlot = new Compartment();
   const support = await languageSupport(look.language);
   let shown = look;
@@ -494,8 +423,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
         asksForName(handlers),
         tellsCursor(handlers),
         PAGE_THEME,
-        mapSlot.of(look.map ? minimap() : []),
-        editorExtras(handlers, () => shown.language === "python"),
+        handlers.assist ? selectionAsk(handlers.assist) : [],
       ],
     }),
   });
@@ -506,7 +434,6 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
     if (next.place !== shown.place) leavePlace(view, shown.place);
     if (next.language !== shown.language) effects.push(languageSlot.reconfigure(nextSupport ?? []));
     if (next.wrap !== shown.wrap) effects.push(wrapSlot.reconfigure(next.wrap ? EditorView.lineWrapping : []));
-    if (next.map !== shown.map) effects.push(mapSlot.reconfigure(next.map ? minimap() : []));
     if (next.label !== shown.label) {
       effects.push(labelSlot.reconfigure(EditorView.contentAttributes.of({ "aria-label": next.label })));
     }

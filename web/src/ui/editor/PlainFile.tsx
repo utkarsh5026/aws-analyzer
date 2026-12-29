@@ -14,13 +14,15 @@ import { CodeView } from "../lambda/CodeView";
 interface PlainFileProps {
   look: ViewerLook;
   links: LineLink[];
+  /** Whether it's in the full-window editor, which is Monaco. */
+  isEditor?: boolean;
   onLine: (line: number) => void;
   onOpen: (of: string) => void;
   onCursor: (cursor: Cursor) => void;
   onViewer: (viewer: Viewer | null) => void;
 }
 
-export function PlainFile({ look, links, onLine, onOpen, onCursor, onViewer }: PlainFileProps) {
+export function PlainFile({ look, links, isEditor = true, onLine, onOpen, onCursor, onViewer }: PlainFileProps) {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const openLine = (line: number): boolean => {
     const link = links.find((each) => each.line === line);
@@ -30,7 +32,7 @@ export function PlainFile({ look, links, onLine, onOpen, onCursor, onViewer }: P
   const latest = useRef(openLine);
   latest.current = openLine;
   const assist = useMemo(
-    () => ({ isEditor: true, onSelect: () => undefined, onPill: ({ line }: LinePill) => void latest.current(line) }),
+    () => ({ isEditor, onSelect: () => undefined, onPill: ({ line }: LinePill) => void latest.current(line) }),
     [],
   );
   useEffect(() => {

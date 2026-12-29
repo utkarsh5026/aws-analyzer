@@ -239,7 +239,13 @@ function FileView({ name, args, page, marks }: FileViewProps) {
         <>
           <div class={CODE_EDITBOX}>
             {formatting.shown ? (
-              <FormattedFile formatted={formatting.shown} look={look} onCursor={setCursor} onViewer={setViewer} />
+              <FormattedFile
+                isEditor={false}
+                formatted={formatting.shown}
+                look={look}
+                onCursor={setCursor}
+                onViewer={setViewer}
+              />
             ) : (
               <CodeView
                 look={look}

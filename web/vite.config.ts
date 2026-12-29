@@ -23,6 +23,9 @@ const REACT_AS_PREACT = {
   react: "preact/compat",
 };
 
+/** Monaco in a file of its own, so the committed build holds its megabytes once, not anew with each change to web/. */
+const MONACO = { name: "monaco", test: /node_modules[\\/]monaco-editor/ };
+
 function writeSourceHash(): Plugin {
   return {
     name: "aws-analyzer-source-hash",
@@ -46,7 +49,7 @@ export default defineConfig({
     modulePreload: false,
     target: "es2022",
     assetsInlineLimit: 4096,
-    rollupOptions: { input: "src/main.tsx" },
+    rollupOptions: { input: "src/main.tsx", output: { codeSplitting: { groups: [MONACO] } } },
   },
   plugins: [tailwindcss(), writeSourceHash()],
 });

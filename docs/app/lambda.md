@@ -227,7 +227,8 @@ etl.py on line 22, with db.py beside it and the package's files on the left.
 - **An S3 file** shows its first 1 MB, and says so when there's more. Parquet, pictures and PDFs open in S3's own browser instead. S3's names are found by path, or by name once you've listed their folder, because a bucket can hold millions.
 - **Go to** (Ctrl P) finds a file by part of its name, in everything open: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
 - **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
-- **Find** (Ctrl F) says which match you're on and of how many, and shows the first one as you type. Enter goes to the next, Shift Enter to the one before. The three buttons in the box match case, whole words or a regular expression.
+- **Find** (Ctrl F) says which match you're on and of how many, and shows the first one as you type. Enter goes to the next, Shift Enter to the one before. The buttons in the box match case, whole words or a regular expression, or look only in the lines you selected.
+- **It's Monaco**, the editor in VS Code, so its keys work here: Ctrl G goes to a line, Ctrl Shift [ and ] fold and unfold. The scroll bar marks the lines that failed.
 - **Search** (Ctrl Shift F) looks through everything open, grouped by what it's in. In a function that's its own files, not its libraries.
 - **Theme** has 13 looks, such as Dark Modern, Dracula, GitHub and Solarized, and the size of the code. Your pick stays.
 - **Format** (the `{}` button) lays out a JSON file that's all on one line, a value to a line, and JSON Lines too. Only the view changes: numbers and keys stay as written, and pressing it again shows the file as it is. It's greyed out when the file isn't valid JSON or is laid out already, and in a function's files while the agent's chat is open.

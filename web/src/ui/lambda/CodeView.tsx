@@ -1,8 +1,8 @@
 /**
- * A file shown in the read-only CodeMirror editor (code/editor.ts, loaded with import() the first time a file is
- * shown): the file's text as plain lines until it's in, then the editor, kept and told each new look rather than made
- * again, so moving to another line or file keeps the reader's place in the page. The handlers are read through a ref,
- * so a new function each render doesn't rebuild anything. `assist` lets the agent be asked about what's selected
+ * A file shown read-only in an editor loaded with import() the first time one is: CodeMirror (code/editor.ts), or
+ * Monaco (code/monaco/) in the full-window editor. The file's text is plain lines until it's in, then the editor, kept
+ * and told each new look rather than made again, so moving to another line or file keeps the reader's place in the page.
+ * The handlers are read through a ref, so a new function each render doesn't rebuild anything. `assist` lets the agent be asked about what's selected
  * (code/assist.ts). It's drawn in the reader's theme and size (EditorTheme).
  */
 
@@ -16,13 +16,12 @@ const CM_PLAIN = [
   "tw:[font:var(--aa-code-size,.8rem)/1.6_var(--mono)] tw:text-ink",
 ].join(" ");
 
-type EditorModule = typeof import("../../code/editor");
+type MakeViewer = (parent: HTMLElement, look: ViewerLook, handlers: ViewerHandlers) => Promise<Viewer>;
 
-let editorLoading: Promise<EditorModule> | null = null;
-
-function loadEditor(): Promise<EditorModule> {
-  editorLoading ??= import("../../code/editor");
-  return editorLoading;
+/** Monaco, a megabyte, only for the full-window editor; CodeMirror everywhere else. */
+function loadViewer(isEditor: boolean): Promise<MakeViewer> {
+  if (isEditor) return import("../../code/monaco/viewer").then((loaded) => loaded.createMonacoViewer);
+  return import("../../code/editor").then((loaded) => loaded.createViewer);
 }
 
 interface CodeViewProps extends ViewerHandlers {
@@ -44,10 +43,10 @@ export function CodeView({ look, onLine, onName, onCursor, onLineAsked, onViewer
 
   useEffect(() => {
     let isCurrent = true;
-    loadEditor().then(async (editor) => {
+    loadViewer(assist?.isEditor ?? false).then(async (createViewer) => {
       const parent = box.current;
       if (!isCurrent || !parent) return;
-      const made = await editor.createViewer(parent, latestLook.current, {
+      const made = await createViewer(parent, latestLook.current, {
         onLine: (line) => handlers.current.onLine(line),
         onName: (name) => handlers.current.onName(name),
         onCursor: (line, column) => handlers.current.onCursor(line, column),

@@ -81,7 +81,9 @@ export function WatchLineButton({ href }: { href: string }) {
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || Boolean(target.closest("input, textarea, select, dialog, .cm-editor"));
+  return (
+    target.isContentEditable || Boolean(target.closest("input, textarea, select, dialog, .cm-editor, .monaco-editor"))
+  );
 }
 
 /** W watches, or stops watching, the line pointed at, else the page's own thing. */

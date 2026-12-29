@@ -18,6 +18,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🌐 **Browser: the code editor is now Monaco, the one in VS Code** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
+  - The full-window editor has VS Code's find box, folding, go to line (Ctrl G) and details on hover. Marks, notes and the agent work as before.
+  - The scroll bar shows where the lines that failed are.
+  - It loads only when you open the editor, so the rest of the page is as light as it was.
 - 🌐 **Browser: the code editor's file map is off** ([#599](https://github.com/utkarsh5026/aws-analyzer/pull/599))
   - It slowed long files down. *Show or hide the map of the file* in the Ctrl Shift P list brings it back.
 

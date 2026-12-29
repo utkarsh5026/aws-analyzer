@@ -2037,6 +2037,23 @@ def test_the_code_tab_marks_each_aws_call_and_says_what_to_change_under_its_line
     page.get_by_role("button", name="Wrap").click()
 
 
+EDITOR_LINE = ".monaco-editor .view-lines .view-line"
+IN_COLOUR = f"{EDITOR_LINE} .mtkb"
+
+
+def _expect_text_on(editor, mark: str, text: str) -> None:
+    """
+    Waits until the editor's line that `mark` (a class drawn behind a line) is on holds `text`.
+    """
+    editor.page.wait_for_function("""([mark, text]) => {
+        const editor = document.querySelector('.aa-code-editor');
+        const tops = [...editor.querySelectorAll(mark)].map(each => Math.round(each.getBoundingClientRect().top));
+        return [...editor.querySelectorAll('.view-lines .view-line')].some(line =>
+            tops.includes(Math.round(line.getBoundingClientRect().top)) &&
+            line.textContent.replace(/\\s+/g, ' ').includes(text));
+    }""", arg=[mark, text])
+
+
 def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(page, served):
     _code_tab(page, served)
     page.get_by_role("link", name="Open in editor").click()
@@ -2044,7 +2061,7 @@ def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(pag
     expect(editor).to_be_visible()
     assert "editor=1" in _hash(page)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
-    expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    expect(editor.locator(IN_COLOUR).first).to_be_visible()
     editor.get_by_role("button", name="Outline").click()
     expect(editor.locator(".aa-cm-outline")).to_contain_text("handler")
     editor.get_by_role("button", name="Lines worth a look").click()
@@ -2054,7 +2071,7 @@ def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(pag
     expect(editor.locator(".aa-ce-tab")).to_have_count(2)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("db.py")
     editor.get_by_role("button", name="Open etl.py beside").click()
-    expect(editor.locator(".aa-ce-beside .aa-cm .cm-line").first).to_be_visible()
+    expect(editor.locator(".aa-ce-beside .view-line").first).to_be_visible()
     assert "beside=etl.py" in _hash(page)
     page.keyboard.press("Escape")
     expect(editor).to_have_count(0)
@@ -2067,7 +2084,7 @@ def _editor(page: Page, served: str, options: str = ""):
     """
     _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=code&file=etl.py&editor=1{options}")
     editor = page.locator(".aa-code-editor")
-    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor.locator(EDITOR_LINE).first).to_be_visible(timeout=20_000)
     return editor
 
 
@@ -2088,14 +2105,14 @@ def test_the_editor_holds_two_functions_side_by_side(page, served):
     expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions")
     page.keyboard.press("Control+Enter")
     beside = editor.locator(".aa-ce-beside")
-    expect(beside.locator(".aa-cm")).to_contain_text("find_order", timeout=20_000)
+    expect(beside.locator(".monaco-editor")).to_contain_text("find_order", timeout=20_000)
     expect(beside.locator(".aa-ce-tab")).to_contain_text("actions.py")
     expect(editor.get_by_label("Files in support-agent-actions's package")).to_contain_text("tickets.py")
     editor.get_by_label("Files in support-agent-actions's package").get_by_text("tickets.py").click()
     expect(editor.locator(".aa-ce-tab.aa-on").first).to_contain_text("tickets.py")
     expect(editor.locator(".aa-ce-tab.aa-on").first).to_contain_text("support-agent-actions")
     page.reload()
-    expect(editor.locator(".aa-ce-beside .aa-cm")).to_contain_text("find_order", timeout=20_000)
+    expect(editor.locator(".aa-ce-beside .monaco-editor")).to_contain_text("find_order", timeout=20_000)
     editor.get_by_role("button", name="Close support-agent-actions", exact=True).click()
     expect(editor.locator(".aa-ce-beside")).to_have_count(0)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
@@ -2194,9 +2211,9 @@ def test_an_s3_file_is_found_by_its_path_and_searched_with_the_rest(page, served
     expect(page.get_by_label("Open something", exact=True)).to_have_value("s3://demo-lake/reports/")
     box.locator("li", has_text="daily.csv").locator("button").first.click(timeout=20_000)
     expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("daily.csv", timeout=20_000)
-    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor.locator(EDITOR_LINE).first).to_be_visible(timeout=20_000)
     expect(editor.get_by_label("Files of demo-lake")).to_contain_text("daily.csv")
-    header = editor.locator(".aa-cm .cm-line").first.inner_text().split(",")[0]
+    header = editor.locator(EDITOR_LINE).first.inner_text().split(",")[0]
     page.keyboard.press("Control+Shift+f")
     expect(editor.locator(".aa-code-search input[type='search']")).to_be_focused()
     page.keyboard.type(header)
@@ -2230,13 +2247,13 @@ def _put_scratch(key: str, body: bytes) -> str:
 def test_format_lays_out_a_one_line_json_file_and_puts_it_back(page, served):
     opened = _put_scratch("cfg/one-line.json", b'{"id":12345678901234567890,"tags":["a","b"]}')
     editor = _editor_tab(page, served, opened)
-    lines = editor.locator(".aa-cm .cm-line")
+    lines = editor.locator(EDITOR_LINE)
     expect(lines).to_have_count(1, timeout=20_000)
     button = editor.get_by_role("button", name="Format", exact=True)
     expect(button).to_have_attribute("aria-pressed", "false")
     button.click()
     expect(lines).to_have_count(7)
-    expect(lines.nth(1)).to_have_text('  "id": 12345678901234567890,')
+    expect(lines.filter(has_text='"id"')).to_have_text('"id": 12345678901234567890,')
     expect(editor.locator(".aa-cm-status")).to_contain_text("7 lines")
     page.keyboard.press("Control+p")
     page.keyboard.type(":4")
@@ -2257,17 +2274,17 @@ def test_format_says_why_it_cant(page, served):
 
 def test_the_map_of_the_file_is_off_until_asked_for(page, served):
     editor = _editor(page, served)
-    expect(editor.locator(".aa-cm-map")).to_have_count(0)
+    expect(editor.locator(".minimap:visible")).to_have_count(0)
     for shown in (1, 0):
         page.keyboard.press("Control+Shift+p")
         page.keyboard.type("map of the file")
         page.keyboard.press("Enter")
-        expect(editor.locator(".aa-cm-map")).to_have_count(shown)
+        expect(editor.locator(".minimap:visible")).to_have_count(shown)
 
 
 def test_go_to_and_search_work_across_the_functions_open(page, served):
     editor = _editor_tab(page, served, "?with=orders-etl,support-agent-actions")
-    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
+    expect(editor.locator(EDITOR_LINE).first).to_be_visible(timeout=20_000)
     page.keyboard.press("Control+p")
     page.keyboard.type("tickets")
     expect(page.locator(".aa-goto")).to_contain_text("support-agent-actions", timeout=20_000)
@@ -2286,19 +2303,19 @@ def test_go_to_and_search_work_across_the_functions_open(page, served):
 def test_a_theme_is_tried_in_the_command_list_and_kept_once_picked(page, served):
     editor = _editor(page, served)
     ground = "e => getComputedStyle(e).backgroundColor"
-    first = editor.locator(".cm-editor").evaluate(ground)
+    first = editor.locator(".monaco-editor").evaluate(ground)
     page.keyboard.press("Control+Shift+p")
     page.keyboard.type("dracula")
     expect(editor).to_have_attribute("data-code-theme", "dark")
     page.keyboard.press("Escape")
-    expect(editor.locator(".cm-editor")).to_have_css("background-color", first)
+    expect(editor.locator(".monaco-editor")).to_have_css("background-color", first)
     editor.get_by_role("button", name="Theme", exact=True).click()
     page.get_by_role("button", name="Monokai").click()
     page.keyboard.press("Escape")
     expect(editor).to_be_visible()
     page.reload()
-    expect(editor.locator(".aa-cm .cm-line").first).to_be_visible(timeout=20_000)
-    assert editor.locator(".cm-editor").evaluate(ground) == "rgb(39, 40, 34)"
+    expect(editor.locator(EDITOR_LINE).first).to_be_visible(timeout=20_000)
+    assert editor.locator(".monaco-editor").evaluate(ground) == "rgb(39, 40, 34)"
 
 
 def test_the_side_panel_folds_and_comes_back(page, served):
@@ -2310,10 +2327,30 @@ def test_the_side_panel_folds_and_comes_back(page, served):
     expect(editor.locator(".aa-ce-side")).to_be_visible()
 
 
-def test_find_says_which_match_it_shows_and_steps_through_them(page, served):
+def test_find_in_the_editor_counts_its_matches_and_closes_by_itself(page, served):
     editor = _editor(page, served)
     page.keyboard.press("Control+f")
-    box = editor.locator(".aa-find")
+    box = editor.locator(".find-widget.visible")
+    count = box.locator(".matchesCount")
+    words = box.get_by_role("textbox", name="Find")
+    expect(words).to_be_focused()
+    page.keyboard.type("LOADED")
+    expect(count).to_have_text("1 of 6")
+    page.keyboard.press("Enter")
+    expect(count).to_have_text("2 of 6")
+    page.keyboard.press("Alt+c")
+    expect(count).to_have_text("No results")
+    page.keyboard.press("Alt+c")
+    page.keyboard.press("Escape")
+    expect(box).to_have_count(0)
+    expect(editor).to_be_visible()
+
+
+def test_find_on_the_code_tab_says_which_match_it_shows_and_steps_through_them(page, served):
+    _code_tab(page, served)
+    page.locator(".aa-code-tab .cm-line").first.click()
+    page.keyboard.press("Control+f")
+    box = page.locator(".aa-code-tab .aa-find")
     count = box.locator(".aa-find-count")
     expect(box.get_by_label("Words to find")).to_be_focused()
     page.keyboard.type("LOADED")
@@ -2332,7 +2369,6 @@ def test_find_says_which_match_it_shows_and_steps_through_them(page, served):
     expect(count).to_have_text("Not a valid pattern")
     page.keyboard.press("Escape")
     expect(box).to_have_count(0)
-    expect(editor).to_be_visible()
 
 
 def _select_lines(viewer, first: str, last: str) -> None:
@@ -2340,8 +2376,9 @@ def _select_lines(viewer, first: str, last: str) -> None:
     Drags over the code in `viewer` from the line that holds `first` to the one that holds `last`.
     """
     page = viewer.page
-    boxes = [viewer.locator(".aa-cm .cm-line", has_text=text).first for text in (first, last)]
+    boxes = [viewer.locator(".cm-line, .view-line", has_text=text).first for text in (first, last)]
     boxes[0].evaluate("""line => {
+        if (!line.classList.contains('cm-line')) return;
         line.scrollIntoView({block: 'center'});
         line.closest('.cm-scroller').scrollLeft = 0;
     }""")
@@ -2369,7 +2406,7 @@ def _ask_in_editor(page, served, question: str):
     _code_tab(page, served)
     page.get_by_role("link", name="Open in editor").click()
     editor = page.locator(".aa-code-editor")
-    expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    expect(editor.locator(IN_COLOUR).first).to_be_visible()
     _select_lines(editor, "for row in rows", "table.put_item")
     page.locator(".aa-ask-bar").get_by_role("button", name=question).click()
     return editor
@@ -2427,7 +2464,7 @@ def test_the_editors_chat_moves_to_a_tab_and_into_the_code_with_its_answer(page,
     expect(tab.locator(".aa-ask-code-line").first).to_contain_text("with connect(")
     tab.locator(".aa-ask-point").nth(2).click()
     expect(tab).to_have_count(0)
-    expect(editor.locator(".aa-cm-cited")).to_contain_text("db.insert")
+    _expect_text_on(editor, ".aa-cm-cited", "db.insert")
     editor.locator(".aa-ce-chat button").click()
 
     editor.get_by_role("button", name="In the code").click()
@@ -2439,7 +2476,7 @@ def test_the_editors_chat_moves_to_a_tab_and_into_the_code_with_its_answer(page,
     assert page.evaluate("String(getSelection())") == ""
     editor.get_by_role("button", name="Next point").click()
     expect(notes.nth(1)).to_have_class(re.compile("aa-on"))
-    expect(editor.locator(".aa-cm-cited")).to_contain_text("for row in rows")
+    _expect_text_on(editor, ".aa-cm-cited", "for row in rows")
     page.keyboard.press("Escape")
     expect(notes).to_have_count(0)
 
@@ -2472,7 +2509,7 @@ def test_the_editors_chat_stays_where_it_was_put_and_as_big(page, served):
     editor.get_by_role("button", name="In the code").click()
     page.reload()
     editor = page.locator(".aa-code-editor")
-    expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    expect(editor.locator(IN_COLOUR).first).to_be_visible()
     page.keyboard.press("Control+i")
     card = editor.locator(".aa-ask-card").first
     expect(card.get_by_role("button", name="In the code")).to_have_attribute("aria-pressed", "true")
@@ -2482,7 +2519,7 @@ def test_the_editors_chat_stays_where_it_was_put_and_as_big(page, served):
 def test_ctrl_k_in_the_editor_asks_about_the_cursors_line_and_not_the_finder(page, served):
     _code_tab(page, served)
     page.get_by_role("link", name="Open in editor").click()
-    page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
+    page.locator(f".aa-code-editor {EDITOR_LINE}", has_text="import json").click()
     page.keyboard.press("Control+k")
     panel = page.locator(".aa-ask-panel")
     expect(panel).to_contain_text("Ask about line 2")
@@ -2495,7 +2532,7 @@ def test_ctrl_k_in_the_editor_asks_about_the_cursors_line_and_not_the_finder(pag
 def test_a_file_named_with_an_at_sign_goes_with_the_question(page, served):
     _code_tab(page, served)
     page.get_by_role("link", name="Open in editor").click()
-    page.locator(".aa-code-editor .aa-cm .cm-line", has_text="import json").click()
+    page.locator(f".aa-code-editor {EDITOR_LINE}", has_text="import json").click()
     page.keyboard.press("Control+k")
     panel = page.locator(".aa-ask-panel")
     box = panel.locator("textarea")
@@ -2516,6 +2553,35 @@ def test_a_file_named_with_an_at_sign_goes_with_the_question(page, served):
     expect(page.locator(".aa-ask-question")).to_contain_text("@db.py", timeout=ANSWERED_WITHIN_MS)
 
 
+def test_only_the_full_window_editor_loads_monaco(page, served):
+    asked = []
+    page.on("request", lambda request: asked.append(request.url))
+    _code_tab(page, served)
+    expect(page.locator(".aa-code-tab .cm-line").first).to_be_visible(timeout=20_000)
+    assert not [url for url in asked if "monaco" in url]
+    page.get_by_role("link", name="Open in editor").click()
+    expect(page.locator(IN_COLOUR).first).to_be_visible(timeout=20_000)
+    assert [url for url in asked if "monaco" in url]
+
+
+def test_a_name_in_the_editor_says_where_its_from_and_ctrl_click_finds_it(page, served):
+    editor = _editor(page, served)
+    name = editor.locator(".view-line span", has_text=re.compile("^connect$")).last
+    expect(name).to_be_visible()
+    name.hover()
+    expect(editor.locator(".monaco-hover").first).to_contain_text("First named on line 7")
+    name.click(modifiers=["Control"])
+    expect(editor.locator(".aa-ce-side")).to_contain_text("Used 2 times", timeout=20_000)
+    assert "symbol=connect" in _hash(page)
+
+
+def test_a_line_number_in_the_editor_goes_in_the_address(page, served):
+    editor = _editor(page, served)
+    editor.locator(".line-numbers", has_text=re.compile("^10$")).click()
+    _expect_text_on(editor, ".aa-cm-target", "ORDERS_TABLE")
+    assert "line=10" in _hash(page)
+
+
 def test_a_selection_on_the_code_tab_is_asked_about_in_the_editor(page, served):
     _code_tab(page, served)
     expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()
@@ -2534,7 +2600,7 @@ def test_ctrl_p_finds_a_file_and_opens_it_on_a_line(page, served):
     expect(page.locator(".aa-goto-list li").first).to_contain_text("db.py")
     box.press("Enter")
     expect(page.locator(".aa-code-editor .aa-ce-tab.aa-on")).to_contain_text("db.py")
-    expect(page.locator(".aa-code-editor .aa-cm .aa-cm-target")).to_be_visible()
+    expect(page.locator(".aa-code-editor .aa-cm-target")).to_be_visible()
     assert "file=db.py" in _hash(page) and "line=3" in _hash(page)
     expect(page.locator(".aa-goto")).to_have_count(0)
     page.keyboard.press("Control+p")
