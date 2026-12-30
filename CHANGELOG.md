@@ -11,14 +11,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 📊 **Browser: a DynamoDB table of log lines reads as a timeline** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
+- 📊 **Browser: a DynamoDB table of log lines reads as a timeline** ([#609](https://github.com/utkarsh5026/aws-analyzer/pull/609))
   - When a table's items have a time, a level and a message, the *Items* tab groups them by run and step, errors in red.
   - Click a line to read the rest of it in place.
   - *Table* goes back to rows, and is remembered.
 
 ### Changed
 
-- 📊 **Browser: an open DynamoDB item is easier to read** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
+- 📊 **Browser: an open DynamoDB item is easier to read** ([#609](https://github.com/utkarsh5026/aws-analyzer/pull/609))
   - The new *Attributes* tab lines up names and values, cuts a long key into named parts, and folds away what every item has in common.
   - A log line opens on its message, with a link to each S3 file in it. *All attributes* is now called *JSON*.
   - Lists leave out the start that every sort key shares, so you can tell the rows apart.
