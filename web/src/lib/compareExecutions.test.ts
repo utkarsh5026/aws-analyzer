@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { ComparedStep, PageExecution, StateRuns } from "../api/stepfunctions";
+import type { ComparedStep, ExecutionComparison, PageExecution, StateRuns } from "../api/stepfunctions";
 import {
   barWidth,
+  besideMenu,
   compareAddress,
   differenceTone,
+  drawnMenu,
   longestOf,
   opensOnDifferences,
   pickable,
@@ -49,6 +51,26 @@ describe("pickable", () => {
     expect(pickable([one], old)).toEqual([one, old]);
     expect(pickable([one], one)).toEqual([one]);
     expect(pickable([one], null)).toEqual([one]);
+  });
+});
+
+describe("the menus of executions", () => {
+  const failed = { ...execution("bad"), status: "FAILED" };
+
+  it("offer the last that succeeded by itself, then the others with how each ended", () => {
+    const found = { other: execution("good"), others: [execution("good"), failed] } as ExecutionComparison;
+    const [usual, others] = besideMenu(found, "");
+    expect(usual?.options[0]).toMatchObject({ value: "", note: "good", short: "The last that succeeded: good" });
+    expect(others?.options.map((each) => each.note)).toEqual(["succeeded · 1.0 s", "failed · 1.0 s"]);
+    expect(besideMenu(found, "good")[0]?.options[0]?.note).toBe("Before this one");
+  });
+
+  it("put the ones that failed first when the flow is drawn for one", () => {
+    const titles = drawnMenu([execution("good"), failed]).map((group) => [group.title, group.options[0]?.value]);
+    expect(titles).toEqual([
+      ["Didn't succeed", "bad"],
+      ["Succeeded or running", "good"],
+    ]);
   });
 });
 

@@ -10,9 +10,11 @@ import type { AccessCheck, AccessPage } from "../../api/s3plans";
 import { why403Address } from "../../api/s3plans";
 import type { Service } from "../../api/types";
 import { why403Page } from "../../lib/bucketPages";
+import { oneGroup, plainOption } from "../../lib/menu";
 import { unreadWords } from "../../lib/s3Plans";
 import { CodeCard } from "../CodeCard";
 import { B_NOTE, HEAD, PLAN, PLAN_NOTE, RUN } from "../look";
+import { OptionMenu } from "../OptionMenu";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
@@ -20,10 +22,10 @@ const PLAN_FORM = [
   "aa-plan-form tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:py-3.5 tw:px-4 tw:border tw:border-line",
   "tw:rounded-xl tw:bg-surface tw:[&_label]:flex tw:[&_label]:flex-col tw:[&_label]:gap-1",
   "tw:[&_label]:[flex:1_1_260px] tw:[&_label]:min-w-0 tw:[&_label]:text-[.8rem] tw:[&_label]:text-muted",
-  "tw:[&_:is(input,select)]:py-[7px] tw:[&_:is(input,select)]:px-2.5 tw:[&_:is(input,select)]:border",
-  "tw:[&_:is(input,select)]:border-line-2 tw:[&:is(html_*)_:is(input,select)]:rounded-lg",
-  "tw:[&_:is(input,select)]:bg-page tw:[&:is(html_*)_:is(input,select)]:text-ink",
-  "tw:[&:is(html_*)_:is(input,select)]:[font:.9rem_var(--mono)] tw:[&_:is(input,select)]:min-w-0",
+  "tw:[&_input]:py-[7px] tw:[&_input]:px-2.5 tw:[&_input]:border",
+  "tw:[&_input]:border-line-2 tw:[&:is(html_*)_input]:rounded-lg",
+  "tw:[&_input]:bg-page tw:[&:is(html_*)_input]:text-ink",
+  "tw:[&:is(html_*)_input]:[font:.9rem_var(--mono)] tw:[&_input]:min-w-0",
 ].join(" ");
 const WHY_STEP = [
   "aa-why-step tw:grid tw:grid-cols-[30px_minmax(0,1fr)_auto] tw:gap-3 tw:py-3 tw:px-4 tw:border-b",
@@ -53,11 +55,13 @@ const WHY_STEPS = [
   "tw:overflow-hidden",
 ].join(" ");
 
-const ACTIONS: [string, string][] = [
-  ["s3:GetObject", "GetObject (download)"],
-  ["s3:ListBucket", "ListBucket (list a folder)"],
-  ["s3:PutObject", "PutObject (upload)"],
-];
+const ACTIONS = oneGroup(
+  [
+    { action: "s3:GetObject", words: "Download a file" },
+    { action: "s3:ListBucket", words: "List a folder" },
+    { action: "s3:PutObject", words: "Upload a file" },
+  ].map(({ action, words }) => plainOption(action, words, action)),
+);
 const STATE_WORDS: Record<AccessCheck["state"], string> = {
   passed: "Passed",
   failed: "The cause",
@@ -85,16 +89,10 @@ function Ask({ args }: { args: Record<string, string> }) {
           required
         />
       </label>
-      <label class="aa-plan-narrow tw:[.aa-plan-form_&:is(label)]:[flex:0_1_200px]">
+      <div class="aa-plan-narrow tw:flex tw:flex-col tw:gap-1 tw:[flex:0_1_200px] tw:text-[.8rem] tw:text-muted">
         Doing
-        <select value={action} onChange={(e) => setAction(e.currentTarget.value)}>
-          {ACTIONS.map(([value, words]) => (
-            <option key={value} value={value}>
-              {words}
-            </option>
-          ))}
-        </select>
-      </label>
+        <OptionMenu label="Doing" value={action} groups={ACTIONS} onPick={setAction} holderClass="tw:w-full" />
+      </div>
       <label>
         As (blank: you)
         <input

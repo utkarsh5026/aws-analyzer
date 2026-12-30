@@ -15,21 +15,19 @@ import { cliCommands } from "../../blocks/findingParts";
 import type { Action } from "../../blocks/types";
 import { changedAgo } from "../../lib/ago";
 import { changesAddress, changesRoute, isBetween, LATEST, railStops, shownFile, stopName } from "../../lib/changes";
+import { type MenuOption, oneGroup, plainOption, withPicked } from "../../lib/menu";
 import { actionLabel, overviewActionRoute } from "../../lib/overview";
 import { ERRORS_TAB, functionPage, pageForAction } from "../../lib/pages";
 import { Icon } from "../Icon";
 import { GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
+import { OptionMenu } from "../OptionMenu";
 import { Counted, Fixes, STRIP, Stat, type VerdictLink, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { codeRoute } from "./codeLinks";
 import { DiffView } from "./DiffView";
 
-const PICK = [
-  "aa-ch-pick tw:py-1 tw:px-2 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:text-[.84rem]",
-  "tw:max-w-[280px]",
-].join(" ");
 const RAIL = "aa-ch-rail tw:grid tw:grid-flow-col tw:auto-cols-fr tw:m-0 tw:p-0 tw:list-none";
 const STOP = [
   "aa-ch-stop tw:relative tw:min-w-0 tw:before:[content:''] tw:before:absolute tw:before:top-[13px]",
@@ -74,28 +72,23 @@ interface Shown {
   args: Record<string, string>;
 }
 
-function optionLabel(stop: VersionStop): string {
-  const named = stop.ref === LATEST ? "$LATEST (the code now)" : `Version ${stop.ref}`;
-  return stop.description ? `${named}: ${stop.description}` : named;
+function versionWords(stop: VersionStop): string {
+  return stop.ref === LATEST ? LATEST : `Version ${stop.ref}`;
 }
 
+function versionOption(stop: VersionStop): MenuOption {
+  const isLatest = stop.ref === LATEST;
+  const same = stop.same_code ? "Same code as the one before" : "";
+  const note = [stop.description || (isLatest ? "The code now" : ""), same].filter(Boolean).join(" · ");
+  return { ...plainOption(stop.ref, versionWords(stop), changedAgo(stop.changed)), note };
+}
+
+/** The versions to compare, newest first as the server lists them, each with what it was for and when it came. */
 function VersionPick(props: { label: string; picked: string; page: ChangesPage; onPick: (ref: string) => void }) {
-  const isListed = props.page.versions.some((stop) => stop.ref === props.picked);
-  return (
-    <select
-      class={PICK}
-      aria-label={props.label}
-      value={props.picked}
-      onChange={(event) => props.onPick(event.currentTarget.value)}
-    >
-      {isListed ? null : <option value={props.picked}>{props.picked || "Pick a version"}</option>}
-      {props.page.versions.map((stop) => (
-        <option key={stop.ref} value={stop.ref}>
-          {optionLabel(stop)}
-        </option>
-      ))}
-    </select>
-  );
+  const { label, picked, page, onPick } = props;
+  const groups = withPicked(oneGroup(page.versions.map(versionOption)), picked);
+  const unpicked = picked ? [] : oneGroup([plainOption("", "Pick a version")]);
+  return <OptionMenu label={label} value={picked} groups={[...unpicked, ...groups]} onPick={onPick} />;
 }
 
 function Picks({ page, name }: { page: ChangesPage; name: string }) {
@@ -123,7 +116,8 @@ function stopNote(stop: VersionStop): string {
 
 function stopTitle(stop: VersionStop): string {
   const same = stop.same_code ? " Its code is the same as the version before it." : "";
-  return `${optionLabel(stop)}.${same} Compare it with the version before it.`;
+  const said = stop.description ? `: ${stop.description}` : "";
+  return `${versionWords(stop)}${said}.${same} Compare it with the version before it.`;
 }
 
 function Rail({ page, name }: { page: ChangesPage; name: string }) {

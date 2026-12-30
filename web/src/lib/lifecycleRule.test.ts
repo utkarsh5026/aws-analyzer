@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { AgeRow } from "../api/s3space";
-import { ageBars, allowed, bestRule, classOptions, paysBackIn, ruleEffect, ruleOf, ruleOptions } from "./lifecycleRule";
+import {
+  ageBars,
+  allowed,
+  bestRule,
+  classMenu,
+  classOptions,
+  paysBackIn,
+  ruleEffect,
+  ruleOf,
+  ruleOptions,
+} from "./lifecycleRule";
 import tried from "./lifecycleRule.cases.json";
 
 const rows = tried.rows as AgeRow[];
@@ -34,6 +44,18 @@ describe("a lifecycle rule on a folder's ages", () => {
     expect(ruleEffect(rows, best, rates).before).toBeGreaterThan(ruleEffect(rows, best, rates).after);
     expect(others.every((other) => (first?.saving ?? 0) >= other.saving)).toBe(true);
     expect(bestRule([], rates)).toEqual({ moveAfter: 30, to: "STANDARD_IA", deleteAfter: null });
+  });
+
+  it("offers each class with its price and catch, by whether a file can be read at once", () => {
+    const [atOnce, archived] = classMenu(rates);
+    expect(atOnce?.options.map((each) => each.value)).toEqual([
+      "STANDARD_IA",
+      "INTELLIGENT_TIERING",
+      "ONEZONE_IA",
+      "GLACIER_IR",
+    ]);
+    expect(archived?.options.map((each) => each.note)).toEqual(["Back in minutes to hours", "Back in 12 to 48 hours"]);
+    expect(atOnce?.options[0]).toMatchObject({ words: "Standard-IA", sign: "$0.0125" });
   });
 
   it("pays back in months, or never", () => {

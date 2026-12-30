@@ -5,7 +5,7 @@
  * finding can open it filled in.
  */
 
-import { Plus, X } from "lucide-preact";
+import { Archive, Plus, X, Zap } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { RuleCode } from "../../../api/s3looks";
 import type { AgeRow, LifecycleRates, SpacePage } from "../../../api/s3space";
@@ -15,9 +15,11 @@ import {
   allowed,
   bestRule,
   CLASS_CATCH,
+  classMenu,
   classOptions,
+  NEEDS_RESTORE,
   paysBackIn,
-  RULE_CLASSES,
+  READ_AT_ONCE,
   type Rule,
   type RuleEffect,
   ruleEffect,
@@ -30,6 +32,7 @@ import { analyticsRoute, RULE_LOOK } from "../../../lib/s3Analytics";
 import { money } from "../../../lib/s3Plans";
 import { Icon } from "../../Icon";
 import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, QUIET } from "../../look";
+import { OptionMenu } from "../../OptionMenu";
 import { whole } from "../../overview/Parts";
 import { useRead } from "../../useRead";
 import { useWidth } from "../../useWidth";
@@ -50,12 +53,17 @@ const DELETED = "var(--bad)";
 const KEPT = "color-mix(in srgb, var(--accent) 34%, var(--paper-2))";
 
 const SENTENCE = [
-  "aa-an-rule tw:m-0 tw:text-[1.16rem] tw:leading-[2.2] tw:font-medium tw:[&_:is(input,select)]:h-9",
-  "tw:[&_:is(input,select)]:mx-1 tw:[&_:is(input,select)]:px-2 tw:[&_:is(input,select)]:border",
-  "tw:[&_:is(input,select)]:border-line-2 tw:[&_:is(input,select)]:border-b-2 tw:[&_:is(input,select)]:rounded-lg",
-  "tw:[&_:is(input,select)]:bg-page tw:[&_:is(input,select)]:text-ink tw:[&_:is(input,select)]:text-[1.05rem]",
-  "tw:[&_:is(input,select)]:font-semibold tw:[&_:is(input,select)]:font-sans tw:[&_input]:w-20",
+  "aa-an-rule tw:m-0 tw:text-[1.16rem] tw:leading-[2.2] tw:font-medium tw:[&_input]:h-9",
+  "tw:[&_input]:mx-1 tw:[&_input]:px-2 tw:[&_input]:border",
+  "tw:[&_input]:border-line-2 tw:[&_input]:border-b-2 tw:[&_input]:rounded-lg",
+  "tw:[&_input]:bg-page tw:[&_input]:text-ink tw:[&_input]:text-[1.05rem]",
+  "tw:[&_input]:font-semibold tw:[&_input]:font-sans tw:[&_input]:w-20",
 ].join(" ");
+const CLASS_FACE = [
+  "aa-an-class tw:inline-flex tw:items-center tw:gap-1.5 tw:h-9 tw:mx-1 tw:px-2 tw:border tw:border-solid tw:border-line-2",
+  "tw:border-b-2 tw:rounded-lg tw:bg-page tw:text-ink tw:text-[1.05rem] tw:font-semibold tw:font-sans tw:cursor-pointer",
+].join(" ");
+const CLASS_ICONS = { [READ_AT_ONCE]: Zap, [NEEDS_RESTORE]: Archive };
 const DROP = [
   "tw:inline-grid tw:place-items-center tw:w-6 tw:h-6 tw:ml-0.5 tw:border-0 tw:rounded-full tw:bg-transparent",
   "tw:text-muted tw:cursor-pointer tw:align-middle tw:hover:bg-paper-2 tw:hover:text-ink",
@@ -99,7 +107,7 @@ function DaysBox({ label, days, onChange }: { label: string; days: number; onCha
   );
 }
 
-function Sentence({ rule, onChange }: { rule: Rule; onChange: Change }) {
+function Sentence({ rule, rates, onChange }: { rule: Rule; rates: LifecycleRates; onChange: Change }) {
   const { moveAfter, deleteAfter } = rule;
   return (
     <p class={SENTENCE}>
@@ -111,17 +119,15 @@ function Sentence({ rule, onChange }: { rule: Rule; onChange: Change }) {
       ) : (
         <>
           Move files to
-          <select
-            aria-label="Storage class to move files to"
+          <OptionMenu
+            label="Storage class to move files to"
             value={rule.to}
-            onChange={(event) => onChange({ ...rule, to: event.currentTarget.value })}
-          >
-            {RULE_CLASSES.map((name) => (
-              <option key={name} value={name}>
-                {classWords(name)}
-              </option>
-            ))}
-          </select>
+            groups={classMenu(rates)}
+            icons={CLASS_ICONS}
+            about={() => "Prices are for storing a GB for a month."}
+            faceClass={CLASS_FACE}
+            onPick={(to) => onChange({ ...rule, to })}
+          />
           once they're
           <DaysBox
             label="Days until files move"
@@ -459,7 +465,7 @@ function RuleBody({ space, first }: { space: SpacePage; first: Rule | null }) {
   return (
     <>
       <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 0 }} aria-label="The rule">
-        <Sentence rule={rule} onChange={change} />
+        <Sentence rule={rule} rates={rates} onChange={change} />
         <Result effect={effect} />
       </section>
       <Ages rows={rows} rates={rates} rule={rule} effect={effect} onChange={change} />

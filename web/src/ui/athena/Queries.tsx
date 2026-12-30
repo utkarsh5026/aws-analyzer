@@ -27,12 +27,13 @@ import { monthlyMoney } from "../../lib/functionList";
 import { secondsWords } from "../../lib/machinePage";
 import { humanSize } from "../../lib/progress";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
+import { CountMenu } from "../CountMenu";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_ENTER, QUIET } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
 import { GROUP } from "../overview/Parts";
 import { useRead } from "../useRead";
-import { Chips, FACTS, FindingBox, Menu, Pill, PythonFor, QueryList, SearchBox, SqlBlock } from "./parts";
+import { Chips, FACTS, FindingBox, Pill, PythonFor, QueryList, SearchBox, SqlBlock } from "./parts";
 
 const SHOWN_AT_FIRST = 80;
 const ROW = "tw:grid tw:grid-cols-[minmax(0,1fr)_420px] tw:gap-4.5 tw:items-start";
@@ -176,13 +177,13 @@ function Filters(props: { page: AthenaPage; filter: QueryFilter; onChange: (next
         picked={filter.status}
         onPick={(status) => onChange({ status })}
       />
-      <Menu
+      <CountMenu
         label="Workgroup"
         value={filter.workgroup}
         options={valuesOf(page.queries.map((query) => query.workgroup))}
         onPick={(workgroup) => onChange({ workgroup })}
       />
-      <Menu
+      <CountMenu
         label="Database"
         value={filter.database}
         options={valuesOf(page.queries.map((query) => query.database))}

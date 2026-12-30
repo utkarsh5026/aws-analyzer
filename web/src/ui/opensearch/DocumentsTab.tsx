@@ -9,6 +9,7 @@ import { RotateCw, Search } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { DocumentsPage, PageDocument, StorePage, VectorCheck, VectorState } from "../../api/opensearch";
 import { countWords } from "../../lib/apiPage";
+import { oneGroup, plainOption } from "../../lib/menu";
 import {
   type DocumentsAsk,
   documentsAddress,
@@ -25,11 +26,14 @@ import {
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_PANEL, PILL, QUIET, RUN, SEG } from "../look";
 import { Trouble } from "../nim/Said";
+import { LabelledMenu } from "../OptionMenu";
 import { Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { DocumentPanel } from "./DocumentPanel";
 import { IndexSelect, NoIndex, OPTION } from "./parts";
+
+const SAMPLE_MENU = oneGroup(SAMPLE_SIZES.map((size) => plainOption(size, `${size} documents`)));
 
 const FORM = `aa-os-form ${OV_PANEL} tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_16px]`;
 const CARD = [
@@ -77,23 +81,21 @@ function AskForm({ page, index, ask, onAsk }: FormProps) {
         value={index}
         onPick={(picked) => onAsk(picked, { where: "", n: ask.n, field: "" })}
       />
-      <label class={OPTION}>
-        Sample
-        <select value={ask.n} onChange={(event) => onAsk(index, { ...ask, n: event.currentTarget.value })}>
-          {SAMPLE_SIZES.map((size) => (
-            <option key={size}>{size}</option>
-          ))}
-        </select>
-      </label>
+      <LabelledMenu
+        label="Sample"
+        value={ask.n}
+        groups={SAMPLE_MENU}
+        about={() => "Read from the index in no order. More find rarer problems, and take longer."}
+        boxClass="tw:w-60"
+        onPick={(n) => onAsk(index, { ...ask, n })}
+      />
       {fields.length > 1 ? (
-        <label class={OPTION}>
-          Vector field
-          <select value={field} onChange={(event) => onAsk(index, { ...ask, field: event.currentTarget.value })}>
-            {fields.map((path) => (
-              <option key={path}>{path}</option>
-            ))}
-          </select>
-        </label>
+        <LabelledMenu
+          label="Vector field"
+          value={field}
+          groups={oneGroup(fields.map((path) => ({ ...plainOption(path), isName: true })))}
+          onPick={(path) => onAsk(index, { ...ask, field: path })}
+        />
       ) : null}
       <label class={`${OPTION} tw:flex-1 tw:min-w-72 tw:[&_input]:flex-1`}>
         Only where

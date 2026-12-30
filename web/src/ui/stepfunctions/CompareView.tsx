@@ -10,13 +10,13 @@ import type { ComparedStep, ExecutionComparison, InputDifference, PageExecution 
 import { DEFAULT_DAYS } from "../../lib/apiPage";
 import {
   barWidth,
+  besideMenu,
   type CompareAsk,
   compareAddress,
   differenceTone,
   INPUT_WORDS,
   longestOf,
   opensOnDifferences,
-  optionWords,
   pickable,
   referenceOf,
   runsWords,
@@ -29,7 +29,7 @@ import { Fixes, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import type { FixPlace } from "./ExecutionInspector";
-import { PartHead, SFN_PICK, SFN_TABLE, STATE_NAME, StatusPill } from "./ExecutionParts";
+import { ExecutionMenu, PartHead, SFN_TABLE, STATE_NAME, StatusPill } from "./ExecutionParts";
 
 const USUAL_DAYS: DayWindow = { days: DEFAULT_DAYS };
 const INDENT_PX = 14;
@@ -41,23 +41,19 @@ const BAR = "tw:block tw:h-1 tw:mt-1 tw:rounded-full tw:origin-left tw:motion-sa
 
 function OtherPicker(props: { found: ExecutionComparison; other: string; onOther: (other: string) => void }) {
   const { found, other, onOther } = props;
+  const listed = pickable(found.others, found.other);
   const chosen = found.other && other ? referenceOf(found.other) : "";
   return (
-    <label class="aa-sfn-beside tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-[.84rem] tw:text-muted">
+    <span class="aa-sfn-beside tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-[.84rem] tw:text-muted">
       Beside
-      <select class={SFN_PICK} value={chosen} onChange={(event) => onOther(event.currentTarget.value)}>
-        <option value="">
-          {found.other && !other
-            ? `the last that succeeded: ${optionWords(found.other)}`
-            : "the last that succeeded before it"}
-        </option>
-        {pickable(found.others, other ? found.other : null).map((execution) => (
-          <option key={execution.arn} value={referenceOf(execution)}>
-            {optionWords(execution)}
-          </option>
-        ))}
-      </select>
-    </label>
+      <ExecutionMenu
+        label="The execution to compare with"
+        value={chosen}
+        groups={besideMenu(found, other)}
+        statusOf={(value) => listed.find((each) => referenceOf(each) === value)?.status ?? ""}
+        onPick={onOther}
+      />
+    </span>
   );
 }
 

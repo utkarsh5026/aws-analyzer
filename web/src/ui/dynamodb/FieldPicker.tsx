@@ -8,15 +8,11 @@ import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { stepTo } from "../../lib/choices";
 import { bestMatch, markedName, matchingFields } from "../../lib/fieldMatch";
 import type { FieldChoice } from "../../lib/queryAdvisor";
-import { POP } from "../chat/Popup";
 import { Icon } from "../Icon";
-import { MENU_GROUP, MENU_LINE, MENU_SIGN, MENU_TITLE } from "../OptionMenu";
+import { MENU_BOX, MENU_GROUP, MENU_LINE, MENU_SIGN, MENU_TITLE } from "../OptionMenu";
+import { useFloating } from "../useFloating";
 
-const LIST = [
-  POP,
-  "aa-ddb-fields tw:left-0 tw:top-[calc(100%_+_6px)] tw:w-80 tw:max-h-84 tw:p-1.25 tw:overflow-y-auto",
-  "tw:[scrollbar-width:thin]",
-].join(" ");
+const LIST = `aa-ddb-fields ${MENU_BOX} tw:w-80`;
 const KEY_TITLE = "Part of a key";
 const OTHER_TITLE = "Other fields";
 const MATCH = "tw:[background:none] tw:text-inherit tw:font-bold tw:underline tw:underline-offset-3";
@@ -108,6 +104,7 @@ interface ListProps extends Pick<FieldPickerProps, "value" | "none" | "label"> {
 /** The open list. `lit` counts its lines from the top, the `none` line included. */
 function FieldList({ id, found, typed, lit, value, none, label, onLight, onPick }: ListProps) {
   const box = useRef<HTMLDivElement>(null);
+  useFloating(box);
   useLayoutEffect(() => {
     box.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [lit]);
@@ -129,6 +126,7 @@ function FieldList({ id, found, typed, lit, value, none, label, onLight, onPick 
       id={id}
       class={LIST}
       role="listbox"
+      popover="manual"
       tabIndex={-1}
       aria-label={label}
       onPointerDown={(event) => event.preventDefault()}

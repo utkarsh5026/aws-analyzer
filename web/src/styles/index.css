@@ -74,7 +74,7 @@
 @layer utilities {
   /* Controls beside a time picker are as tall as it is, whatever kind they are, so a toolbar has one line; so are
      the quick look's buttons. */
-  :is(.aa-fl-controls, .aa-look-actions, :has(> .aa-tp), :has(> * > .aa-tp)) > :is(.aa-ghost, .aa-run, .aa-chip, input, select) {
+  :is(.aa-fl-controls, .aa-look-actions, :has(> .aa-tp), :has(> * > .aa-tp)) > :is(.aa-ghost, .aa-run, .aa-chip, input) {
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;

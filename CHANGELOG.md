@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🌐 **Browser: every drop-down is the page's own, and says more** ([#607](https://github.com/utkarsh5026/aws-analyzer/pull/607))
+  - Each shows what helps you pick: an execution's status and time, a storage class's price and catch, an index's size, a version's description.
+  - A long one has a search box; the arrow keys, a letter and Enter work in all of them.
+  - Home's service menu shows each service's icon.
 - 📊 **Browser: DynamoDB's query menus match the page** ([#606](https://github.com/utkarsh5026/aws-analyzer/pull/606))
   - The menus on the *Query* and *Items* tabs have the page's own colours, in light, dark and every colour scheme.
   - On *Query*, the comparisons are grouped by what they read: the ones that can go by a key, and the ones checked item by item.

@@ -96,9 +96,9 @@ import { LazyWatchPage } from "./watch/LazyWatchPage";
 import { useWatchKey } from "./watch/WatchButton";
 
 const MAIN = [
-  "aa-main tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline-offset:2px]",
-  "tw:[:where(&)_:is(a,button,input,select):focus-visible]:rounded-md tw:min-w-0 tw:pt-7",
+  "aa-main tw:[:where(&)_:is(a,button,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[:where(&)_:is(a,button,input):focus-visible]:[outline-offset:2px]",
+  "tw:[:where(&)_:is(a,button,input):focus-visible]:rounded-md tw:min-w-0 tw:pt-7",
   "tw:px-[clamp(18px,3vw,44px)] tw:pb-20 tw:[outline:none]",
 ].join(" ");
 const SHELL = [

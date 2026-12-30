@@ -5,6 +5,8 @@
 
 import type { AgeRow, LifecycleRates } from "../api/s3space";
 import { agePlace, OLDEST_DAYS } from "./ageScale";
+import { type MenuGroup, type MenuOption, plainOption } from "./menu";
+import { classWords } from "./ranked";
 
 const GB = 1024 ** 3;
 const MONTH_DAYS = 30;
@@ -32,6 +34,26 @@ export const CLASS_CATCH: Record<string, { reads: string; catch: string }> = {
   GLACIER: { reads: "in minutes to hours", catch: "needs a restore first" },
   DEEP_ARCHIVE: { reads: "in 12 to 48 hours", catch: "needs a restore first" },
 };
+
+export const READ_AT_ONCE = "Files stay readable at once";
+export const NEEDS_RESTORE = "Files need a restore before they're read";
+
+/** The classes a rule can move files to, by whether a file can still be read at once, each with its price and catch. */
+export function classMenu(rates: LifecycleRates): MenuGroup[] {
+  const option = (name: string): MenuOption => {
+    const price = rates.storage[name];
+    const { reads, catch: toKnow } = CLASS_CATCH[name] ?? { reads: "", catch: "" };
+    const isArchived = ARCHIVED.has(name);
+    return {
+      ...plainOption(name, classWords(name), price === undefined ? "" : `$${price}`),
+      note: isArchived ? `Back ${reads}` : toKnow.charAt(0).toUpperCase() + toKnow.slice(1),
+    };
+  };
+  return [
+    { title: READ_AT_ONCE, options: RULE_CLASSES.filter((name) => !ARCHIVED.has(name)).map(option) },
+    { title: NEEDS_RESTORE, options: [...ARCHIVED].map(option) },
+  ];
+}
 
 export interface Rule {
   moveAfter: number | null;

@@ -290,3 +290,13 @@ def test_long_files_list_shrinks_with_the_code():
     assert not done, (
         "These are gone or now fit the limit: take them off LONG_FILES in tests/test_style.py, so they can't grow "
         "back. " + ", ".join(done))
+
+
+def test_the_web_page_draws_its_own_menus():
+    """
+    A <select>'s open list and a <datalist>'s suggestions are the browser's own look, which no stylesheet reaches.
+    """
+    page = ROOT / "web" / "src"
+    drawn = [str(path.relative_to(ROOT)) for path in sorted(page.rglob("*.tsx"))
+             if re.search(r"^\s*(return )?<(select|datalist)\b", path.read_text(), re.MULTILINE)]
+    assert not drawn, "Use ui/OptionMenu.tsx, or FieldPicker for a field's name, in " + ", ".join(drawn)

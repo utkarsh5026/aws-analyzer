@@ -13,11 +13,6 @@ import { runTime } from "../../lib/runs";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
 
-const MENU = [
-  "aa-runs-menu tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[.82rem] tw:text-muted tw:[&_select]:py-[5px]",
-  "tw:[&_select]:px-2 tw:[&_select]:border tw:[&_select]:border-line-2 tw:[&_select]:rounded-lg",
-  "tw:[&_select]:bg-surface tw:[&_select]:text-ink tw:[&_select]:max-w-[15em]",
-].join(" ");
 const FIELDS = [
   "aa-runs-fields tw:relative tw:[&_summary]:list-none tw:[&_summary::-webkit-details-marker]:hidden",
   "tw:[&_summary]:cursor-pointer",
@@ -46,35 +41,6 @@ const GROUP_ROW = [
   "tw:[&:focus-visible]:[outline:2px_solid_var(--focus)] tw:[&:focus-visible]:[outline-offset:-2px]",
 ].join(" ");
 const SHARE = "tw:inline-block tw:h-1.5 tw:rounded-full tw:bg-accent tw:align-middle";
-
-/** One choice of a menu: what it says, and the value it picks. */
-export interface MenuChoice {
-  label: string;
-  value: string;
-}
-
-interface MenuProps {
-  label: string;
-  choices: MenuChoice[];
-  value: string;
-  onPick: (value: string) => void;
-}
-
-/** A labelled menu: Sort or Group by. */
-export function RunsMenu({ label, choices, value, onPick }: MenuProps) {
-  return (
-    <label class={MENU}>
-      {label}
-      <select value={value} onChange={(event) => onPick(event.currentTarget.value)}>
-        {choices.map((choice) => (
-          <option key={choice.value} value={choice.value}>
-            {choice.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 function FieldLine({ field, onPick }: { field: RunField; onPick: (name: string) => void }) {
   return (

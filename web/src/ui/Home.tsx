@@ -7,7 +7,7 @@
  * beside the results; under them, "Checked so far" and every service's commands.
  */
 
-import { ChevronDown, ExternalLink, FlaskConical, RotateCw, Search, ShieldCheck, Upload } from "lucide-preact";
+import { ExternalLink, FlaskConical, RotateCw, Search, ShieldCheck, Upload } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
@@ -17,6 +17,7 @@ import { ownServices } from "../lib/bedrock";
 import { kindOf } from "../lib/fileKinds";
 import { fileFromUri } from "../lib/folder";
 import { listPage } from "../lib/functionList";
+import { oneGroup, plainOption } from "../lib/menu";
 import { functionPage, LAMBDA } from "../lib/pages";
 import { type Pasted, readPasted, s3Place, withoutQuotes } from "../lib/pasted";
 import { regionWords } from "../lib/regions";
@@ -27,6 +28,7 @@ import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RISE, SHEEN, SHINE, SPIN } from "./look";
 import { Nothing, Trouble } from "./nim/Said";
+import { OptionMenu } from "./OptionMenu";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
 import { FileIcon } from "./s3/FileIcon";
@@ -116,12 +118,9 @@ const SEARCHBOX = [
 const PICKER = [
   "aa-picker tw:relative tw:flex-none tw:flex tw:items-center tw:gap-2 tw:h-11.5 tw:pt-0 tw:pr-2.5",
   "tw:pb-0 tw:pl-3 tw:rounded-xl tw:bg-paper-2 tw:text-ink tw:font-semibold tw:text-[.95rem]",
-  "tw:cursor-pointer tw:hover:bg-accent-soft tw:[&_img]:w-5.5 tw:[&_img]:h-5.5",
-  "tw:[&:is(html_*)_img]:rounded-sm tw:[&_select]:absolute tw:[&_select]:inset-0",
-  "tw:[&_select]:w-full tw:[&_select]:h-full tw:[&_select]:opacity-0 tw:[&_select]:border-0",
-  "tw:[&_select]:cursor-pointer tw:[&_select]:[font:inherit]",
-  "tw:[&:has(select:focus-visible)]:[outline:2px_solid_var(--focus)]",
-  "tw:[&:has(select:focus-visible)]:[outline-offset:2px]",
+  "tw:border-0 tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-accent-soft tw:[&_img]:w-5.5 tw:[&_img]:h-5.5",
+  "tw:[&:is(html_*)_img]:rounded-sm tw:[&[aria-expanded=true]]:bg-accent-soft",
+  "tw:[@media(max-width:820px)]:[&_.aa-om-picked]:hidden",
 ].join(" ");
 const SEARCH_KEYS = [
   "aa-search-keys tw:flex-none tw:flex tw:items-center tw:gap-[5px] tw:text-muted tw:text-[.78rem]",
@@ -457,28 +456,27 @@ interface SearchBoxProps {
   onKey: (event: KeyboardEvent) => void;
 }
 
+function ServiceMark({ service }: { service: Service | undefined }) {
+  return service ? <ServiceIcon service={service} /> : null;
+}
+
 function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) {
   const index = indexes.value.get(service.key);
   const what = index ? `${plainKinds(index)}` : service.title;
   const placeholder = useTypedPlaceholder(searchHints(service.key, what), query !== "");
   return (
     <div class={SEARCHBOX}>
-      <label class={PICKER} title="The service to search">
-        <ServiceIcon service={service} />
-        <span class="aa-picker-name tw:[@media(max-width:820px)]:hidden">{service.title}</span>
-        <Icon of={ChevronDown} size={PICKER_ICON} />
-        <select
-          aria-label="Service to search"
-          value={service.key}
-          onChange={(event) => chooseSearchService(event.currentTarget.value)}
-        >
-          {services.map((each) => (
-            <option key={each.key} value={each.key}>
-              {each.title}
-            </option>
-          ))}
-        </select>
-      </label>
+      <OptionMenu
+        label="Service to search"
+        value={service.key}
+        groups={oneGroup(services.map((each) => plainOption(each.key, each.title)))}
+        markOf={(option) => <ServiceMark service={services.find((each) => each.key === option.value)} />}
+        boxClass="aa-picker-box tw:w-max tw:max-w-[92vw]"
+        isWide
+        canFind={false}
+        faceClass={PICKER}
+        onPick={chooseSearchService}
+      />
       <Icon of={Search} size={PICKER_ICON} />
       <input
         id="search"

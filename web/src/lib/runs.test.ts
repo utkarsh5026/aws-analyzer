@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { RunField, RunInfo, RunLine, RunsPage } from "../api/types";
+import type { MenuGroup } from "./menu";
 import {
   chipCounts,
   chipOf,
+  groupingMenu,
   groupRuns,
   liveAddress,
   memoryUsed,
   mergeRuns,
+  orderMenu,
   queryNote,
-  runGroupings,
-  runOrders,
   runSummary,
   runsAddress,
   runTime,
@@ -143,20 +144,14 @@ describe("asking the runs' fields", () => {
   });
 
   it("offers Lambda's orders and groupings, then the function's own fields that some run has", () => {
-    const orders = runOrders(fields, "");
-    expect(orders.map((order) => order.sort)).toContain("-rows");
-    expect(orders.map((order) => order.sort)).not.toContain("-cacheKey");
-    expect(runGroupings(fields, "").map((grouping) => grouping.field)).toEqual([
-      "",
-      "error_type",
-      "status",
-      "version",
-      "hour",
-      "day",
-      "cold",
-      "rows",
+    const values = (groups: MenuGroup[]) => groups.map((group) => group.options.map((option) => option.value));
+    expect(values(orderMenu(fields, ""))).toEqual([["", "started", "-duration", "-memory", "-init"], ["-rows"]]);
+    expect(values(groupingMenu(fields, ""))).toEqual([
+      [""],
+      ["error_type", "status", "version", "hour", "day", "cold"],
+      ["rows"],
     ]);
-    expect(runOrders(fields, "-gone").at(-1)).toEqual({ label: "-gone", sort: "-gone" });
+    expect(values(orderMenu(fields, "-gone")).at(-1)).toEqual(["-gone"]);
   });
 
   it("says what a query did, why it wasn't read, or the field meant", () => {

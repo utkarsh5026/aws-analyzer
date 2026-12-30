@@ -5,6 +5,7 @@
  */
 
 import type { RunField, RunGroup, RunInfo, RunsPage } from "../api/types";
+import { type MenuGroup, oneGroup, plainOption, withPicked } from "./menu";
 
 /** A chip over the runs: what it says, and which runs it keeps. */
 export interface RunChip {
@@ -118,28 +119,6 @@ export function loggedFields(fields: RunField[]): RunField[] {
 }
 
 /**
- * The orders the Sort menu offers: Lambda's, then each field the function logs, largest first; the one the address
- * asks for is kept even when no run has it now.
- */
-export function runOrders(fields: RunField[], current: string): RunOrder[] {
-  const logged = loggedFields(fields).map((field) => ({
-    label: `${field.name}, largest first`,
-    sort: `-${field.name}`,
-  }));
-  const orders = [...LAMBDA_ORDERS, ...logged];
-  const isListed = orders.some((order) => order.sort === current);
-  return isListed ? orders : [...orders, { label: current, sort: current }];
-}
-
-/** The fields the Group by menu offers: Lambda's, then each field the function logs; the address's one is kept. */
-export function runGroupings(fields: RunField[], current: string): RunGrouping[] {
-  const logged = loggedFields(fields).map((field) => ({ label: field.name, field: field.name }));
-  const groupings = [...LAMBDA_GROUPINGS, ...logged];
-  const isListed = groupings.some((grouping) => grouping.field === current);
-  return isListed ? groupings : [...groupings, { label: current, field: current }];
-}
-
-/**
  * What the search did as a query, in a sentence: how many runs it kept, why it couldn't be read, or which field no run
  * has (with the one meant). '' when the search was words.
  */
@@ -193,4 +172,44 @@ export function mergeRuns(runs: RunInfo[], fresh: RunInfo[]): RunInfo[] {
     if (!held || run.lines.length >= held.lines.length) byKey.set(run.key, run);
   }
   return [...byKey.values()].sort(newestFirst);
+}
+
+const LOGGED_TITLE = "Fields it logs";
+const LARGEST_FIRST = "largest first";
+
+/** The Sort menu's groups: Lambda's own numbers, then the fields the function logs. */
+export function orderMenu(fields: RunField[], current: string): MenuGroup[] {
+  const own = LAMBDA_ORDERS.map((order) => plainOption(order.sort, order.label));
+  const logged = loggedFields(fields).map((field) => ({
+    ...plainOption(`-${field.name}`, field.name),
+    isName: true,
+    short: `${field.name}, ${LARGEST_FIRST}`,
+  }));
+  const groups = [...oneGroup(own), { title: `${LOGGED_TITLE}, ${LARGEST_FIRST}`, options: logged }];
+  return withPicked(
+    groups.filter((group) => group.options.length),
+    current,
+  );
+}
+
+function countedRuns(runs: number): string {
+  return `${runs} ${runs === 1 ? "run" : "runs"}`;
+}
+
+/** The Group by menu's groups: none, what Lambda records, then the fields the function logs, each with its runs. */
+export function groupingMenu(fields: RunField[], current: string): MenuGroup[] {
+  const own = LAMBDA_GROUPINGS.map((grouping) => plainOption(grouping.field, grouping.label));
+  const logged = loggedFields(fields).map((field) => ({
+    ...plainOption(field.name, field.name, countedRuns(field.runs)),
+    isName: true,
+  }));
+  const groups = [
+    ...oneGroup(own.filter((option) => !option.value)),
+    ...oneGroup(own.filter((option) => option.value)),
+    { title: LOGGED_TITLE, options: logged },
+  ];
+  return withPicked(
+    groups.filter((group) => group.options.length),
+    current,
+  );
 }

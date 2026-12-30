@@ -1,14 +1,17 @@
 /** What the tabs of an OpenSearch store's page share: an index's status pill, the index they're on, their form look. */
 
 import type { PageIndex, StorePage } from "../../api/opensearch";
+import { countWords } from "../../lib/apiPage";
+import { oneGroup, plainOption, withPicked } from "../../lib/menu";
 import { B_NOTE, PILL } from "../look";
+import { LabelledMenu } from "../OptionMenu";
 import { Unread } from "./OverviewTab";
 
 export const OPTION = [
   "aa-os-option tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.84rem]",
-  "tw:[&_:is(select,input)]:py-1 tw:[&_:is(select,input)]:px-2 tw:[&_:is(select,input)]:border",
-  "tw:[&_:is(select,input)]:border-line-2 tw:[&_:is(select,input)]:rounded-lg tw:[&_:is(select,input)]:bg-surface",
-  "tw:[&_:is(select,input)]:text-ink tw:[&_:is(select,input)]:text-[.84rem]",
+  "tw:[&_input]:py-1 tw:[&_input]:px-2 tw:[&_input]:border",
+  "tw:[&_input]:border-line-2 tw:[&_input]:rounded-lg tw:[&_input]:bg-surface",
+  "tw:[&_input]:text-ink tw:[&_input]:text-[.84rem]",
 ].join(" ");
 
 export const SETTINGS = [
@@ -34,20 +37,12 @@ interface IndexSelectProps {
 
 /** The index a tab is about, picked from the store's. One the address names but the list left out stays picked. */
 export function IndexSelect({ indexes, value, onPick }: IndexSelectProps) {
-  const isListed = indexes.some((index) => index.name === value);
-  return (
-    <label class={OPTION}>
-      Index
-      <select value={value} onChange={(event) => onPick(event.currentTarget.value)}>
-        {indexes.map((index) => (
-          <option key={index.name} value={index.name}>
-            {index.name}
-          </option>
-        ))}
-        {isListed || !value ? null : <option value={value}>{value}</option>}
-      </select>
-    </label>
-  );
+  const options = indexes.map((index) => ({
+    ...plainOption(index.name, index.name, index.documents === null ? "" : countWords(index.documents)),
+    isName: true,
+    note: index.vectors || "No vectors",
+  }));
+  return <LabelledMenu label="Index" value={value} groups={withPicked(oneGroup(options), value)} onPick={onPick} />;
 }
 
 /** What a tab about an index says when there's none to be about. */

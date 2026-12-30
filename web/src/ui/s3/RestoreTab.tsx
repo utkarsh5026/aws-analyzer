@@ -31,10 +31,10 @@ const PLAN_FORM = [
   "aa-plan-form tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:py-3.5 tw:px-4 tw:border tw:border-line",
   "tw:rounded-xl tw:bg-surface tw:[&_label]:flex tw:[&_label]:flex-col tw:[&_label]:gap-1",
   "tw:[&_label]:[flex:1_1_260px] tw:[&_label]:min-w-0 tw:[&_label]:text-[.8rem] tw:[&_label]:text-muted",
-  "tw:[&_:is(input,select)]:py-[7px] tw:[&_:is(input,select)]:px-2.5 tw:[&_:is(input,select)]:border",
-  "tw:[&_:is(input,select)]:border-line-2 tw:[&:is(html_*)_:is(input,select)]:rounded-lg",
-  "tw:[&_:is(input,select)]:bg-page tw:[&:is(html_*)_:is(input,select)]:text-ink",
-  "tw:[&:is(html_*)_:is(input,select)]:[font:.9rem_var(--mono)] tw:[&_:is(input,select)]:min-w-0",
+  "tw:[&_input]:py-[7px] tw:[&_input]:px-2.5 tw:[&_input]:border",
+  "tw:[&_input]:border-line-2 tw:[&:is(html_*)_input]:rounded-lg",
+  "tw:[&_input]:bg-page tw:[&:is(html_*)_input]:text-ink",
+  "tw:[&:is(html_*)_input]:[font:.9rem_var(--mono)] tw:[&_input]:min-w-0",
 ].join(" ");
 const PLAN_TIER = [
   "aa-plan-tier tw:flex tw:flex-col tw:gap-1 tw:py-3.5 tw:px-4 tw:border tw:border-line-2 tw:rounded-xl",

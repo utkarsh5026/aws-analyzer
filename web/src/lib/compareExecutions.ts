@@ -3,12 +3,19 @@
  * a few words, and which rows show when only what differs is asked for.
  */
 
-import type { ComparedStep, InputDifference, PageExecution, StateRuns } from "../api/stepfunctions";
+import type {
+  ComparedStep,
+  ExecutionComparison,
+  InputDifference,
+  PageExecution,
+  StateRuns,
+} from "../api/stepfunctions";
 import { DEFAULT_DAYS } from "./apiPage";
 import { type DayWindow, dayQuery } from "./dayWindow";
 import { EXPRESS_MARK } from "./executionPage";
 import { startedWords } from "./executions";
-import { STEPFUNCTIONS, secondsWords, statusWords } from "./machinePage";
+import { STEPFUNCTIONS, secondsWords, statusTone, statusWords } from "./machinePage";
+import { type MenuGroup, type MenuOption, oneGroup, plainOption } from "./menu";
 
 const USUAL: DayWindow = { days: DEFAULT_DAYS };
 /** With more states than this, the table opens on the ones that differ. */
@@ -47,9 +54,40 @@ export function referenceOf(execution: PageExecution): string {
   return execution.arn.includes(EXPRESS_MARK) ? execution.arn : execution.name;
 }
 
-/** An execution as a line of the picker: 'ord-7f3a · failed · 18 Dec 14:02'. */
-export function optionWords(execution: PageExecution, now = Date.now()): string {
-  return [execution.name, statusWords(execution.status), startedWords(execution.start, now)].join(" · ");
+/** An execution as a line of a menu: its name, how it ended and why, and when it started at the right. */
+export function executionOption(execution: PageExecution, value: string, now = Date.now()): MenuOption {
+  const took = execution.seconds === null ? "" : secondsWords(execution.seconds);
+  return {
+    ...plainOption(value, execution.name, startedWords(execution.start, now)),
+    isName: true,
+    note: [statusWords(execution.status), took, execution.error].filter(Boolean).join(" · "),
+  };
+}
+
+/** What an execution can be put beside: the last that succeeded, by itself, then the others. */
+export function besideMenu(found: ExecutionComparison, other: string, now = Date.now()): MenuGroup[] {
+  const usual = found.other && !other ? found.other.name : "";
+  const words = "The last that succeeded";
+  const first = {
+    ...plainOption("", words),
+    note: usual || "Before this one",
+    short: usual ? `${words}: ${usual}` : words,
+  };
+  const listed = pickable(found.others, other ? found.other : null);
+  return [
+    ...oneGroup([first]),
+    { title: "Another execution", options: listed.map((each) => executionOption(each, referenceOf(each), now)) },
+  ].filter((group) => group.options.length);
+}
+
+/** The executions the flow can be drawn for: the ones that failed, then the rest. */
+export function drawnMenu(recent: PageExecution[], now = Date.now()): MenuGroup[] {
+  const isBad = (execution: PageExecution) => statusTone(execution.status) === "bad";
+  const options = (kept: PageExecution[]) => kept.map((each) => executionOption(each, each.name, now));
+  return [
+    { title: "Didn't succeed", options: options(recent.filter(isBad)) },
+    { title: "Succeeded or running", options: options(recent.filter((each) => !isBad(each))) },
+  ].filter((group) => group.options.length);
 }
 
 /** The executions the picker lists: `others`, and the one beside it when it's older than they go. */

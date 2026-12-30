@@ -5,9 +5,9 @@ import {
   FILTER_COMPARISONS,
   ITEM_GROUP,
   KEY_GROUP,
-  type MenuGroup,
   SORT_COMPARISONS,
 } from "./comparisons";
+import type { MenuGroup } from "./menu";
 import { FILTER_OPERATORS, SORT_OPERATORS } from "./tablePage";
 
 const valuesOf = (groups: MenuGroup[]) => groups.flatMap((group) => group.options.map((each) => each.value)).sort();

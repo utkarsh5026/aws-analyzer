@@ -3,22 +3,8 @@
  * grouped by what they read. A key answers `is`, `starts with` and the ranges; the rest are checked item by item.
  */
 
+import { type MenuGroup, plainOption as option } from "./menu";
 import type { ItemFilter } from "./tablePage";
-
-/** One line of a menu: what it picks, in words, and a sign or a few words that tell it apart ('' for none). */
-export interface MenuOption {
-  value: string;
-  words: string;
-  sign: string;
-}
-
-export interface MenuGroup {
-  /** What its options share; '' for a group set apart by a line alone. */
-  title: string;
-  options: MenuOption[];
-}
-
-const option = (value: string, words: string, sign = ""): MenuOption => ({ value, words, sign });
 
 const IS = option("=", "is", "=");
 const STARTS_WITH = option("begins_with", "starts with", "abc…");

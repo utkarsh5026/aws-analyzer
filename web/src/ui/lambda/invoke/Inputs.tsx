@@ -7,7 +7,14 @@
 import { Check, CircleAlert, Pencil, Play, Plus, ShieldCheck, Upload, X } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
 import type { InvokeCall, InvokeSetup } from "../../../api/invoke";
-import { byteWords, checkEvent, eventFileProblem, eventFileText, formatEvent } from "../../../lib/invoke";
+import {
+  byteWords,
+  checkEvent,
+  eventFileProblem,
+  eventFileText,
+  formatEvent,
+  qualifierMenu,
+} from "../../../lib/invoke";
 import { callTone, isUnanswered, onceAClick } from "../../../lib/invokeCalls";
 import {
   type Inputs,
@@ -22,15 +29,12 @@ import { Icon } from "../../Icon";
 import { type JobChecking, TryAnyway } from "../../JobCheck";
 import { JsonEditor } from "../../JsonEditor";
 import { CHIP, GHOST, OV_ENTER, SPIN, SR } from "../../look";
+import { OptionMenu } from "../../OptionMenu";
 import { BUTTON, whole } from "../../overview/Parts";
 
 const EVENTS = "aa-iv-events tw:border-0 tw:p-0 tw:mx-0 tw:mt-0 tw:flex tw:flex-wrap tw:gap-1.5 tw:mb-2.5";
 const EDITOR_LINE = "aa-iv-check tw:flex tw:items-center tw:gap-2 tw:mt-1.5 tw:text-[.8rem] tw:text-muted";
 const RUN_SIDE = "aa-iv-run tw:flex tw:flex-col tw:gap-3 tw:text-[.84rem]";
-const PICK = [
-  "aa-iv-pick tw:w-full tw:py-1.5 tw:px-2 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink",
-  "tw:text-[.84rem]",
-].join(" ");
 const WARNING = [
   "aa-iv-warning tw:flex tw:gap-2 tw:items-start tw:m-0 tw:py-2 tw:px-2.5 tw:rounded-lg tw:text-[.8rem]",
   "tw:bg-warn-soft tw:text-ink tw:[&_svg]:text-warn tw:[&_svg]:flex-none tw:[&_svg]:mt-0.5",
@@ -318,18 +322,13 @@ function RunSide(props: InputsProps & { onSubmit: () => void; isStopped: boolean
   const areAllReady = inputs.list.every(canSend);
   return (
     <div class={RUN_SIDE}>
-      <select
-        class={PICK}
-        aria-label="What to run"
+      <OptionMenu
+        label="What to run"
         value={running.qualifier}
-        onChange={(event) => onRunning({ ...running, qualifier: event.currentTarget.value })}
-      >
-        {setup.qualifiers.map((each) => (
-          <option key={each.name} value={each.name}>
-            {each.kind === "alias" ? `${each.name} → version ${each.version}` : each.name}
-          </option>
-        ))}
-      </select>
+        groups={qualifierMenu(setup.qualifiers)}
+        onPick={(qualifier) => onRunning({ ...running, qualifier })}
+        holderClass="tw:w-full"
+      />
       <button type="button" class={GO} disabled={!isOpenReady || props.isStopped} onClick={onceAClick(props.onSubmit)}>
         <Icon of={Play} size={14} />
         <span class="tw:truncate">{running.dryRun ? "Check" : `Invoke with ${input.name}`}</span>

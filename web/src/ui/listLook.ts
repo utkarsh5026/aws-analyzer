@@ -191,11 +191,11 @@ export const FL_BODY = [
 ].join(" ");
 export const FL = [
   "aa-fl tw:flex tw:flex-col tw:gap-4",
-  "tw:[&_:is(a,button,select,input):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[&_:is(a,button,select,input):focus-visible]:[outline-offset:2px]",
-  "tw:[&:is(html_*)_:is(a,button,select,input):focus-visible]:rounded-md",
+  "tw:[&_:is(a,button,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(a,button,input):focus-visible]:[outline-offset:2px]",
+  "tw:[&:is(html_*)_:is(a,button,input):focus-visible]:rounded-md",
   "tw:[&:is(html_*)_button]:[font:inherit] tw:[&:is(html_*)_button]:text-inherit",
-  "tw:[&_select]:[font:inherit] tw:[&_select]:text-inherit tw:[&_input]:[font:inherit]",
+  "tw:[&_input]:[font:inherit]",
   "tw:[&_input]:text-inherit",
 ].join(" ");
 export const FL_TOP = [

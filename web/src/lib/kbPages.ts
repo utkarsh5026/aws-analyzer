@@ -8,6 +8,7 @@ import type { Command } from "../api/types";
 import type { Action } from "../blocks/types";
 import { isInS3 } from "./chat";
 import { askOptions, casesText, SEARCH_TAB, type SearchAsk } from "./kbSearch";
+import { type MenuGroup, oneGroup, plainOption } from "./menu";
 import { pageRoute, routeFor } from "./route";
 
 export const BEDROCK_KB = "bedrock_kb";
@@ -230,14 +231,19 @@ export function isStillInS3(file: KbFile): boolean {
 export interface FileSort {
   key: string;
   label: string;
+  /** Which end comes first. */
+  note: string;
 }
 
 export const FILE_SORTS: FileSort[] = [
-  { key: "", label: "Problems first" },
-  { key: "name", label: "Name" },
-  { key: "changed", label: "Changed in S3" },
-  { key: "size", label: "Size" },
+  { key: "", label: "Problems first", note: "Failed, changed and new files on top" },
+  { key: "name", label: "Name", note: "A to Z" },
+  { key: "changed", label: "Changed in S3", note: "Newest first" },
+  { key: "size", label: "Size", note: "Largest first" },
 ];
+export const FILE_SORT_MENU: MenuGroup[] = oneGroup(
+  FILE_SORTS.map((sort) => ({ ...plainOption(sort.key, sort.label), note: sort.note })),
+);
 
 const TYPE_MARK = ".";
 
