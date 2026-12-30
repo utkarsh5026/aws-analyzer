@@ -5865,6 +5865,22 @@ def test_a_tables_payloads_are_read_by_what_is_in_them(page, served):
     expect(item.locator(".aa-pl-how")).to_contain_text("base64")
 
 
+def test_a_list_of_one_record_is_a_table_like_a_list_of_several(page, served):
+    _open(page, served, PAYLOADS)
+    page.get_by_role("button", name="More for these items").click()
+    page.get_by_role("menuitem", name="Paste a payload to read").click()
+    page.get_by_label("The payload to read").fill('{"lines": [{"sku": "A1", "qty": 2}], "prefs": {"theme": "dark"}}')
+    page.get_by_role("button", name="Read it").click()
+
+    table = page.locator(".aa-pl-table")
+    expect(table.locator("th")).to_have_text(["sku", "qty"])
+    expect(table.locator("tbody tr")).to_have_count(1)
+    table.get_by_role("button", name="A1").click()
+    expect(page.locator(".aa-pl-reach")).to_contain_text('["lines"][0]["sku"]')
+    theme = page.locator(".aa-pl-line", has_text="theme").last
+    assert theme.evaluate("line => getComputedStyle(line).borderBottomWidth") == "1px", "a lone pair is ruled too"
+
+
 def test_a_search_looks_inside_payloads_and_two_are_compared(page, served):
     _open(page, served, PAYLOADS)
     rows = page.locator(".aa-ddb-row")

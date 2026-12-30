@@ -1,5 +1,5 @@
 /**
- * A value as its parts: names and values on a line each, what's nested under what holds it, and a payload found inside a
+ * A value as its parts: names and values as a table's ruled lines, without a header to repeat, what's nested under what holds it, and a payload found inside a
  * text opened in its place. Each part is drawn as its shape asks (a table, a picture of numbers), only once it's open,
  * and a map of hundreds of keys a page at a time with a search of its own.
  */
@@ -41,7 +41,7 @@ const PREVIEW_KEYS = 4;
 const PREVIEW_CHARS = 70;
 
 const LINE = [
-  "tw:flex tw:gap-3 tw:px-1.5 tw:rounded-md tw:cursor-pointer tw:hover:bg-paper-2 tw:[&.aa-on]:bg-[var(--line-lit)]",
+  "tw:flex tw:gap-3 tw:px-1.5 tw:py-0.5 tw:border-b tw:border-line tw:cursor-pointer tw:hover:bg-paper-2 tw:[&.aa-on]:bg-[var(--line-lit)]",
   "tw:font-mono tw:text-[.82rem] tw:leading-[1.75]",
 ].join(" ");
 const NAME = [

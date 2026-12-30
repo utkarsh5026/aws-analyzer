@@ -65,7 +65,7 @@ An event with JSON inside its JSON, opened in place.
 
 **A click on a row** opens the item, with a tab for each payload.
 
-- **Payloads are laid out to read.** Lists become tables, and text that holds more JSON opens in its place. A traceback starts at its error and marks where your code stopped. Long lists of numbers are drawn as a line.
+- **Payloads are laid out to read.** Lists of records become tables, even a list of one, and names and values line up between thin rules. Text that holds more JSON opens in its place. A traceback starts at its error and marks where your code stopped. Long lists of numbers are drawn as a line.
 - **Big ones stay readable.** A table of 100 columns shows the 7 that tell its rows apart and says what's the same in every row; *Columns* adds others, and is remembered. A row unfolds to all its values.
 - **One huge column keeps to its place.** A very long text takes the width that's left, on one line with its size, so the other columns stay in view. A click opens all of it under its row, as it does for a nested value or JSON in a cell.
 - **Click any value** for the Python that reaches it, through every layer of decoding, ready to copy. *Items with this* finds the others that have it.

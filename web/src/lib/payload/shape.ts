@@ -18,6 +18,8 @@ const GRID_SIDE = 5;
 const NUMBERS_FEWEST = 20;
 const SHORT_LIST = 8;
 const CHAIN_MOST = 16;
+/** A longer text gets a line of its own, in a list or a list's only map. */
+const SHORT_TEXT = 60;
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 /** What people look for in a row first, best first; a numbered column (feature_07) is what they look for last. */
@@ -33,8 +35,21 @@ export function isNumeric(value: Plain | undefined): boolean {
   return typeof value === "number" || (typeof value === "string" && NUMBER.test(value));
 }
 
+/** Whether a list's only map reads whole as a table's one row: few columns, each a short value. */
+function fitsOneRow(row: PlainMap): boolean {
+  const values = Object.values(row);
+  return (
+    values.length > 0 &&
+    values.length <= PLAIN_COLUMNS &&
+    values.every((each) => !hasParts(each) && String(each).length <= SHORT_TEXT)
+  );
+}
+
+/** Maps to draw as a table: two or more, or one that fits a row, so an order of one line looks like an order of three. */
 export function isRows(value: Plain | undefined): value is PlainMap[] {
-  return Array.isArray(value) && value.length > 1 && value.every(isMap);
+  if (!Array.isArray(value) || !value.every(isMap)) return false;
+  const [first, ...others] = value;
+  return first !== undefined && (others.length > 0 || fitsOneRow(first));
 }
 
 export interface ColumnKinds {
@@ -92,9 +107,6 @@ export interface RowKind {
   name: string;
   rows: PlacedRow[];
 }
-
-/** A longer text in a list gets a line of its own. */
-const SHORT_LIST_TEXT = 60;
 
 const NAMED_BY = ["type", "kind", "event"];
 const NAME_KEYS = 3;
@@ -168,7 +180,7 @@ export function isShortList(value: Plain): value is Plain[] {
     Array.isArray(value) &&
     value.length > 0 &&
     value.length <= SHORT_LIST &&
-    value.every((each) => !hasParts(each) && String(each).length <= SHORT_LIST_TEXT)
+    value.every((each) => !hasParts(each) && String(each).length <= SHORT_TEXT)
   );
 }
 
