@@ -5,19 +5,16 @@
  */
 
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Plus, X } from "lucide-preact";
+import type { ComponentProps } from "preact";
 import { useState } from "preact/hooks";
 import type { AccessPath } from "../../api/dynamodb";
-import {
-  FILTER_OPERATORS,
-  type ItemFilter,
-  type ItemsQuery,
-  NO_QUERY,
-  pathName,
-  SORT_OPERATORS,
-  takesValue,
-} from "../../lib/tablePage";
+import { FILTER_COMPARISONS, type MenuOption, SORT_COMPARISONS } from "../../lib/comparisons";
+import type { FieldChoice } from "../../lib/queryAdvisor";
+import { type ItemFilter, type ItemsQuery, NO_QUERY, pathName, takesValue } from "../../lib/tablePage";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, RUN } from "../look";
+import { OptionMenu } from "../OptionMenu";
+import { FieldPicker } from "./FieldPicker";
 
 /** A text box or list of the table page's forms. */
 export const BOX = [
@@ -37,52 +34,25 @@ const BARE = [
 ].join(" ");
 /** Says what type a key takes to a screen reader, and on hover: the box has no room for it. */
 const HIDDEN = "tw:absolute tw:w-px tw:h-px tw:overflow-hidden tw:[clip-path:inset(50%)]";
-const COLUMNS_LIST = "aa-ddb-columns";
 const EMPTY_FILTER: ItemFilter = { attribute: "", op: "=", value: "" };
 
-export function Operators({ value, options, label, onPick, disabled = false, isBare = false }: OperatorsProps) {
-  return (
-    <select
-      class={isBare ? `${BARE} tw:text-muted` : `${BOX} tw:flex-none`}
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onPick(event.currentTarget.value)}
-    >
-      {Object.entries(options).map(([op, words]) => (
-        <option key={op} value={op}>
-          {words}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-interface OperatorsProps {
-  value: string;
-  options: Record<string, string>;
-  label: string;
-  onPick: (op: string) => void;
-  disabled?: boolean;
-  /** Drawn inside a field that has the border. */
-  isBare?: boolean;
-}
-
 /** One condition as boxes: an attribute, how it compares and a value; `what` names it for a screen reader. */
-export function FilterRow({ filter, onChange, onDrop, what = "filter", list = COLUMNS_LIST, example }: FilterRowProps) {
+export function FilterRow({ filter, fields, onChange, onDrop, what = "filter", compare }: FilterRowProps) {
+  const example = fields.find((field) => field.name === filter.attribute.trim())?.example;
   return (
     <div class="aa-ddb-filter tw:flex tw:items-center tw:gap-1.5 tw:min-w-0">
-      <input
+      <FieldPicker
         class={`${BOX} tw:w-44 tw:font-mono`}
-        aria-label={`Attribute to ${what} by`}
+        label={`Attribute to ${what} by`}
         placeholder="attribute"
-        list={list}
+        fields={fields}
         value={filter.attribute}
-        onInput={(event) => onChange({ ...filter, attribute: event.currentTarget.value })}
+        onValue={(attribute) => onChange({ ...filter, attribute })}
       />
-      <Operators
+      <OptionMenu
+        groups={FILTER_COMPARISONS}
+        {...compare}
         value={filter.op}
-        options={FILTER_OPERATORS}
         label={`How the ${what} compares`}
         onPick={(op) => onChange({ ...filter, op })}
       />
@@ -110,28 +80,27 @@ interface FilterRowProps {
   /** Takes the row away; missing for one that has to stay. */
   onDrop?: (() => void) | undefined;
   what?: string;
-  /** The id of the datalist its attribute box offers. */
-  list?: string;
-  /** A value the attribute has, shown while the box is empty. */
-  example?: string | undefined;
+  /** The attributes its box offers. */
+  fields: FieldChoice[];
+  /** How its comparisons are laid out, when not as a filter's. */
+  compare?: Pick<ComponentProps<typeof OptionMenu>, "groups" | "icons" | "about" | "isWide" | "boxClass">;
+}
+
+function pathOption(path: AccessPath): MenuOption {
+  return { value: path.index, words: `${pathName(path)}, by ${path.partition_key}`, sign: "" };
 }
 
 /** The table's key or an index's, to ask by. */
 function PathPicker({ paths, index, onPick }: { paths: AccessPath[]; index: string; onPick: (index: string) => void }) {
   if (paths.length < 2) return null;
   return (
-    <select
-      class={BOX}
-      aria-label="Which key to ask by"
+    <OptionMenu
+      label="Which key to ask by"
       value={index}
-      onChange={(event) => onPick(event.currentTarget.value)}
-    >
-      {paths.map((path) => (
-        <option key={path.index} value={path.index}>
-          {`${pathName(path)}, by ${path.partition_key}`}
-        </option>
-      ))}
-    </select>
+      groups={[{ title: "", options: paths.map(pathOption) }]}
+      boxClass="tw:min-w-54 tw:w-max tw:max-w-[420px]"
+      onPick={onPick}
+    />
   );
 }
 
@@ -158,13 +127,13 @@ function KeyFields({ path, draft, onDraft }: { path: AccessPath; draft: ItemsQue
         />
       </label>
       {path.sort_key && hasPartition ? (
-        <label class={`${KEY_FIELD} tw:[flex:1.4_1_280px]`}>
+        <div class={`${KEY_FIELD} tw:[flex:1.4_1_280px]`}>
           <KeyName name={path.sort_key} type={path.sort_type} />
           <span class="tw:flex tw:flex-1 tw:gap-1 tw:min-w-0">
-            <Operators
+            <OptionMenu
               isBare
               value={draft.op}
-              options={SORT_OPERATORS}
+              groups={SORT_COMPARISONS}
               label={`How ${path.sort_key} compares`}
               onPick={(op) => onDraft({ ...draft, op })}
             />
@@ -176,7 +145,7 @@ function KeyFields({ path, draft, onDraft }: { path: AccessPath; draft: ItemsQue
               onInput={(event) => onDraft({ ...draft, sort: event.currentTarget.value })}
             />
           </span>
-        </label>
+        </div>
       ) : null}
     </>
   );
@@ -209,13 +178,13 @@ function finished(draft: ItemsQuery): ItemsQuery {
 interface ItemsQueryBarProps {
   paths: AccessPath[];
   query: ItemsQuery;
-  /** The attributes seen so far, offered as a filter is typed. */
-  columns: string[];
+  /** The attributes seen so far, offered for a filter. */
+  fields: FieldChoice[];
   onAsk: (query: ItemsQuery) => void;
 }
 
 /** The form, starting from `query`; the page draws a new one (by its key) when the address asks for something else. */
-export function ItemsQueryBar({ paths, query, columns, onAsk }: ItemsQueryBarProps) {
+export function ItemsQueryBar({ paths, query, fields, onAsk }: ItemsQueryBarProps) {
   const [draft, setDraft] = useState(query);
   const path = paths.find((each) => each.index === draft.index) ?? (paths[0] as AccessPath);
   const setFilter = (at: number, filter: ItemFilter) =>
@@ -250,16 +219,12 @@ export function ItemsQueryBar({ paths, query, columns, onAsk }: ItemsQueryBarPro
         <FilterRow
           key={at}
           filter={filter}
+          fields={fields}
           onChange={(changed) => setFilter(at, changed)}
           onDrop={() => setDraft({ ...draft, filters: draft.filters.filter((_, index) => index !== at) })}
         />
       ))}
       {draft.filters.length ? <span class={QUIET}>{FILTER_NOTE}</span> : null}
-      <datalist id={COLUMNS_LIST}>
-        {columns.map((column) => (
-          <option key={column} value={column} />
-        ))}
-      </datalist>
     </form>
   );
 }

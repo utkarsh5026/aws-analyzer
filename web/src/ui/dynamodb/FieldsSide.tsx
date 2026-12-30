@@ -4,9 +4,10 @@
  * example, the index to add when no key fits, and why the other keys don't. What's asked is in the address.
  */
 
-import { Check, KeyRound, Plus, X } from "lucide-preact";
+import { Check, KeyRound, ListFilter, Plus, X } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
 import type { AdvicePage, AdvisedWay, ItemsPage, TablePage } from "../../api/dynamodb";
+import { ASK_COMPARISONS, comparisonReads, ITEM_GROUP, KEY_GROUP } from "../../lib/comparisons";
 import {
   type AdviceNeed,
   adviceAddress,
@@ -30,24 +31,42 @@ import { type ItemFilter, itemsAddress, pathName, unitsWords } from "../../lib/t
 import { Icon } from "../Icon";
 import { CHIP, GHOST, QUIET, RUN } from "../look";
 import { Trouble } from "../nim/Said";
+import { OptionMenu } from "../OptionMenu";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { AskModes } from "./AskModes";
-import { BOX, FilterRow, Operators } from "./ItemsQueryBar";
+import { FieldPicker } from "./FieldPicker";
+import { BOX, FilterRow } from "./ItemsQueryBar";
 import { Part, QueryCard } from "./QueryCard";
 import { BENCH, START } from "./WordsSide";
 import { ASK_BOX } from "./WriterBox";
 import { leaveRequest, wordsRequest } from "./writerRequest";
 
-const NAMES_LIST = "aa-ddb-names";
 const EMPTY: ItemFilter = { attribute: "", op: "=", value: "" };
-const DIRECTIONS = { "": "lowest first", "1": "highest or newest first" };
+const DIRECTIONS = [
+  {
+    title: "",
+    options: [
+      { value: "", words: "lowest first", sign: "1 → 9" },
+      { value: "1", words: "highest or newest first", sign: "9 → 1" },
+    ],
+  },
+];
+/** The comparisons by what they read, since that decides whether a key fits. */
+const COMPARE = {
+  groups: ASK_COMPARISONS,
+  icons: { [KEY_GROUP]: KeyRound, [ITEM_GROUP]: ListFilter },
+  about: comparisonReads,
+  isWide: true,
+  boxClass: "tw:w-73",
+};
 const FIELDS_SHOWN = 12;
 const LINE = "tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-[.92rem]";
 const JOINER = "tw:w-12 tw:flex-none tw:text-muted";
 const FACTS = "tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1.5 tw:text-[.86rem] tw:leading-relaxed";
 const FACT = "tw:grid tw:grid-cols-[14px_minmax(0,1fr)] tw:gap-2 tw:[&_svg]:mt-1";
-const ASK_SIDE = "aa-qf-ask tw:sticky tw:top-[calc(var(--bar)_+_58px)] tw:flex tw:flex-col tw:gap-3 tw:min-w-0";
+const ASK_SIDE =
+  "aa-qf-ask tw:sticky tw:top-[calc(var(--bar)_+_58px)] tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:has-[[aria-expanded=true]]:z-5";
 
 interface ConditionsProps {
   known: ItemFilter[];
@@ -56,7 +75,6 @@ interface ConditionsProps {
 }
 
 function Conditions({ known, fields, onKnown }: ConditionsProps) {
-  const exampleFor = new Map(fields.map((field) => [field.name, field.example]));
   return (
     <>
       {known.map((each, at) => (
@@ -65,8 +83,8 @@ function Conditions({ known, fields, onKnown }: ConditionsProps) {
           <FilterRow
             filter={each}
             what="ask"
-            list={NAMES_LIST}
-            example={exampleFor.get(each.attribute.trim())}
+            fields={fields}
+            compare={COMPARE}
             onChange={(changed) => onKnown(known.map((other, index) => (index === at ? changed : other)))}
             onDrop={known.length > 1 ? () => onKnown(known.filter((_, index) => index !== at)) : undefined}
           />
@@ -151,18 +169,20 @@ function NeedForm({ need, fields, isReading, onAsk, onMode }: FormProps) {
       <Fields fields={fields.filter((field) => !named.has(field.name))} onPick={add} />
       <div class={LINE}>
         <span class={JOINER}>sort by</span>
-        <input
+        <FieldPicker
           class={`${BOX} tw:w-44 tw:font-mono`}
-          aria-label="Attribute to order by"
+          label="Attribute to order by"
           placeholder="any order"
-          list={NAMES_LIST}
+          none="any order"
+          fields={fields}
           value={draft.order}
-          onInput={(event) => setDraft({ ...draft, order: event.currentTarget.value })}
+          onValue={(order) => setDraft({ ...draft, order })}
         />
         {draft.order ? (
-          <Operators
+          <OptionMenu
             value={draft.isDescending ? "1" : ""}
-            options={DIRECTIONS}
+            groups={DIRECTIONS}
+            boxClass="tw:w-63"
             label="Which end comes first"
             onPick={(direction) => setDraft({ ...draft, isDescending: direction === "1" })}
           />
@@ -180,11 +200,6 @@ function NeedForm({ need, fields, isReading, onAsk, onMode }: FormProps) {
         </button>
       </div>
       {problem && named.size && !named.has("") ? <span class={QUIET}>{problem}</span> : null}
-      <datalist id={NAMES_LIST}>
-        {fields.map((field) => (
-          <option key={field.name} value={field.name} />
-        ))}
-      </datalist>
     </form>
   );
 }

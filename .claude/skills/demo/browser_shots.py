@@ -82,6 +82,17 @@ def choose(label: str, option: str) -> Step:
     return lambda page: page.get_by_label(label).first.select_option(option, timeout=READ_WITHIN_MS)
 
 
+def pick(label: str, option: str) -> Step:
+    """
+    Picks an option of one of the page's own menus (OptionMenu) by its words.
+    """
+    def step(page: Any) -> None:
+        page.get_by_role("button", name=label).click(timeout=READ_WITHIN_MS)
+        page.get_by_role("menuitemradio", name=option, exact=True).click(timeout=READ_WITHIN_MS)
+
+    return step
+
+
 def pause(ms: int) -> Step:
     return lambda page: page.wait_for_timeout(ms)
 
@@ -357,7 +368,7 @@ FIGURES = (
         lambda page: page.get_by_role("button", name="Add status", exact=True).click(timeout=READ_WITHIN_MS),
         fill("Value to ask by", "failed"),
         fill("Attribute to order by", "created"),
-        choose("Which end comes first", "1"),
+        pick("Which end comes first", "highest or newest first"),
         fill("How many items", "5"), press("Enter"), wait_for(".aa-qw-card")), 1120),
     Figure("schema", f"{ORDERS}?tab=schema&attr=status", height=960),
     Figure("partiql", f"{ORDERS}?tab=partiql", (

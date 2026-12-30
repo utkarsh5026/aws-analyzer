@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 📊 **Browser: DynamoDB's query menus match the page** ([#606](https://github.com/utkarsh5026/aws-analyzer/pull/606))
+  - The menus on the *Query* and *Items* tabs have the page's own colours, in light, dark and every colour scheme.
+  - On *Query*, the comparisons are grouped by what they read: the ones that can go by a key, and the ones checked item by item.
+  - The attribute and *sort by* boxes list the table's fields, a key's first, each with an example value.
+
 ## [0.92.0] - 2026-12-29
 
 ### Added

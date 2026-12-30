@@ -5719,6 +5719,14 @@ def test_a_running_execution_is_watched_with_its_logs_side_by_side(page, served,
     expect(page.locator(".aa-lx-row").first).to_be_visible()
 
 
+def _pick(page, label, option):
+    """
+    Picks an option of one of the page's own menus by its words.
+    """
+    page.get_by_role("button", name=label).click()
+    page.get_by_role("menuitemradio", name=option, exact=True).click()
+
+
 def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, served):
     _open(page, served, "#/dynamodb")
     page.locator(".aa-tl-row", has_text="orders").get_by_role("link").click()
@@ -5728,7 +5736,7 @@ def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, ser
     expect(paths).to_have_count(2)
     expect(paths.nth(1)).to_contain_text("Give a status to get its items in created order")
     paths.nth(1).get_by_role("link").click()
-    expect(page.get_by_label("Which key to ask by")).to_have_value("by-status")
+    expect(page.get_by_role("button", name="Which key to ask by")).to_contain_text("by-status")
 
 
 def test_dynamodb_opens_on_its_tables_the_worst_first(page, served):
@@ -5807,7 +5815,7 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     page.get_by_role("button", name="More items").click()
     expect(rows).to_have_count(100)
     page.get_by_label("pk, a string").fill("USER#1")
-    page.get_by_label("How sk compares").select_option("begins_with")
+    _pick(page, "How sk compares", "starts with")
     page.get_by_label("sk value").fill("ORDER#")
     page.keyboard.press("Enter")
     expect(rows).to_have_count(12)
@@ -5949,7 +5957,7 @@ def test_a_query_asked_by_picking_fields(page, served):
     expect(value).to_be_focused()
     page.keyboard.type("failed")
     page.get_by_label("Attribute to order by").fill("created")
-    page.get_by_label("Which end comes first").select_option("1")
+    _pick(page, "Which end comes first", "highest or newest first")
     page.get_by_label("How many items").fill("5")
     page.keyboard.press("Enter")
     card = page.locator(".aa-qw-card")
@@ -5966,6 +5974,38 @@ def test_a_query_asked_by_picking_fields(page, served):
         "5 items where status is failed, by created, highest or newest first. ")
     page.get_by_role("button", name="Pick fields").click()
     expect(value).to_have_value("failed")
+
+
+def test_the_query_forms_menus_are_the_pages_own(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=query&mode=fields")
+    expect(page.get_by_role("button", name="Add status", exact=True)).to_be_visible()
+    expect(page.locator(".aa-ddb-need select, .aa-ddb-need datalist")).to_have_count(0)
+    field = page.get_by_role("combobox", name="Attribute to ask by")
+    field.click()
+    fields = page.get_by_role("listbox", name="Attribute to ask by")
+    expect(fields.get_by_role("group", name="Part of a key").get_by_role("option")).to_have_count(4)
+    field.press_sequentially("to")
+    expect(fields.get_by_role("option")).to_have_text(re.compile("^total"))
+    field.press("Enter")
+    expect(field).to_have_value("total")
+    expect(fields).to_have_count(0)
+    field.fill("nowhere")
+    expect(fields).to_contain_text("You can still use it")
+    field.press("Escape")
+    expect(field).to_have_value("nowhere")
+    compares = page.get_by_role("button", name="How the ask compares")
+    compares.press("ArrowDown")
+    menu = page.get_by_role("menu", name="How the ask compares")
+    expect(menu.get_by_role("menuitemradio", name="is", exact=True)).to_be_focused()
+    expect(menu).to_contain_text("when the field is a partition key")
+    page.keyboard.press("c")
+    expect(menu).to_contain_text("No key can answer this alone")
+    page.keyboard.press("Enter")
+    expect(menu).to_have_count(0)
+    expect(compares).to_have_text("contains")
+    expect(compares).to_be_focused()
+    _pick(page, "How the ask compares", "is missing")
+    expect(page.get_by_label("Value to ask by")).to_have_count(0)
 
 
 def test_an_example_to_pick_is_asked_with_a_click(page, served):
@@ -6046,7 +6086,7 @@ def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
     expect(panel).to_have_count(0)
     page.get_by_role("link", name="See the odd items").click()
     expect(page.locator(".aa-ddb-row")).to_have_count(1)
-    expect(page.get_by_label("How the filter compares")).to_have_value("type")
+    expect(page.get_by_role("button", name="How the filter compares")).to_have_text("is of type")
 
 
 def test_a_resting_nim_stirs_now_and_then(page, served):
