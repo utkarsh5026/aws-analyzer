@@ -78,10 +78,6 @@ def button(name: str, *, within: str = "body") -> Step:
     return lambda page: page.locator(within).get_by_role("button", name=name).first.click(timeout=READ_WITHIN_MS)
 
 
-def choose(label: str, option: str) -> Step:
-    return lambda page: page.get_by_label(label).first.select_option(option, timeout=READ_WITHIN_MS)
-
-
 def pick(label: str, option: str) -> Step:
     """
     Picks an option of one of the page's own menus (OptionMenu) by its words.
@@ -338,7 +334,7 @@ FIGURES = (
     Figure("apis", "#/apigateway/apis", height=890),
     Figure("api-why", f"{API}?tab=why&stage=prod", (
         click(".aa-chip", text="403 Missing Authentication Token"), wait_for(".aa-why-reason"),
-        choose("On which route?", "GET /orders/{id}/items"), pause(1_000)), 1690, part="main"),
+        pick("On which route?", "GET /orders/{id}/items"), pause(1_000)), 1690, part="main"),
     Figure("api-test", f"{API}?tab=test&stage=prod&route=GET+%2Forders", (
         _type_a_token, click(".aa-test-send"), wait_for(".aa-test-answer")), 1600, part="main"),
     Figure("attention", "#/s3/browse?view=analytics", height=TALL),

@@ -38,9 +38,9 @@ const WHOLE_PAGE = "tw:[--chat-top:calc(var(--bar)_+_53px)] tw:[--chat-width:780
 const UNDER_TABS = "tw:[--chat-top:calc(var(--bar)_+_43px)] tw:[--chat-width:720px]";
 const PAGE = [
   "aa-chat tw:flex tw:flex-col tw:-mb-20 tw:min-h-[calc(100vh_-_var(--chat-top))]",
-  "tw:[:where(&)_:is(button,select,textarea,input)]:[font-family:inherit]",
-  "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline-offset:2px]",
+  "tw:[:where(&)_:is(button,textarea,input)]:[font-family:inherit]",
+  "tw:[&_:is(button,textarea,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,textarea,input):focus-visible]:[outline-offset:2px]",
 ].join(" ");
 const ACTIONS =
   "aa-chat-head tw:sticky tw:top-[var(--chat-top)] tw:z-4 tw:flex tw:justify-end tw:gap-2 tw:py-2.5 tw:bg-page";

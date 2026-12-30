@@ -9,6 +9,7 @@ import {
   metadataLabels,
   modeOf,
   parseCases,
+  sourceMenu,
   sourcesOf,
   whyNotYet,
 } from "./kbSearch";
@@ -18,6 +19,14 @@ describe("what the Search tab asks", () => {
     expect(askOf({ question: "refunds?", n: "10" })).toMatchObject({ mode: "search", question: "refunds?", n: "10" });
     expect(modeOf("nope").endpoint).toBe("search");
     expect(modeOf("questions").endpoint).toBe("check");
+  });
+
+  it("offers every data source, each with where its files are, and keeps the address's", () => {
+    const docs = { id: "DS1", name: "docs", kind: "S3", location: "s3://docs/" };
+    const values = (picked: string) =>
+      sourceMenu([docs], picked).map((group) => group.options.map((each) => [each.value, each.note]));
+    expect(values("docs")).toEqual([[["", undefined]], [["docs", "s3://docs/"]]]);
+    expect(values("gone").at(-1)).toEqual([["gone", undefined]]);
   });
 
   it("goes back into the address with only what its way of asking uses", () => {

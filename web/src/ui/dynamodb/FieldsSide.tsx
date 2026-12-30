@@ -65,8 +65,7 @@ const LINE = "tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-[.92rem]";
 const JOINER = "tw:w-12 tw:flex-none tw:text-muted";
 const FACTS = "tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1.5 tw:text-[.86rem] tw:leading-relaxed";
 const FACT = "tw:grid tw:grid-cols-[14px_minmax(0,1fr)] tw:gap-2 tw:[&_svg]:mt-1";
-const ASK_SIDE =
-  "aa-qf-ask tw:sticky tw:top-[calc(var(--bar)_+_58px)] tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:has-[[aria-expanded=true]]:z-5";
+const ASK_SIDE = "aa-qf-ask tw:sticky tw:top-[calc(var(--bar)_+_58px)] tw:flex tw:flex-col tw:gap-3 tw:min-w-0";
 
 interface ConditionsProps {
   known: ItemFilter[];

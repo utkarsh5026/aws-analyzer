@@ -25,6 +25,7 @@ import {
   statusCounts,
   wholePercent,
 } from "../../lib/apiTabs";
+import { CountMenu } from "../CountMenu";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, OV_ENTER, QUIET } from "../look";
 import { BUTTON, GROUP } from "../overview/Parts";
@@ -72,10 +73,6 @@ const SEARCH = [
   "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
   "tw:[&_input]:flex-1 tw:[&_input]:border-0 tw:[&_input]:bg-transparent tw:[&_input]:[font:inherit]",
   "tw:[&_input]:text-ink tw:[&_input]:outline-none tw:focus-within:border-accent",
-].join(" ");
-const MENU = [
-  "aa-ag-menu tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-ink",
-  "tw:text-[.82rem] tw:[font-family:inherit] tw:max-w-[220px] tw:cursor-pointer tw:hover:border-accent",
 ].join(" ");
 const BAR = [
   "aa-ag-bin tw:flex tw:flex-col-reverse tw:flex-1 tw:min-w-0 tw:h-full tw:p-0 tw:px-px tw:border-0",
@@ -199,29 +196,6 @@ function Bars(props: {
         <span>now</span>
       </div>
     </>
-  );
-}
-
-function Menu(props: {
-  label: string;
-  value: string;
-  options: { value: string; count: number }[];
-  onPick: (value: string) => void;
-}) {
-  const { label, value, options, onPick } = props;
-  if (options.length < 2) return null;
-  return (
-    <select
-      class={MENU}
-      aria-label={label}
-      value={value}
-      onChange={(event) => onPick((event.target as HTMLSelectElement).value)}
-    >
-      <option value="">{`${label}: any`}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>{`${option.value} (${option.count})`}</option>
-      ))}
-    </select>
   );
 }
 
@@ -379,13 +353,13 @@ function Body({ tab, place }: { tab: Tab; place: TabPlace }) {
             <small class="tw:opacity-70">{counts[chip.key] ?? 0}</small>
           </button>
         ))}
-        <Menu
+        <CountMenu
           label="Route"
           value={filter.route}
           options={commonValues(tab.calls, "route")}
           onPick={(route) => change({ route })}
         />
-        <Menu
+        <CountMenu
           label="User"
           value={filter.user}
           options={commonValues(tab.calls, "user")}

@@ -39,7 +39,7 @@ import { useCalls } from "./invoke/useCalls";
 
 const LATEST = "$LATEST";
 /** Buttons, menus and boxes in the page's own type, not the browser's. */
-const OWN_TYPE = "tw:[:where(&)_:is(button,select,input)]:[font-family:inherit]";
+const OWN_TYPE = "tw:[:where(&)_:is(button,input)]:[font-family:inherit]";
 
 function storage(): Storage | null {
   try {

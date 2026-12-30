@@ -6,6 +6,7 @@ import {
   eventFileProblem,
   eventFileText,
   formatEvent,
+  qualifierMenu,
   shareOf,
   shortRequest,
   timeSplit,
@@ -92,5 +93,18 @@ describe("a call", () => {
     expect(shareOf(70, 128)).toBeCloseTo(0.547, 2);
     expect(shareOf(null, 128)).toBeNull();
     expect(shareOf(200, 128)).toBe(1);
+  });
+});
+
+describe("what a call can run", () => {
+  it("is the code now, then the aliases with where each points, then the versions", () => {
+    const menu = qualifierMenu([
+      { name: "$LATEST", kind: "latest", version: "$LATEST" },
+      { name: "live", kind: "alias", version: "2" },
+      { name: "2", kind: "version", version: "2" },
+    ]);
+    expect(menu.map((group) => group.title)).toEqual(["", "Aliases", "Versions"]);
+    expect(menu[1]?.options[0]).toMatchObject({ value: "live", sign: "version 2", short: "live → version 2" });
+    expect(qualifierMenu([{ name: "$LATEST", kind: "latest", version: "$LATEST" }])).toHaveLength(1);
   });
 });

@@ -53,9 +53,9 @@ const JOBS_LIST = [
   "tw:[box-shadow:0_8px_24px_rgba(20,32,28,.12)]",
 ].join(" ");
 const BAR = [
-  "aa-bar tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline-offset:2px]",
-  "tw:[:where(&)_:is(a,button,input,select):focus-visible]:rounded-md",
+  "aa-bar tw:[:where(&)_:is(a,button,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[:where(&)_:is(a,button,input):focus-visible]:[outline-offset:2px]",
+  "tw:[:where(&)_:is(a,button,input):focus-visible]:rounded-md",
   "tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&)_a]:text-accent tw:[:where(&):is(html_*)_button]:[font:inherit]",

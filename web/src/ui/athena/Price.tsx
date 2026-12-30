@@ -12,11 +12,12 @@ import { api } from "../../api/client";
 import { ATHENA, glueTablePage, valuesOf } from "../../lib/athenaPage";
 import { humanSize } from "../../lib/progress";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
+import { CountMenu } from "../CountMenu";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { BUTTON, VerdictPanel } from "../overview/Parts";
-import { FindingBox, Menu, Pill, PythonFor } from "./parts";
+import { FindingBox, Pill, PythonFor } from "./parts";
 
 const EDITOR = [
   "aa-at-editor tw:block tw:w-full tw:min-h-[170px] tw:py-3 tw:px-3.5 tw:rounded-lg tw:border tw:border-line-2",
@@ -132,14 +133,14 @@ export function Price({ page, args }: { page: AthenaPage; args: Record<string, s
           onKeyDown={onKey}
         />
         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mt-3">
-          <Menu
+          <CountMenu
             label="Database"
             value={database}
             options={valuesOf(page.tables.map((table) => table.database))}
             onPick={setDatabase}
             none="named in the SQL"
           />
-          <Menu
+          <CountMenu
             label="Workgroup"
             value={workgroup}
             options={page.workgroups.map((group) => ({ value: group.name, count: group.queries }))}

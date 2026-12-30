@@ -13,11 +13,12 @@ import type { FilesPage, KbFile, StateCount } from "../../api/kb";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import { changedAgo, readAgo } from "../../lib/ago";
-import { ALL_STATES, chipCounts, FILE_SORTS, FILES_TAB, filesShown, kbPage, stepFile } from "../../lib/kbPages";
+import { ALL_STATES, chipCounts, FILE_SORT_MENU, FILES_TAB, filesShown, kbPage, stepFile } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "../look";
 import { SmallTrouble, Trouble } from "../nim/Said";
+import { LabelledMenu } from "../OptionMenu";
 import { type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
@@ -29,11 +30,6 @@ import { useFiles } from "./useFiles";
 const RUNS_SEARCH = [
   "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:[flex:1_1_320px] tw:min-w-0",
-].join(" ");
-const RUNS_WINDOW = [
-  "aa-runs-window tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.85rem]",
-  "tw:[&_select]:py-[5px] tw:[&_select]:px-2.5 tw:[&_select]:border tw:[&_select]:border-line-2",
-  "tw:[&:is(html_*)_select]:rounded-lg tw:[&_select]:bg-surface",
 ].join(" ");
 const KB_FILE = [
   "aa-kb-file tw:grid tw:grid-cols-[10.5em_minmax(0,2fr)_5.5em_5.5em_minmax(0,3fr)] tw:gap-2.5",
@@ -54,11 +50,11 @@ const RUNS = [
   "aa-runs tw:[.aa-pagetabs_+_&]:mt-4.5 tw:flex tw:flex-col tw:gap-3",
   "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:font-mono",
   "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:[font-feature-settings:'calt'_0,'liga'_0]",
-  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit tw:[&_select]:[font:inherit]",
-  "tw:[&_select]:text-inherit tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
-  "tw:[&_:is(button,select,input):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[&_:is(button,select,input):focus-visible]:[outline-offset:2px]",
-  "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
+  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit",
+  "tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
+  "tw:[&_:is(button,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,input):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(button,input):focus-visible]:rounded-md",
 ].join(" ");
 const KB = [
   "aa-kb tw:[&_h2:not(.aa-ov-verdict-head)]:mt-0 tw:[&_h2:not(.aa-ov-verdict-head)]:mx-0",
@@ -146,16 +142,7 @@ function Controls({ place, reading, onSearch, onSort, onReadAgain }: ControlsPro
         value={place.search}
         onInput={(event) => onSearch(event.currentTarget.value)}
       />
-      <label class={RUNS_WINDOW}>
-        <span>Order</span>
-        <select value={place.sort} onChange={(event) => onSort(event.currentTarget.value)}>
-          {FILE_SORTS.map((sort) => (
-            <option key={sort.key} value={sort.key}>
-              {sort.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <LabelledMenu label="Order" value={place.sort} groups={FILE_SORT_MENU} onPick={onSort} />
       <button class={GHOST} type="button" onClick={onReadAgain} disabled={reading}>
         {reading ? (
           "Reading…"

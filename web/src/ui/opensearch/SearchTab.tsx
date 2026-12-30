@@ -10,6 +10,7 @@ import { useState } from "preact/hooks";
 import type { IndexPage, PageVector, SearchHit, StorePage, StoreSearchPage } from "../../api/opensearch";
 import { ScoreBar } from "../../blocks/Bedrock";
 import { costWords, tookSeconds } from "../../lib/kbSearch";
+import { type MenuOption, oneGroup, plainOption } from "../../lib/menu";
 import {
   documentsPage,
   HIT_COUNTS,
@@ -30,6 +31,7 @@ import { CodeCard } from "../CodeCard";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, RUN } from "../look";
 import { Trouble } from "../nim/Said";
+import { LabelledMenu } from "../OptionMenu";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
@@ -71,37 +73,40 @@ function Like({ id, onClear }: { id: string; onClear: () => void }) {
   );
 }
 
+const HIT_MENU = oneGroup([...HIT_COUNTS].sort((a, b) => Number(a) - Number(b)).map((count) => plainOption(count)));
+
+function vectorOption(vector: PageVector): MenuOption {
+  const size = vector.dimension === null ? "" : `${vector.dimension.toLocaleString("en-US")} numbers`;
+  return { ...plainOption(vector.path, vector.path, size), isName: true, note: vector.similarity };
+}
+
+function modelOption(model: { id: string; label: string }, usual = ""): MenuOption {
+  return { ...plainOption(model.id, model.label, model.id === usual ? "usual" : ""), note: model.id };
+}
+
 /** The options that depend on the index: its vector fields when it has several, and the models that fit the one used. */
 function VectorOptions({ ask, vectors, onChange }: { ask: StoreSearchAsk; vectors: PageVector[]; onChange: Change }) {
   const field = vectorOf(vectors, ask);
   const models = field?.models ?? [];
+  const unpicked = field?.usual_model ? [] : oneGroup([plainOption("", "Pick a model")]);
   return (
     <>
       {vectors.length > 1 ? (
-        <label class={OPTION}>
-          Vector field
-          <select value={field?.path} onChange={(event) => onChange({ field: event.currentTarget.value, model: "" })}>
-            {vectors.map((vector) => (
-              <option key={vector.path}>{vector.path}</option>
-            ))}
-          </select>
-        </label>
+        <LabelledMenu
+          label="Vector field"
+          value={field?.path ?? ""}
+          groups={oneGroup(vectors.map(vectorOption))}
+          onPick={(path) => onChange({ field: path, model: "" })}
+        />
       ) : null}
       {(models.length > 1 || (models.length && !field?.usual_model)) && !ask.like ? (
-        <label class={OPTION} title="It has to be the model that embedded the documents, or the results mean nothing">
-          Embed with
-          <select
-            value={ask.model || field?.usual_model || ""}
-            onChange={(event) => onChange({ model: event.currentTarget.value })}
-          >
-            {field?.usual_model ? null : <option value="">Pick a model</option>}
-            {models.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LabelledMenu
+          label="Embed with"
+          value={ask.model || field?.usual_model || ""}
+          groups={[...unpicked, ...oneGroup(models.map((model) => modelOption(model, field?.usual_model)))]}
+          about={() => "It has to be the model that embedded the documents, or the results mean nothing."}
+          onPick={(model) => onChange({ model })}
+        />
       ) : null}
     </>
   );
@@ -149,14 +154,7 @@ function AskForm({ page, name, index, asked, vectors, onAsk }: FormProps) {
             location.hash = searchPage(name, picked);
           }}
         />
-        <label class={OPTION}>
-          Results
-          <select value={ask.k} onChange={(event) => change({ k: event.currentTarget.value })}>
-            {HIT_COUNTS.map((count) => (
-              <option key={count}>{count}</option>
-            ))}
-          </select>
-        </label>
+        <LabelledMenu label="Results" value={ask.k} groups={HIT_MENU} onPick={(k) => change({ k })} />
         <VectorOptions ask={ask} vectors={vectors} onChange={change} />
         <label class={`${OPTION} tw:flex-1 tw:min-w-60 tw:[&_input]:flex-1`}>
           Only where

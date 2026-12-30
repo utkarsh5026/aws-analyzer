@@ -13,11 +13,13 @@ import { api } from "../../api/client";
 import { checksAddress } from "../../lib/apiChecks";
 import { CHANGES_TAB, TEST_TAB, WHY_TAB } from "../../lib/apiPage";
 import { apiTabPage } from "../../lib/apiTabs";
+import { oneGroup, plainOption, withPicked } from "../../lib/menu";
 import { asksOf } from "../../lib/nimAnswers";
 import { CodeCard } from "../CodeCard";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, OV_ENTER, QUIET } from "../look";
 import { SmallTrouble } from "../nim/Said";
+import { LabelledMenu } from "../OptionMenu";
 import { BUTTON, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { CallTrip } from "./CallTrip";
@@ -206,26 +208,21 @@ function Reasons({ answer, place, stage }: { answer: WhyAnswer; place: TabPlace;
   );
 }
 
+const NOT_SURE = { ...plainOption("", "Not sure"), note: "Every route is checked" };
+
 /** Which route the error is about, to pick when the answer had to do without one or guessed it from the log. */
 function RoutePick(props: { page: WhyPage; route: string; onPick: (route: string) => void }) {
   const { page, route, onPick } = props;
   if (page.routes.length < 2) return null;
+  const routes = page.routes.map((key) => ({ ...plainOption(key), isName: true }));
   return (
-    <label class="tw:flex tw:items-center tw:gap-2 tw:text-[.84rem] tw:text-muted">
-      On which route?
-      <select
-        class="aa-why-route tw:h-8 tw:px-2 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:text-[.84rem]"
-        value={route}
-        onChange={(event) => onPick(event.currentTarget.value)}
-      >
-        <option value="">Not sure</option>
-        {page.routes.map((key) => (
-          <option key={key} value={key}>
-            {key}
-          </option>
-        ))}
-      </select>
-    </label>
+    <LabelledMenu
+      class="aa-why-route tw:flex tw:items-center tw:gap-2 tw:text-[.84rem] tw:text-muted"
+      label="On which route?"
+      value={route}
+      groups={withPicked([...oneGroup([NOT_SURE]), ...oneGroup(routes)], route)}
+      onPick={onPick}
+    />
   );
 }
 

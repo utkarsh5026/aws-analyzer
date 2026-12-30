@@ -19,17 +19,20 @@ import {
   askOptions,
   modeOf,
   PASSAGE_COUNTS,
+  PASSAGE_MENU,
   SEARCH_MODES,
   SEARCH_TAB,
-  SEARCH_TYPES,
+  SEARCH_TYPE_MENU,
   type SearchAsk,
   type SearchMode,
+  sourceMenu,
   sourcesOf,
   whyNotYet,
 } from "../../lib/kbSearch";
 import { Icon } from "../Icon";
 import { OV, OV_PANEL, QUIET, RUN, SEG } from "../look";
 import { Trouble } from "../nim/Said";
+import { LabelledMenu } from "../OptionMenu";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { kbActions } from "./kbActions";
@@ -42,8 +45,6 @@ const FIELD = [
 ].join(" ");
 const OPTION = [
   "aa-kbs-option tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.84rem]",
-  "tw:[&_select]:py-1 tw:[&_select]:px-2 tw:[&_select]:border tw:[&_select]:border-line-2 tw:[&_select]:rounded-lg",
-  "tw:[&_select]:bg-surface tw:[&_select]:text-ink tw:[&_select]:text-[.84rem]",
   "tw:[&_input[type=text]]:w-56 tw:[&_input[type=text]]:py-1 tw:[&_input[type=text]]:px-2",
   "tw:[&_input[type=text]]:border tw:[&_input[type=text]]:border-line-2 tw:[&_input[type=text]]:rounded-lg",
   "tw:[&_input[type=text]]:bg-surface tw:[&_input[type=text]]:text-ink",
@@ -64,43 +65,27 @@ function Options({ ask, sources, onChange }: { ask: SearchAsk; sources: ListedSo
     <>
       {isCompare ? null : (
         <>
-          <label class={OPTION}>
-            Passages
-            <select value={ask.n || PASSAGE_COUNTS[0]} onChange={(event) => onChange({ n: event.currentTarget.value })}>
-              {PASSAGE_COUNTS.map((count) => (
-                <option key={count} value={count}>
-                  {count}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label class={OPTION}>
-            Search
-            <select value={ask.type} onChange={(event) => onChange({ type: event.currentTarget.value })}>
-              {SEARCH_TYPES.map((type) => (
-                <option key={type.value} value={type.value}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LabelledMenu
+            label="Passages"
+            value={ask.n || (PASSAGE_COUNTS[0] as string)}
+            groups={PASSAGE_MENU}
+            onPick={(n) => onChange({ n })}
+          />
+          <LabelledMenu
+            label="Search"
+            value={ask.type}
+            groups={SEARCH_TYPE_MENU}
+            onPick={(type) => onChange({ type })}
+          />
         </>
       )}
       {sources.length > 1 || ask.source ? (
-        <label class={OPTION}>
-          Data source
-          <select value={ask.source} onChange={(event) => onChange({ source: event.currentTarget.value })}>
-            <option value="">All of them</option>
-            {sources.map((source) => (
-              <option key={source.id} value={source.name}>
-                {source.name}
-              </option>
-            ))}
-            {ask.source && !sources.some((source) => source.name === ask.source) ? (
-              <option value={ask.source}>{ask.source}</option>
-            ) : null}
-          </select>
-        </label>
+        <LabelledMenu
+          label="Data source"
+          value={ask.source}
+          groups={sourceMenu(sources, ask.source)}
+          onPick={(source) => onChange({ source })}
+        />
       ) : null}
       <label class={OPTION} title="Only files whose metadata matches; ; between conditions">
         Metadata

@@ -8,7 +8,8 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, Plus, X } from "lucide-preact";
 import type { ComponentProps } from "preact";
 import { useState } from "preact/hooks";
 import type { AccessPath } from "../../api/dynamodb";
-import { FILTER_COMPARISONS, type MenuOption, SORT_COMPARISONS } from "../../lib/comparisons";
+import { FILTER_COMPARISONS, SORT_COMPARISONS } from "../../lib/comparisons";
+import { type MenuOption, oneGroup } from "../../lib/menu";
 import type { FieldChoice } from "../../lib/queryAdvisor";
 import { type ItemFilter, type ItemsQuery, NO_QUERY, pathName, takesValue } from "../../lib/tablePage";
 import { Icon } from "../Icon";
@@ -87,20 +88,16 @@ interface FilterRowProps {
 }
 
 function pathOption(path: AccessPath): MenuOption {
-  return { value: path.index, words: `${pathName(path)}, by ${path.partition_key}`, sign: "" };
+  const order = path.sort_key ? `, in ${path.sort_key} order` : "";
+  const words = `${pathName(path)}, by ${path.partition_key}`;
+  return { value: path.index, words, sign: "", note: `Give ${path.partition_key} to get its items${order}` };
 }
 
 /** The table's key or an index's, to ask by. */
 function PathPicker({ paths, index, onPick }: { paths: AccessPath[]; index: string; onPick: (index: string) => void }) {
   if (paths.length < 2) return null;
   return (
-    <OptionMenu
-      label="Which key to ask by"
-      value={index}
-      groups={[{ title: "", options: paths.map(pathOption) }]}
-      boxClass="tw:min-w-54 tw:w-max tw:max-w-[420px]"
-      onPick={onPick}
-    />
+    <OptionMenu label="Which key to ask by" value={index} groups={oneGroup(paths.map(pathOption))} onPick={onPick} />
   );
 }
 

@@ -9,6 +9,7 @@ import { X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { SettingField } from "../../api/chat";
 import {
+  choiceMenu,
   commonToAdd,
   fieldsInUse,
   findFields,
@@ -21,19 +22,20 @@ import {
 } from "../../lib/settings";
 import { Icon } from "../Icon";
 import { CHIP } from "../look";
+import { OptionMenu } from "../OptionMenu";
 
 const SETTING = [
   "aa-setting tw:flex tw:flex-col tw:gap-[5px] tw:pt-2.5 tw:px-0 tw:pb-0 tw:border-t tw:border-t-line",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:w-full",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:box-border",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:py-[5px]",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:px-2",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:border",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:border-line-2",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:rounded-md",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:bg-page",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:text-ink",
-  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:text-[.86rem]",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:w-full",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:box-border",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:py-[5px]",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:px-2",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:border",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:border-line-2",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:rounded-md",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:bg-page",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:text-ink",
+  "tw:[&_:is(input[type=text],input[type=number],textarea)]:text-[.86rem]",
   "tw:[&_textarea]:[resize:vertical] tw:[&_textarea]:[font:.8rem/1.5_var(--mono)]",
   "tw:[:where(&).aa-setting-boolean_input]:[align-self:flex-start]",
   "tw:[:where(&).aa-setting-boolean_input]:accent-accent",
@@ -122,13 +124,15 @@ function Box({
   const text = typeof value === "string" ? value : "";
   if (field.kind === "choice") {
     return (
-      <select id={id} value={text} disabled={busy} onChange={(event) => onValue(event.currentTarget.value)}>
-        {field.choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {choice}
-          </option>
-        ))}
-      </select>
+      <OptionMenu
+        id={id}
+        label={field.label}
+        value={text}
+        groups={choiceMenu(field.choices, text)}
+        disabled={busy}
+        onPick={onValue}
+        holderClass="tw:w-full"
+      />
     );
   }
   if (field.kind === "integer" || field.kind === "float") {

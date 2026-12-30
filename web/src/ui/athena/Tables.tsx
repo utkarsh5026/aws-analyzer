@@ -10,10 +10,11 @@ import { changedAgo } from "../../lib/ago";
 import { filterTables, glueTablePage, TABLE_CHIPS, tableCounts, valuesOf } from "../../lib/athenaPage";
 import { monthlyMoney } from "../../lib/functionList";
 import { asksOf } from "../../lib/nimAnswers";
+import { CountMenu } from "../CountMenu";
 import { OV_ENTER } from "../look";
 import { Nothing } from "../nim/Said";
 import { VerdictPanel } from "../overview/Parts";
-import { Chips, LIST, Menu, Pill, SearchBox } from "./parts";
+import { Chips, LIST, Pill, SearchBox } from "./parts";
 
 const COLUMNS =
   "tw:grid tw:grid-cols-[minmax(0,1.5fr)_150px_90px_minmax(0,1fr)_74px_80px_90px] tw:gap-3.5 tw:items-center";
@@ -69,7 +70,7 @@ export function Tables(props: { page: AthenaPage; window: Record<string, string>
       <div class={`aa-at-filters tw:flex tw:flex-wrap tw:items-center tw:gap-2 ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
         <SearchBox value={text} label="Search a table, a format, a partition or a folder…" onType={setText} />
         <Chips chips={TABLE_CHIPS} counts={tableCounts(page.tables)} picked={chip} onPick={setChip} />
-        <Menu
+        <CountMenu
           label="Database"
           value={database}
           options={valuesOf(page.tables.map((table) => table.database))}

@@ -32,14 +32,14 @@ import { runPage } from "../lib/runPage";
 import {
   chipCounts,
   chipOf,
+  groupingMenu,
   groupRuns,
   liveAddress,
   memoryUsed,
   mergeRuns,
+  orderMenu,
   queryNote,
   RUN_CHIPS,
-  runGroupings,
-  runOrders,
   runSummary,
   runsAddress,
   runTime,
@@ -50,9 +50,10 @@ import { useSays } from "./agent/onScreen";
 import { Icon } from "./Icon";
 import { AskButton, AskProblem, askedFor, LeftOut, type LogAsker, ReadAs, useAskLogs } from "./lambda/AskLogs";
 import { RunLog } from "./lambda/RunLog";
-import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
+import { FieldsList, GroupTable } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
 import { Nothing, SmallTrouble, Trouble } from "./nim/Said";
+import { LabelledMenu } from "./OptionMenu";
 import { PauseButton, type Paused, usePaused } from "./Pause";
 import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
@@ -92,11 +93,11 @@ const RUNS = [
   "aa-runs tw:[.aa-pagetabs_+_&]:mt-4.5 tw:flex tw:flex-col tw:gap-3",
   "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:font-mono",
   "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:[font-feature-settings:'calt'_0,'liga'_0]",
-  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit tw:[&_select]:[font:inherit]",
-  "tw:[&_select]:text-inherit tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
-  "tw:[&_:is(button,select,input):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[&_:is(button,select,input):focus-visible]:[outline-offset:2px]",
-  "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
+  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit",
+  "tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
+  "tw:[&_:is(button,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,input):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(button,input):focus-visible]:rounded-md",
 ].join(" ");
 const RUN_LIST = [
   "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
@@ -601,20 +602,17 @@ interface ArrangeProps {
 function Arrange({ name, asked, fields }: ArrangeProps) {
   return (
     <div class="aa-runs-arrange tw:flex tw:flex-wrap tw:gap-3 tw:ml-auto">
-      <RunsMenu
+      <LabelledMenu
         label="Sort"
-        choices={runOrders(fields, asked.sort).map((order) => ({ label: order.label, value: order.sort }))}
+        groups={orderMenu(fields, asked.sort)}
         value={asked.sort}
         onPick={(sort) => {
           location.hash = askedRoute(name, { ...asked, sort });
         }}
       />
-      <RunsMenu
+      <LabelledMenu
         label="Group by"
-        choices={runGroupings(fields, asked.group).map((grouping) => ({
-          label: grouping.label,
-          value: grouping.field,
-        }))}
+        groups={groupingMenu(fields, asked.group)}
         value={asked.group}
         onPick={(group) => {
           location.hash = askedRoute(name, { ...asked, group });

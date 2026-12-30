@@ -53,9 +53,9 @@ const SIDE_MOVE = [
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 const SIDE = [
-  "aa-side tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline-offset:2px]",
-  "tw:[:where(&)_:is(a,button,input,select):focus-visible]:rounded-md",
+  "aa-side tw:[:where(&)_:is(a,button,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[:where(&)_:is(a,button,input):focus-visible]:[outline-offset:2px]",
+  "tw:[:where(&)_:is(a,button,input):focus-visible]:rounded-md",
   "tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&):is(html_*)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit",

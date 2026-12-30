@@ -1,0 +1,1 @@
+import{a as e,c as t,s as n}from"./jsxRuntime-BJSSNVJ4.js";t();function r(t,r,i){let a=e(i);a.current=i,n(()=>{if(!r)return;let e=e=>{t.current&&!t.current.contains(e.target)&&a.current()};return document.addEventListener(`pointerdown`,e),()=>document.removeEventListener(`pointerdown`,e)},[r,t])}export{r as t};

@@ -1343,7 +1343,7 @@ def test_the_changes_tab_compares_the_code_now_with_the_version_before_it(page, 
 def test_the_changes_tab_compares_the_versions_picked(page, served):
     _open(page, served, "#/lambda_functions/@function/churn-scoring?tab=changes&new=2")
     expect(page.locator(".aa-ov-verdict-detail")).to_contain_text("Version 2 compared with version 1")
-    page.get_by_label("The newer version").select_option("$LATEST")
+    _pick(page, "The newer version", "$LATEST")
     expect(page.locator(".aa-ov-verdict-detail")).to_contain_text("$LATEST compared with version 1")
     page.locator(".aa-ch-stop a", has_text="v1").click()
     expect(page.locator(".aa-ov-verdict-head")).to_have_text("Nothing to compare version 1 with")
@@ -1705,10 +1705,10 @@ def test_the_logs_tab_asks_the_runs_fields_sorts_and_groups_them(page, served):
     box.press("Enter")
     expect(page.locator(".aa-runs-query")).to_contain_text("runs match rows > 880")
     expect(page.locator(".aa-run-values").first).to_contain_text("rows")
-    page.locator(".aa-runs-menu", has_text="Sort").locator("select").select_option("-rows")
-    expect(page.locator(".aa-runs-menu", has_text="Sort").locator("select")).to_have_value("-rows")
+    _pick(page, "Sort: ", "rows")
+    expect(page.get_by_role("button", name="Sort: ")).to_have_text("rows, largest first")
     assert "sort=-rows" in _hash(page)
-    page.locator(".aa-runs-menu", has_text="Group by").locator("select").select_option("query.region")
+    _pick(page, "Group by: ", "query.region")
     groups = page.locator(".aa-runs-group")
     expect(groups.first).to_be_visible()
     every = page.locator(".aa-run-row").count()
@@ -3179,7 +3179,14 @@ def test_s3s_lifecycle_rule_is_worked_out_as_it_changes(page, served):
     expect(result).to_contain_text("Saves $", timeout=20_000)
     saved = result.inner_text()
     page.locator(".aa-an-classes").get_by_role("button", name="Glacier Instant").click()
-    expect(page.get_by_label("Storage class to move files to")).to_have_value("GLACIER_IR")
+    chosen = page.get_by_role("button", name="Storage class to move files to")
+    expect(chosen).to_have_text("Glacier Instant")
+    chosen.click()
+    menu = page.get_by_role("menu", name="Storage class to move files to")
+    expect(menu.get_by_role("group", name="need a restore").get_by_role("menuitemradio")).to_have_count(2)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    expect(chosen).to_be_focused()
     assert result.inner_text() != saved
     handle = page.get_by_role("slider", name="Move files after")
     handle.hover()
@@ -5997,15 +6004,45 @@ def test_the_query_forms_menus_are_the_pages_own(page, served):
     compares.press("ArrowDown")
     menu = page.get_by_role("menu", name="How the ask compares")
     expect(menu.get_by_role("menuitemradio", name="is", exact=True)).to_be_focused()
-    expect(menu).to_contain_text("when the field is a partition key")
+    about = page.locator(".aa-om-box > p")
+    expect(about).to_contain_text("when the field is a partition key")
     page.keyboard.press("c")
-    expect(menu).to_contain_text("No key can answer this alone")
+    expect(about).to_contain_text("No key can answer this alone")
     page.keyboard.press("Enter")
     expect(menu).to_have_count(0)
     expect(compares).to_have_text("contains")
     expect(compares).to_be_focused()
     _pick(page, "How the ask compares", "is missing")
     expect(page.get_by_label("Value to ask by")).to_have_count(0)
+
+
+def test_a_long_menu_is_searched_and_stays_inside_the_window(page, served):
+    _open(page, served, "#/lambda_functions/@function/report-api?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.get_by_role("button", name="Group by: ").click()
+    find = page.get_by_label("Find in Group by")
+    expect(find).to_be_focused()
+    box = page.locator(".aa-om-box").bounding_box()
+    size = page.viewport_size
+    assert box["x"] >= 0 and box["x"] + box["width"] <= size["width"]
+    assert box["y"] >= 0 and box["y"] + box["height"] <= size["height"]
+    find.press_sequentially("region")
+    expect(page.get_by_role("menuitemradio")).to_have_count(1)
+    find.press("Enter")
+    expect(page.locator(".aa-runs-group").first).to_be_visible()
+    assert "group=query.region" in _hash(page)
+
+
+def test_home_picks_the_service_to_search_from_its_own_menu(page, served):
+    _open(page, served, "#/")
+    chosen = page.get_by_role("button", name="Service to search")
+    chosen.click()
+    options = page.get_by_role("menu", name="Service to search").get_by_role("menuitemradio")
+    expect(options.locator("img")).to_have_count(options.count())
+    page.keyboard.press("Escape")
+    _pick(page, "Service to search", "DynamoDB")
+    expect(chosen).to_have_text("DynamoDB")
+    expect(page.get_by_label("Search DynamoDB")).to_be_visible()
 
 
 def test_an_example_to_pick_is_asked_with_a_click(page, served):
@@ -7183,7 +7220,7 @@ def test_an_execution_is_compared_with_the_last_that_worked_and_with_one_picked(
     compared = page.locator(".aa-sfn-compare")
     expect(compared.locator(".aa-ov-verdict")).to_contain_text("Its input has no customer_id, which ord-cfae's had")
     expect(compared.locator(".aa-sfn-inputs")).to_contain_text("missing here")
-    compared.locator("select").select_option("ord-77e0")
+    _pick(page, "The execution to compare with", "ord-77e0")
     expect(compared.locator(".aa-sfn-compared thead")).to_contain_text("ord-77e0")
     page.wait_for_url("**other=ord-77e0**")
     compared.locator(".aa-sfn-state-name", has_text="LoadOrders").click()

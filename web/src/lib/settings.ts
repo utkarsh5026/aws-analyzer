@@ -5,6 +5,7 @@
  */
 
 import type { SettingField } from "../api/chat";
+import { type MenuGroup, oneGroup, plainOption, withPicked } from "./menu";
 
 /** A setting's value as its box holds it: text (the server converts it) or a yes-or-no. */
 export type SettingValue = string | boolean;
@@ -108,4 +109,18 @@ export function takesText(field: SettingField): string {
   if (field.kind === "list") return "one per line";
   if (field.kind === "json") return "JSON";
   return "";
+}
+
+/** What a setting's value means, where Bedrock's own word doesn't say it. */
+const CHOICE_NOTES: Record<string, string> = {
+  HYBRID: "By meaning and by keywords: finds exact names and IDs too",
+  SEMANTIC: "By meaning alone",
+  standard: "The model's usual speed and price",
+  optimized: "Faster, where the model and region offer it",
+};
+
+/** A setting's choices as a menu, in Bedrock's own words, with what each means where it's known. */
+export function choiceMenu(choices: string[], picked: string): MenuGroup[] {
+  const options = choices.map((choice) => ({ ...plainOption(choice), isName: true, note: CHOICE_NOTES[choice] ?? "" }));
+  return withPicked(oneGroup(options), picked);
 }

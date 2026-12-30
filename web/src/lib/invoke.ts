@@ -3,8 +3,9 @@
  * where a call's time went. Its inputs are lib/invokeInputs.ts, its calls side by side lib/invokeCalls.ts.
  */
 
-import type { InvokePage } from "../api/invoke";
+import type { InvokePage, Qualifier } from "../api/invoke";
 import { formattedJson } from "./formatJson";
+import { type MenuGroup, plainOption } from "./menu";
 
 const KB = 1024;
 const MS_PER_SECOND = 1000;
@@ -87,4 +88,25 @@ export function shortRequest(id: string): string {
 export function shareOf(used: number | null, limit: number | null): number | null {
   if (used === null || !limit) return null;
   return Math.min(1, used / limit);
+}
+
+/** What a call can run, as a menu: the code now, the aliases with where each points, then the versions. */
+export function qualifierMenu(qualifiers: Qualifier[]): MenuGroup[] {
+  const of = (kind: Qualifier["kind"]) => qualifiers.filter((each) => each.kind === kind);
+  const groups = [
+    {
+      title: "",
+      options: of("latest").map((each) => ({ ...plainOption(each.name), isName: true, note: "The code as it is now" })),
+    },
+    {
+      title: "Aliases",
+      options: of("alias").map((each) => ({
+        ...plainOption(each.name, each.name, `version ${each.version}`),
+        isName: true,
+        short: `${each.name} → version ${each.version}`,
+      })),
+    },
+    { title: "Versions", options: of("version").map((each) => plainOption(each.name, `Version ${each.name}`)) },
+  ];
+  return groups.filter((group) => group.options.length);
 }

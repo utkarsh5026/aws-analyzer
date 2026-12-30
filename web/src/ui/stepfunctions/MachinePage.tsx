@@ -19,6 +19,7 @@ import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { DAY_LIMITS, DEFAULT_DAYS, daysOf, MOST_DAYS } from "../../lib/apiPage";
+import { drawnMenu } from "../../lib/compareExecutions";
 import { type DayWindow, dayLimits, dayQuery, daysWords, lastDays } from "../../lib/dayWindow";
 import { EXECUTIONS_TAB } from "../../lib/executions";
 import { STEPFUNCTIONS_READS } from "../../lib/freshness";
@@ -50,7 +51,6 @@ import {
   secondsWords,
   shareWords,
   stateNamed,
-  statusWords,
   usedMarks,
 } from "../../lib/machinePage";
 import type { ChartDay } from "../../lib/overview";
@@ -85,7 +85,7 @@ import { readAfresh, useRead } from "../useRead";
 import { WatchPageButton } from "../watch/WatchButton";
 import { DefinitionTab } from "./DefinitionTab";
 import type { FixPlace } from "./ExecutionInspector";
-import { SFN_PICK } from "./ExecutionParts";
+import { ExecutionMenu } from "./ExecutionParts";
 import { ExecutionsTab } from "./ExecutionsTab";
 import { FailuresTab } from "./FailuresTab";
 import { FlowGraph } from "./FlowGraph";
@@ -314,18 +314,13 @@ function ColourPicker({ page, colouring }: { page: Page; colouring: Colouring })
         ))}
       </fieldset>
       {colouring.by === BY_EXECUTION && pickable.length ? (
-        <select
-          class={SFN_PICK}
-          aria-label="The execution to draw"
+        <ExecutionMenu
+          label="The execution to draw"
           value={colouring.execution}
-          onChange={(event) => colouring.set({ execution: (event.currentTarget as HTMLSelectElement).value })}
-        >
-          {pickable.map((execution) => (
-            <option key={execution.arn} value={execution.name}>
-              {`${execution.name} · ${statusWords(execution.status)}`}
-            </option>
-          ))}
-        </select>
+          groups={drawnMenu(page.recent)}
+          statusOf={(name) => page.recent.find((each) => each.name === name)?.status ?? ""}
+          onPick={(execution) => colouring.set({ execution })}
+        />
       ) : null}
     </div>
   );

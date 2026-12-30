@@ -40,10 +40,6 @@ const SEARCH = [
   "tw:[&_input]:flex-1 tw:[&_input]:border-0 tw:[&_input]:bg-transparent tw:[&_input]:[font:inherit]",
   "tw:[&_input]:text-ink tw:[&_input]:outline-none tw:focus-within:border-accent",
 ].join(" ");
-const MENU = [
-  "aa-at-menu tw:py-1 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-ink",
-  "tw:text-[.82rem] tw:[font-family:inherit] tw:max-w-[220px] tw:cursor-pointer tw:hover:border-accent",
-].join(" ");
 const COLUMNS_OF_QUERY = "tw:grid tw:grid-cols-[82px_84px_minmax(0,1fr)_76px_64px_56px] tw:gap-3 tw:items-center";
 const QUERY_ROW = [
   `aa-at-query ${COLUMNS_OF_QUERY} tw:w-full tw:py-2 tw:px-3.5 tw:border-0 tw:border-t tw:border-line`,
@@ -143,32 +139,6 @@ export function SearchBox(props: { value: string; label: string; onType: (text: 
         onInput={(event) => props.onType((event.target as HTMLInputElement).value)}
       />
     </label>
-  );
-}
-
-/** A menu of the values a list holds, the one for none first; nothing when there's only one to pick. */
-export function Menu(props: {
-  label: string;
-  value: string;
-  options: { value: string; count: number }[];
-  onPick: (value: string) => void;
-  /** What picking none means. */
-  none?: string;
-}) {
-  const { label, value, options, onPick, none = "any" } = props;
-  if (options.length < 2 && !value) return null;
-  return (
-    <select
-      class={MENU}
-      aria-label={label}
-      value={value}
-      onChange={(event) => onPick((event.target as HTMLSelectElement).value)}
-    >
-      <option value="">{`${label}: ${none}`}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>{`${option.value} (${option.count})`}</option>
-      ))}
-    </select>
   );
 }
 

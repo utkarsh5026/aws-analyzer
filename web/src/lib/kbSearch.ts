@@ -5,6 +5,7 @@
  */
 
 import type { ListedKb, ListedSource } from "../api/kbList";
+import { type MenuGroup, oneGroup, plainOption, withPicked } from "./menu";
 
 export const SEARCH_TAB = "search";
 
@@ -63,11 +64,33 @@ export interface SearchAsk {
 }
 
 export const PASSAGE_COUNTS = ["5", "10", "20"];
+const PASSAGE_NOTES: Record<string, string> = {
+  "5": "What Bedrock gives an answer by default",
+  "10": "More to answer from, a little more to pay for",
+  "20": "To see how far down the right file is",
+};
+/** The Passages menu: how many come back, and what each is for. */
+export const PASSAGE_MENU: MenuGroup[] = oneGroup(
+  PASSAGE_COUNTS.map((count) => ({ ...plainOption(count), note: PASSAGE_NOTES[count] ?? "" })),
+);
 export const SEARCH_TYPES = [
-  { value: "", label: "Bedrock decides" },
-  { value: "SEMANTIC", label: "By meaning" },
-  { value: "HYBRID", label: "By meaning and keywords" },
+  { value: "", label: "Bedrock decides", note: "It picks one of the two below for your vector store" },
+  { value: "SEMANTIC", label: "By meaning", note: "Finds passages that say it in other words" },
+  { value: "HYBRID", label: "By meaning and keywords", note: "Finds exact names, codes and IDs too" },
 ];
+export const SEARCH_TYPE_MENU: MenuGroup[] = oneGroup(
+  SEARCH_TYPES.map((type) => ({ ...plainOption(type.value, type.label), note: type.note })),
+);
+
+/** The Data source menu: every one, then each with where its files are; the address's one is kept. */
+export function sourceMenu(sources: ListedSource[], picked: string): MenuGroup[] {
+  const listed = sources.map((source) => ({
+    ...plainOption(source.name),
+    isName: true,
+    note: source.location || source.kind,
+  }));
+  return withPicked([...oneGroup([plainOption("", "All of them")]), ...oneGroup(listed)], picked);
+}
 
 const SEPARATOR = "|";
 const FIELDS = ["question", "cases", "n", "type", "source", "where", "rerank"] as const;

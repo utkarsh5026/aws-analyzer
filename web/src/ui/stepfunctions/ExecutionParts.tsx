@@ -10,8 +10,10 @@ import { useState } from "preact/hooks";
 import { CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
 import { dataSize, jsonOf, toneOf } from "../../lib/executions";
-import { statusWords } from "../../lib/machinePage";
+import { statusTone, statusWords } from "../../lib/machinePage";
+import type { MenuGroup, MenuOption } from "../../lib/menu";
 import { QUIET, SEG } from "../look";
+import { OptionMenu } from "../OptionMenu";
 
 const PILL = [
   "aa-sfn-status tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[.72rem]",
@@ -26,6 +28,12 @@ const DOT = [
   "tw:[.aa-t-run_&]:after:border tw:[.aa-t-run_&]:after:border-current",
   "tw:[.aa-t-run_&]:after:motion-safe:[animation:aa-ping_1.8s_ease-out_infinite]",
 ].join(" ");
+const MENU_DOT = [
+  "tw:flex-none tw:w-1.75 tw:h-1.75 tw:rounded-full tw:bg-accent",
+  "tw:[&.aa-t-ok]:bg-ok tw:[&.aa-t-bad]:bg-bad",
+].join(" ");
+/** The status of the execution an option picks, '' for one that isn't an execution. */
+type StatusOf = (value: string) => string;
 const DATA_HEAD = [
   "aa-sfn-data-head tw:flex tw:items-center tw:justify-between tw:gap-2 tw:mb-1.5 tw:text-[.72rem]",
   "tw:font-semibold tw:text-muted",
@@ -50,10 +58,21 @@ export const STATE_NAME = [
   "tw:text-[.8rem] tw:[overflow-wrap:anywhere] tw:hover:text-accent tw:hover:underline",
 ].join(" ");
 /** A list of executions to pick one from. */
-export const SFN_PICK = [
-  "tw:max-w-full tw:font-mono tw:text-[.78rem] tw:py-[3px] tw:px-2 tw:border tw:border-line-2 tw:rounded-md",
-  "tw:bg-surface tw:text-ink",
-].join(" ");
+/** An execution in a menu, its status as a dot in its tone. */
+export function ExecutionMenu(props: {
+  label: string;
+  value: string;
+  groups: MenuGroup[];
+  statusOf: StatusOf;
+  onPick: (value: string) => void;
+}) {
+  const { statusOf, ...menu } = props;
+  const markOf = (option: MenuOption) => {
+    const status = statusOf(option.value);
+    return status ? <i class={`${MENU_DOT} aa-t-${statusTone(status)}`} aria-hidden="true" /> : null;
+  };
+  return <OptionMenu {...menu} markOf={markOf} />;
+}
 
 /** An execution's or step's status as a pill in its tone. */
 export function StatusPill({ status, words }: { status: string; words?: string }) {
