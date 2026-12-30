@@ -4,7 +4,7 @@ import { keepColumns, keptColumns } from "./columnChoice";
 import { compare } from "./compare";
 import { readPayload, sourceOf } from "./detect";
 import { pythonFor, withImports } from "./python";
-import { columnKinds, isGrid, isManyNumbers, tablesOf } from "./shape";
+import { columnKinds, isGrid, isManyNumbers, isRows, tablesOf } from "./shape";
 import { own, type Payload, type Plain, pathKey, type Special, valueAt } from "./types";
 import { holds, momentOf, summaryOf, traceStory } from "./words";
 
@@ -111,6 +111,20 @@ describe("how values are laid out", () => {
     ).toHaveLength(1);
     const strangers = Array.from({ length: 40 }, (_, at) => ({ [`a${at}`]: 1, [`b${at}`]: 2 }));
     expect(tablesOf(strangers)).toEqual([]);
+  });
+
+  it.each<[string, Plain, boolean]>([
+    ["a list of one short map", [{ sku: "A1", qty: 2 }], true],
+    ["a list of one map with one key", [{ sku: "A1" }], true],
+    ["a list of two maps, whatever they hold", [{ a: { b: 1 } }, { a: { b: 2 } }], true],
+    ["one map holding another, which a cell would hide", [{ source: "s3", s3: { bucket: "acme" } }], false],
+    ["one map with a long text, which a cell would cut", [{ note: "late ".repeat(20) }], false],
+    ["one map too wide for a row", [Object.fromEntries(Array.from({ length: 9 }, (_, at) => [`c${at}`, at]))], false],
+    ["one map of nothing", [{}], false],
+    ["an empty list", [], false],
+    ["a map", { sku: "A1" }, false],
+  ])("tells whether %s is a table", (_said, value, isTable) => {
+    expect(isRows(value)).toBe(isTable);
   });
 
   it("draws many numbers and grids as pictures", () => {
