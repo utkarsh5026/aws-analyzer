@@ -2209,8 +2209,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   **A payload's names are anyone's**: look one up with `own()`, since `map["constructor"]` answers with JavaScript's
   own and breaks the page. **Another format** is a kind in `types.ts`, its reader, its place in `detect.ts` and its
   colour in `ui/payload/Kind.tsx`. `ui/payload/` draws them (`PayloadBox.tsx`, `Tree.tsx`, `RowsTable.tsx`), and
-  `ui/dynamodb/ItemsView.tsx` is the list and the open item (`ItemsGrid`, `ItemsList`, `ItemReader`), shared by the
-  Items, PartiQL and Query tabs: keep it to one row of tools, the rest under `ui/MoreMenu.tsx`'s three dots. the Schema tab is
+  `ui/dynamodb/ItemsView.tsx` is the list and the open item (`ItemsGrid`, `ItemsList`, `ItemReader` with `ItemAttributes`), shared by the
+  Items, PartiQL and Query tabs: keep it to one row of tools, the rest under `ui/MoreMenu.tsx`'s three dots. What the
+  items have in common (`lib/itemsShown.ts`: the start of their keys, the attributes that never change) is left out or
+  said once, a long key is cut into named parts (`lib/itemKey.ts`), and items that are a log's lines (`lib/itemLog.ts`'s
+  `logShape`: a time, a level and a message) read as a timeline (`ItemTimeline`) and open on their message; the Schema tab is
   `ddb_schema.py`: `GET /api/dynamodb/schema/<table>?n=` (`SchemaPage`: one `sample()`, then the pure
   `dynamodb/shapes.py`'s `table_shape`: `item_kinds` tells items apart by the words in their keys' shapes, each
   `SchemaAttribute` counted `by_kind` with its commonest values, `schema_verdict`), drawn by `SchemaTab.tsx`,

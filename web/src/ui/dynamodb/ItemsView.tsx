@@ -1,6 +1,6 @@
 /**
  * The items a read found, for the Items and PartiQL tabs and a written query: a search inside their payloads, the columns
- * to show, and the rows (ItemsGrid); with one open, a narrow list of them (ItemsList) beside the item (ItemReader), which
+ * to show, and the rows (ItemsGrid), or a timeline when they're a log's lines (ItemTimeline); with one open, a narrow list of them (ItemsList) beside the item (ItemReader), which
  * takes the rest of the page. "/" goes to the search, up and down to the next item.
  */
 
@@ -9,11 +9,13 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ItemsPage } from "../../api/dynamodb";
 import { itemColumns } from "../../lib/heldItems";
+import { timelineOrder } from "../../lib/itemLog";
+import { among, keepLogView, keptLogView, type LogView } from "../../lib/itemsShown";
 import type { Home } from "../../lib/links";
 import { keepColumns, keptColumns } from "../../lib/payload/columnChoice";
 import { counted } from "../../lib/payload/words";
 import { Icon } from "../Icon";
-import { GHOST, QUIET } from "../look";
+import { GHOST, QUIET, SEG } from "../look";
 import { MoreMenu } from "../MoreMenu";
 import { ColumnPicker } from "../payload/ColumnPicker";
 import { TryPayload } from "../payload/TryPayload";
@@ -21,9 +23,14 @@ import type { MenuItem } from "../TabMenu";
 import { ItemReader } from "./ItemReader";
 import { columnsOf, ItemsGrid, type ShownItem } from "./ItemsGrid";
 import { ItemsList } from "./ItemsList";
+import { ItemTimeline } from "./ItemTimeline";
 import { useHeld } from "./useHeld";
 
 const FEWEST_TO_PICK = 2;
+const LOG_VIEWS: { key: LogView; label: string }[] = [
+  { key: "timeline", label: "Timeline" },
+  { key: "table", label: "Table" },
+];
 const FIND = [
   "tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:w-80 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-page",
   "tw:text-muted tw:focus-within:[outline:2px_solid_var(--focus)] tw:focus-within:[outline-offset:1px]",
@@ -104,6 +111,7 @@ export function ItemsView(props: ItemsViewProps) {
   const [comparedWith, setComparedWith] = useState<string | null>(null);
   const [panel, setPanel] = useState<"" | "columns" | "try">("");
   const [picked, setPicked] = useState<string[] | null>(() => keptColumns(table, columnsOf(pages)));
+  const [view, setView] = useState<LogView>(keptLogView);
   const box = useRef<HTMLInputElement>(null);
 
   const rows = useMemo(() => pages.flatMap((page) => page.rows), [pages[0], pages.length]);
@@ -123,6 +131,9 @@ export function ItemsView(props: ItemsViewProps) {
       ),
     [rows, held],
   );
+  const common = useMemo(() => among(rows, tableKeys, columns.kinds.same), [rows, columns]);
+  const log = isNarrow ? null : common.log;
+  const isTimeline = log !== null && view === "timeline";
   const total = columns.kinds.all.length - columns.payloads.length;
   const shown = picked ?? columns.shown;
 
@@ -130,8 +141,16 @@ export function ItemsView(props: ItemsViewProps) {
     setPicked(next);
     keepColumns(table, next);
   };
+  const look = (next: LogView) => {
+    setView(next);
+    keepLogView(next);
+    setPanel("");
+  };
   const step = (by: number) => {
-    const openable = found.filter(({ row }) => row.key);
+    const foundRows = found.map(({ row }) => row);
+    const places = common.log ? timelineOrder(foundRows, tableKeys, common.log) : null;
+    const listed = places ? places.map((at) => found[at] as ShownItem) : found;
+    const openable = listed.filter(({ row }) => row.key);
     const next = openable[openable.findIndex(({ row }) => row.key === open) + by];
     if (next) onOpen(next.row.key);
   };
@@ -168,7 +187,7 @@ export function ItemsView(props: ItemsViewProps) {
   if (open)
     return (
       <div
-        class={`aa-ddb-view tw:grid tw:items-start ${isWide ? "tw:grid-cols-[minmax(0,1fr)]" : "tw:grid-cols-[250px_minmax(0,1fr)] tw:gap-6"}`}
+        class={`aa-ddb-view tw:grid tw:items-start ${isWide ? "tw:grid-cols-[minmax(0,1fr)]" : `${common.log ? "tw:grid-cols-[320px_minmax(0,1fr)]" : "tw:grid-cols-[250px_minmax(0,1fr)]"} tw:gap-7`}`}
       >
         {isWide ? null : (
           <div class="tw:sticky tw:top-[calc(var(--bar)_+_44px)] tw:min-w-0">
@@ -176,6 +195,7 @@ export function ItemsView(props: ItemsViewProps) {
             <ItemsList
               items={found}
               keys={tableKeys}
+              among={common}
               open={open}
               comparedWith={comparedWith ?? ""}
               words={words}
@@ -186,6 +206,7 @@ export function ItemsView(props: ItemsViewProps) {
         <ItemReader
           {...{ table, ttlAttribute, home, words, isWide }}
           itemKey={open}
+          among={common}
           back={isWide ? <BackButton onClick={close}>All items</BackButton> : null}
           comparing={{ withKey: comparedWith ?? "", start: startComparing, stop: () => setComparedWith(null) }}
           onWide={isNarrow ? null : () => setWide(!isWide)}
@@ -222,7 +243,22 @@ export function ItemsView(props: ItemsViewProps) {
         ) : null}
         {status}
         <span class="tw:ml-auto" />
-        {total >= FEWEST_TO_PICK ? (
+        {log ? (
+          <fieldset class={SEG} aria-label="How to show the items">
+            {LOG_VIEWS.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                class={view === key ? "aa-on" : ""}
+                aria-pressed={view === key}
+                onClick={() => look(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </fieldset>
+        ) : null}
+        {total >= FEWEST_TO_PICK && !isTimeline ? (
           <button
             type="button"
             class={GHOST}
@@ -252,16 +288,22 @@ export function ItemsView(props: ItemsViewProps) {
           onChange={change}
         />
       ) : null}
-      {list ?? (
-        <ItemsGrid
-          items={found}
-          columns={[...keys, ...shown.filter((column) => !keys.includes(column))]}
-          keys={keys}
-          hasPayloads={held.some((item) => item?.payloads.length) || rows.some((row) => row.left_out.length)}
-          words={words}
-          onOpen={onOpen}
-        />
-      )}
+      {!list && log && isTimeline ? (
+        <ItemTimeline items={found} keys={tableKeys} shape={log} among={common} words={words} onOpen={onOpen} />
+      ) : null}
+      {list ??
+        (isTimeline ? null : (
+          <ItemsGrid
+            items={found}
+            columns={[...keys, ...shown.filter((column) => !keys.includes(column))]}
+            keys={keys}
+            hasPayloads={held.some((item) => item?.payloads.length) || rows.some((row) => row.left_out.length)}
+            sortKey={tableKeys[1] ?? ""}
+            start={common.start}
+            words={words}
+            onOpen={onOpen}
+          />
+        ))}
       {foot}
     </div>
   );

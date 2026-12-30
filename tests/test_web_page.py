@@ -5806,7 +5806,7 @@ def test_a_select_runs_on_a_tables_page_and_its_items_open(page, served):
     rows = page.locator(".aa-ddb-row")
     expect(rows).to_have_count(13)
     rows.first.click()
-    page.get_by_role("button", name="All attributes").click()
+    page.get_by_role("button", name="JSON", exact=True).click()
     expect(page.get_by_label("Item", exact=True)).to_contain_text("partition key, string")
     page.reload()
     expect(page.get_by_label("Value 1")).to_have_value("USER#1")
@@ -5834,7 +5834,7 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     rows.first.click()
     item = page.get_by_label("Item", exact=True)
     expect(item.get_by_role("link", name="All with status = failed")).to_be_visible()
-    item.get_by_role("button", name="All attributes").click()
+    item.get_by_role("button", name="JSON", exact=True).click()
     expect(item).to_contain_text("partition key, string")
     page.keyboard.press("Escape")
     expect(item).to_have_count(0)
@@ -5916,6 +5916,59 @@ def test_the_columns_picked_for_a_table_are_remembered(page, served):
     table.get_by_role("checkbox", name="feature_42").check()
     page.reload()
     expect(table).to_contain_text("showing the 8 you picked")
+
+
+RUN_LOGS = "order-run-logs"
+RUN = "6513270e-269e-4d37-b2a7-4de452e6b438"
+
+
+@pytest.fixture
+def run_logs(served):
+    """
+    A table whose items are a run's log lines, under keys that all start with the run's ID.
+    """
+    tables = boto3.client("dynamodb", region_name="us-east-1")
+    keys = {"order_id": "HASH", "log_key": "RANGE"}
+    tables.create_table(TableName=RUN_LOGS, BillingMode="PAY_PER_REQUEST",
+                        KeySchema=[{"AttributeName": name, "KeyType": kind} for name, kind in keys.items()],
+                        AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in keys])
+    lines = [("unzip", "INFO", "Reading s3://acme-raw/orders/batch-118.zip"), ("unzip", "INFO", "Found 6 files"),
+             ("price", "INFO", "Pricing 12 lines"),
+             ("price", "ERROR", "KeyError: 'tax_code'\nTraceback, in price\n  code = line['tax_code']")]
+    for second, (step, level, message) in enumerate(lines, start=45):
+        time = f"2026-12-30T07:24:{second}.000Z"
+        item = {"order_id": "40-26", "log_key": f"{RUN}#{time}#{second:06d}", "execution": RUN, "time": time,
+                "execution_started": "2026-12-30T07:24:44.000Z", "step": step, "level": level, "message": message}
+        tables.put_item(TableName=RUN_LOGS, Item={name: {"S": value} for name, value in item.items()})
+    yield RUN_LOGS
+    tables.delete_table(TableName=RUN_LOGS)
+
+
+def test_a_table_of_log_lines_reads_as_a_timeline(page, served, run_logs):
+    _open(page, served, f"#/dynamodb/@table/{run_logs}?tab=items")
+    timeline = page.locator(".aa-ddb-timeline")
+    expect(timeline.locator("h3")).to_have_text(["unzip", "price"])
+    expect(timeline).to_contain_text("started 30 Dec 2026, 07:24:44 UTC")
+    timeline.get_by_role("button", name=re.compile("KeyError")).click()
+    expect(timeline).to_contain_text("code = line['tax_code']")
+    page.get_by_role("button", name="Table", exact=True).click()
+    expect(page.locator(".aa-ddb-items tbody tr").first).to_contain_text("…2026-12-30T07:24:45")
+    page.reload()
+    expect(page.locator(".aa-ddb-items")).to_be_visible()
+
+
+def test_an_open_log_line_leads_with_what_it_says(page, served, run_logs):
+    _open(page, served, f"#/dynamodb/@table/{run_logs}?tab=items")
+    page.locator(".aa-ddb-row").first.click()
+    page.get_by_role("button", name="Open the item").click()
+    item = page.get_by_label("Item", exact=True)
+    expect(item.get_by_role("heading", level=2)).to_have_text("Reading s3://acme-raw/orders/batch-118.zip")
+    expect(item.get_by_role("link", name="s3://acme-raw/orders/batch-118.zip")).to_have_attribute(
+        "href", re.compile("^#/s3/@file/"))
+    expect(item.get_by_label("Key", exact=True)).to_contain_text(f"execution {RUN}")
+    expect(item.locator(".aa-ddb-same summary")).to_contain_text("The same in all 4 items read: execution")
+    page.keyboard.press("ArrowDown")
+    expect(item.get_by_role("heading", level=2)).to_have_text("Found 6 files")
 
 
 def test_a_huge_column_keeps_to_its_place_and_opens_under_its_row(page, served):

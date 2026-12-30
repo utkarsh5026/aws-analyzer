@@ -37,13 +37,19 @@ export function dateWords(milliseconds: number): string {
   return `${DATE.format(milliseconds)} UTC`;
 }
 
+/** The milliseconds an epoch number in seconds or milliseconds stands for; null for any other value. */
+export function epochOf(value: Plain): number | null {
+  const isDigits = typeof value === "string" && EPOCH_DIGITS.test(value);
+  if (!isDigits && (typeof value !== "number" || !Number.isInteger(value))) return null;
+  const number = Number(value);
+  if (number > FIRST_SECOND && number < LAST_SECOND) return number * MS;
+  return number > FIRST_SECOND * MS && number < LAST_SECOND * MS ? number : null;
+}
+
 /** The moment an epoch number stands for: 1779962531 -> '28 May 2026, 10:02 UTC'; '' for any other value. */
 export function momentOf(value: Plain): string {
-  const isDigits = typeof value === "string" && EPOCH_DIGITS.test(value);
-  if (!isDigits && (typeof value !== "number" || !Number.isInteger(value))) return "";
-  const number = Number(value);
-  if (number > FIRST_SECOND && number < LAST_SECOND) return dateWords(number * MS);
-  return number > FIRST_SECOND * MS && number < LAST_SECOND * MS ? dateWords(number) : "";
+  const moment = epochOf(value);
+  return moment === null ? "" : dateWords(moment);
 }
 
 /** Whether an attribute is worth a tab of its own: it holds more than a short value. */
