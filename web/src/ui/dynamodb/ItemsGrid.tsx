@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { ItemRow, ItemsPage } from "../../api/dynamodb";
 import type { HeldItem } from "../../lib/heldItems";
+import { withoutStart } from "../../lib/itemKey";
 import { own } from "../../lib/payload/types";
 import { humanSize } from "../../lib/progress";
 import { readWords, unitsWords } from "../../lib/tablePage";
@@ -87,10 +88,12 @@ interface CellProps {
   row: ItemRow;
   column: string;
   held: HeldItem | null;
+  /** What this column's texts all start with, left out. */
+  start: string;
   words: string;
 }
 
-function Cell({ row, column, held, words }: CellProps) {
+function Cell({ row, column, held, start, words }: CellProps) {
   const cell = own(row.cells, column);
   if (!cell) return <td class="tw:text-muted" aria-label="not there" />;
   const payload = held?.payloads.find((each) => each.name === column);
@@ -102,7 +105,7 @@ function Cell({ row, column, held, words }: CellProps) {
     );
   return (
     <td class={cell.type === NUMBER ? "tw:[&]:text-right" : ""} title={cell.text}>
-      <Marked text={cell.text} words={words} />
+      <Marked text={withoutStart(cell.text, start)} words={words} />
     </td>
   );
 }
@@ -144,11 +147,13 @@ interface RowProps {
   shown: ShownItem;
   columns: string[];
   hasPayloads: boolean;
+  sortKey: string;
+  start: string;
   words: string;
   onOpen: () => void;
 }
 
-function Row({ shown, columns, hasPayloads, words, onOpen }: RowProps) {
+function Row({ shown, columns, hasPayloads, sortKey, start, words, onOpen }: RowProps) {
   const { row, held } = shown;
   const [first = "", ...rest] = row.key ? columns : ["", ...columns];
   return (
@@ -161,7 +166,7 @@ function Row({ shown, columns, hasPayloads, words, onOpen }: RowProps) {
         </td>
       ) : null}
       {rest.map((column) => (
-        <Cell key={column} row={row} column={column} held={held} words={words} />
+        <Cell key={column} {...{ row, column, held, words }} start={column === sortKey ? start : ""} />
       ))}
       {hasPayloads ? <Holds row={row} held={held} /> : null}
       <td class="tw:[&]:text-right tw:text-muted">{humanSize(row.size)}</td>
@@ -182,12 +187,16 @@ interface ItemsGridProps {
   keys: string[];
   /** Whether to say in a column of its own what payloads the items hold. */
   hasPayloads: boolean;
+  /** The table's sort key, and what every one starts with. */
+  sortKey: string;
+  start: string;
   words: string;
   onOpen: (key: string) => void;
 }
 
 /** The items as rows; one that carries its key opens. */
-export function ItemsGrid({ items, columns, keys, hasPayloads, words, onOpen }: ItemsGridProps) {
+export function ItemsGrid(props: ItemsGridProps) {
+  const { items, columns, keys, hasPayloads, sortKey, start, words, onOpen } = props;
   const numbers = new Set(
     columns.filter((column) => items.every(({ row }) => (own(row.cells, column)?.type ?? NUMBER) === NUMBER)),
   );
@@ -212,7 +221,7 @@ export function ItemsGrid({ items, columns, keys, hasPayloads, words, onOpen }: 
           {items.map((shown, at) => (
             <Row
               key={shown.row.key || at}
-              {...{ shown, columns, hasPayloads, words }}
+              {...{ shown, columns, hasPayloads, sortKey, start, words }}
               onOpen={() => onOpen(shown.row.key)}
             />
           ))}

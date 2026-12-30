@@ -1,36 +1,41 @@
 /**
- * One item whole, taking most of the page beside the list: its plain attributes in a strip, a tab for each payload it
- * holds, read by what's in it (lib/payload/), the whole item as one value, and reading it as code. A payload can be
- * compared with another item's. Up and down go to the next item, Esc or the ✕ closes it.
+ * One item whole, taking most of the page beside the list: under its key, or what it says when it's a log's line, a tab
+ * for each payload it holds, read by what's in it (lib/payload/), with its first plain attributes above; then all its
+ * attributes (ItemAttributes), the item as one JSON value, and reading it as code. A payload can be compared with
+ * another item's. Up and down go to the next item, Esc or the ✕ closes it.
  */
 
 import { GitCompare } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { ItemField, OneItem } from "../../api/dynamodb";
+import type { OneItem } from "../../api/dynamodb";
 import { copyText } from "../../blocks/actions";
 import { counterpart, type ReadItem, readItem } from "../../lib/heldItems";
+import { type KeyPart, keyParts, shortIds } from "../../lib/itemKey";
+import { type LogLine, type LogShape, lineOf, rowOfItem, timeWords } from "../../lib/itemLog";
+import type { Among } from "../../lib/itemsShown";
 import type { Home } from "../../lib/links";
 import { hasParts, isBlank } from "../../lib/payload/types";
-import { counted, momentOf } from "../../lib/payload/words";
+import { counted } from "../../lib/payload/words";
 import { humanSize } from "../../lib/progress";
-import { expiryWords, itemAddress, itemsRoute, NO_QUERY } from "../../lib/tablePage";
+import { expiryWords, itemAddress } from "../../lib/tablePage";
 import { Icon } from "../Icon";
+import { LevelBadge } from "../LogLook";
 import { GHOST, QUIET, STATUS } from "../look";
 import { MoreMenu } from "../MoreMenu";
 import { SmallTrouble } from "../nim/Said";
-import { SMALL_BOX } from "../payload/ColumnPicker";
 import { Compared } from "../payload/Compared";
 import { Kind } from "../payload/Kind";
-import { PayloadBox } from "../payload/PayloadBox";
+import { CopyLater, PayloadBox } from "../payload/PayloadBox";
 import { MORE_BUTTON } from "../payload/Value";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 import { CodeTabs } from "./CodeTabs";
+import { AllWith, ItemAttributes, meaningOf, WithFiles } from "./ItemAttributes";
 
 const FACTS_SHOWN = 10;
-const FACTS_SPARE = 2;
-const FACTS_MOST = 300;
+/** A longer message is set smaller: it's text to read, not a heading. */
+const HEADING_CHARS = 320;
 const TABS = "aa-ddb-parts tw:flex tw:gap-5 tw:overflow-x-auto tw:border-b tw:border-line tw:[scrollbar-width:thin]";
 const TAB = [
   "tw:flex-none tw:inline-flex tw:items-baseline tw:gap-1.5 tw:p-0 tw:pb-2 tw:border-0 tw:border-b-2",
@@ -38,8 +43,8 @@ const TAB = [
   "tw:hover:text-ink tw:[&.aa-on]:text-ink tw:[&.aa-on]:border-ink",
 ].join(" ");
 
-/** What an open item shows: one payload, by its attribute's name, or all of the item. */
-type Part = { kind: "payload"; name: string } | { kind: "whole" } | { kind: "code" };
+/** What an open item shows: one payload, by its attribute's name, or all of the item, laid out, as JSON or as code. */
+type Part = { kind: "payload"; name: string } | { kind: "attributes" } | { kind: "whole" } | { kind: "code" };
 
 /** An item read whole, with what each attribute holds; null until it's in. */
 export function useItem(table: string, itemKey: string): { read: ReadItem | null; error: string } {
@@ -55,99 +60,46 @@ export function useItem(table: string, itemKey: string): { read: ReadItem | null
   return { read: read && read.item === data ? read : null, error };
 }
 
-type Path = OneItem["paths"][number];
-
-/** A key's value as a link to every item that has it. */
-function AllWith({ table, path }: { table: string; path: Path }) {
-  const words = `All with ${path.attribute} = ${path.value}`;
-  return (
-    <a
-      class="tw:text-inherit tw:underline tw:decoration-line-2 tw:[text-underline-offset:3px] tw:hover:decoration-ink"
-      title={path.index ? `${words}, on ${path.index}` : words}
-      aria-label={words}
-      href={itemsRoute(table, { ...NO_QUERY, index: path.index, partition: path.value })}
-    >
-      {path.value}
-    </a>
-  );
-}
-
-interface FactProps {
-  table: string;
-  field: ItemField;
-  isExpiry: boolean;
-  path: Path | undefined;
-}
-
-function Fact({ table, field, isExpiry, path }: FactProps) {
-  const { name, value } = field;
-  const meaning = isExpiry ? expiryWords(value) : momentOf(value);
-  const text = hasParts(value) ? "" : String(value);
-  return (
-    <div class="tw:min-w-0">
-      <dt class="tw:text-[.76rem] tw:text-muted">{name}</dt>
-      <dd class="tw:m-0 tw:font-mono tw:text-[.82rem] tw:[overflow-wrap:anywhere]">
-        {path ? <AllWith table={table} path={path} /> : text || <span class="tw:font-sans tw:text-muted">empty</span>}
-        {meaning ? <span class="tw:block tw:font-sans tw:text-[.76rem] tw:text-muted">{meaning}</span> : null}
-      </dd>
-    </div>
-  );
-}
-
-/** The plain attributes in a strip; the first few of many, with a search over all of them. */
 interface FactsProps {
   table: string;
-  fields: ItemField[];
-  paths: Path[];
+  read: ReadItem;
   ttlAttribute: string;
+  among: Among;
+  onAll: () => void;
 }
 
-function Facts({ table, fields, paths, ttlAttribute }: FactsProps) {
-  const [isWhole, setWhole] = useState(false);
-  const [typed, setTyped] = useState("");
-  const words = typed.trim().toLowerCase();
-  const isMany = fields.length > FACTS_SHOWN + FACTS_SPARE;
-  const filled = fields.filter(({ value }) => !isBlank(value));
-  const found = fields.filter(({ name, value }) => `${name} ${value}`.toLowerCase().includes(words));
-  const listed = !isMany ? fields : words ? found : isWhole ? filled : filled.slice(0, FACTS_SHOWN);
-  const empty = fields.length - filled.length;
-  if (!fields.length) return null;
+/** The first of an item's own plain attributes in even columns, over a payload; not what its key or every item says. */
+function Facts({ table, read, ttlAttribute, among, onAll }: FactsProps) {
+  const { paths } = read.item;
+  const inKey = new Set(sortParts(read.item).map(({ name }) => name));
+  const own = read.facts.filter(({ name, value }) => !isBlank(value) && !inKey.has(name) && !among.same.includes(name));
+  const shown = own.slice(0, FACTS_SHOWN);
+  const left = read.facts.length - shown.length;
+  if (!read.facts.length) return null;
   return (
-    <div class="aa-ddb-facts">
-      <dl
-        class={
-          isMany && (isWhole || words)
-            ? "tw:m-0 tw:grid tw:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] tw:gap-x-5 tw:gap-y-2 tw:max-h-64 tw:overflow-y-auto"
-            : "tw:m-0 tw:flex tw:flex-wrap tw:gap-x-8 tw:gap-y-2"
-        }
-      >
-        {listed.slice(0, FACTS_MOST).map((field) => (
-          <Fact
-            key={field.name}
-            table={table}
-            field={field}
-            isExpiry={field.name === ttlAttribute}
-            path={paths.find((path) => path.index && path.attribute === field.name)}
-          />
-        ))}
-      </dl>
-      {isMany ? (
-        <div class="tw:flex tw:items-center tw:gap-3 tw:mt-2 tw:text-[.84rem]">
-          <button type="button" class={MORE_BUTTON} onClick={() => setWhole(!isWhole)}>
-            {isWhole ? "Show fewer" : `Show all ${counted(filled.length, "attribute")}`}
-          </button>
-          {empty ? <span class="tw:text-muted">{`${empty.toLocaleString("en-US")} are empty`}</span> : null}
-          {listed.length > FACTS_MOST ? (
-            <span class="tw:text-muted">{`The first ${FACTS_MOST}: find the rest by name.`}</span>
-          ) : null}
-          <input
-            class={`${SMALL_BOX} tw:ml-auto`}
-            aria-label="Find an attribute"
-            placeholder="Find an attribute"
-            value={typed}
-            onInput={(event) => setTyped(event.currentTarget.value)}
-          />
-        </div>
+    <div class="aa-ddb-facts tw:flex tw:flex-col tw:gap-2">
+      {shown.length ? (
+        <dl class="tw:m-0 tw:grid tw:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] tw:gap-x-6 tw:gap-y-2">
+          {shown.map((field) => {
+            const path = paths.find((each) => each.index && each.attribute === field.name);
+            const meaning = meaningOf(field, ttlAttribute);
+            const text = String(field.value);
+            return (
+              <div key={field.name} class="tw:min-w-0">
+                <dt class="tw:text-[.76rem] tw:text-muted">{field.name}</dt>
+                <dd class="tw:m-0 tw:font-mono tw:text-[.82rem] tw:[overflow-wrap:anywhere]" title={text}>
+                  {path ? <AllWith table={table} path={path} /> : shortIds(text)}
+                  {meaning ? <span class="tw:block tw:font-sans tw:text-[.76rem] tw:text-muted">{meaning}</span> : null}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      ) : null}
+      {left ? (
+        <button type="button" class={`${MORE_BUTTON} tw:self-start`} onClick={onAll}>
+          {`${counted(left, "more attribute")}`}
+        </button>
       ) : null}
     </div>
   );
@@ -157,33 +109,80 @@ function keyWords(item: OneItem): string[] {
   return item.fields.filter(({ role }) => role).map(({ value }) => String(value));
 }
 
+/** The last of its key's attributes cut into parts, named by the attributes that hold the same. */
+function sortParts(item: OneItem): KeyPart[] {
+  const others = item.fields.filter(({ role, value }) => !role && !hasParts(value) && !isBlank(value));
+  return keyParts(
+    keyWords(item).at(-1) ?? "",
+    others.map(({ name, value }) => ({ name, text: String(value) })),
+  );
+}
+
+/** A log line's message in place of a title, each S3 file in it a link. */
+function Said({ line }: { line: LogLine }) {
+  const message = line.message.trim();
+  const isHeading = message.length <= HEADING_CHARS && !message.includes("\n");
+  return (
+    <div class="aa-ddb-said tw:flex tw:flex-col tw:items-start tw:gap-2.5">
+      <h2
+        class={`tw:m-0 tw:font-mono tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere] ${
+          isHeading
+            ? "tw:text-[1.06rem] tw:leading-[1.55] tw:font-medium"
+            : "tw:text-[.86rem] tw:leading-[1.6] tw:font-normal"
+        }`}
+      >
+        <WithFiles text={message} />
+      </h2>
+      <CopyLater label="Copy message" text={() => line.message} />
+    </div>
+  );
+}
+
 interface HeadProps {
   table: string;
   item: OneItem | null;
+  /** The item as a log's line; null for any other. */
+  line: LogLine | null;
+  group: string;
   back: ComponentChildren;
   isWide: boolean;
   onStep: (by: number) => void;
   onWide: (() => void) | null;
 }
 
-function Head({ table, item, back, isWide, onStep, onWide }: HeadProps) {
+/** Which item it is: its key, or for a log's line its level, step and time. */
+function Head({ table, item, line, group, back, isWide, onStep, onWide }: HeadProps) {
   const [partition = "", ...sort] = item ? keyWords(item) : [];
   const own = item?.paths.find((path) => !path.index);
   return (
     <div class="tw:flex tw:items-center tw:gap-2 tw:min-h-8">
       {back}
       {back ? <span class="tw:text-muted">/</span> : null}
-      <h2 class="tw:m-0 tw:min-w-0 tw:font-mono tw:text-[1rem] tw:font-semibold tw:[overflow-wrap:anywhere]">
-        {sort.length ? (
-          <span class="tw:font-normal tw:text-muted">
-            {own ? <AllWith table={table} path={own} /> : partition}
-            {" / "}
+      {line ? (
+        <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-3 tw:min-w-0 tw:text-[.86rem]">
+          <LevelBadge level={line.level} word={line.levelWord} />
+          {group ? <span class="tw:font-semibold">{group}</span> : null}
+          <span class="tw:text-muted" title={line.time}>
+            {timeWords(line.time)}
+            {line.when.startsWith("+") ? `, ${line.when.slice(1)} after the start` : ""}
           </span>
-        ) : (
-          partition
-        )}
-        {sort.join(" / ")}
-      </h2>
+        </div>
+      ) : (
+        <h2
+          class="tw:m-0 tw:min-w-0 tw:font-mono tw:text-[1rem] tw:font-semibold tw:[overflow-wrap:anywhere]"
+          title={item ? keyWords(item).join(" / ") : ""}
+        >
+          {sort.length ? (
+            <span class="tw:font-normal tw:text-muted">
+              {own ? <AllWith table={table} path={own} /> : partition}
+              {" / "}
+            </span>
+          ) : (
+            shortIds(partition)
+          )}
+          {shortIds(sort.join(" / "))}
+        </h2>
+      )}
       <span class={`${QUIET} tw:whitespace-nowrap`}>{item ? humanSize(item.size) : ""}</span>
       <span class="tw:ml-auto" />
       <MoreMenu
@@ -192,7 +191,12 @@ function Head({ table, item, back, isWide, onStep, onWide }: HeadProps) {
           { label: "The item above", keys: "↑", act: () => onStep(-1) },
           { label: "The item below", keys: "↓", act: () => onStep(1) },
           ...(onWide ? [{ label: isWide ? "Show the list" : "Hide the list", act: onWide }] : []),
-          ...(item ? [{ label: "Copy the whole item", act: () => copyText(item.json) }] : []),
+          ...(item
+            ? [
+                { label: "Copy its key", act: () => copyText(keyWords(item).join(" / ")) },
+                { label: "Copy the whole item", act: () => copyText(item.json) },
+              ]
+            : []),
         ]}
       />
     </div>
@@ -234,7 +238,8 @@ function PartTabs({ read, part, onPart }: PartTabsProps) {
           </button>
         );
       })}
-      {tab({ kind: "whole" }, "All attributes", part.kind === "whole")}
+      {tab({ kind: "attributes" }, "Attributes", part.kind === "attributes")}
+      {tab({ kind: "whole" }, "JSON", part.kind === "whole")}
       {tab({ kind: "code" }, "Code", part.kind === "code")}
     </div>
   );
@@ -253,6 +258,8 @@ interface ItemReaderProps {
   home: Home;
   /** The open item's key, as its row carries it. */
   itemKey: string;
+  /** What the items read have in common. */
+  among: Among;
   /** What's searched for in the list, marked here too. */
   words: string;
   comparing: Comparing;
@@ -327,39 +334,61 @@ function notesOf(item: OneItem, ttlAttribute: string): Record<string, string> {
   );
 }
 
-/** The attributes that lead to other items: all there is to say above an item shown whole. */
-function linked(read: ReadItem): ItemField[] {
-  const names = read.item.paths.filter((path) => path.index).map((path) => path.attribute);
-  return read.facts.filter(({ name }) => names.includes(name));
+/** The item as a line of the log it's in; null when it isn't one. */
+function lineIn(item: OneItem | undefined, log: LogShape | null): LogLine | null {
+  if (!item || !log) return null;
+  const line = lineOf(rowOfItem(item), 0, log);
+  return line.message.trim() ? line : null;
+}
+
+/** An item without the message its heading says; one that's more than text keeps its tab. */
+function withoutSaid(read: ReadItem, message: string): ReadItem {
+  const isSaid = (each: ReadItem["payloads"][number]) => each.name === message && each.payload.kind === "text";
+  return {
+    ...read,
+    payloads: read.payloads.filter((each) => !isSaid(each)),
+    facts: read.facts.filter(({ name }) => name !== message),
+  };
 }
 
 /** The item with this key, read whole when it's opened. */
 export function ItemReader(props: ItemReaderProps) {
-  const { table, ttlAttribute, home, itemKey, words, back, isWide, onWide, onStep, onFind, onClose } = props;
-  const { read, error } = useItem(table, itemKey);
+  const { table, ttlAttribute, home, itemKey, among, words, back, isWide, onWide, onStep, onFind, onClose } = props;
+  const { read: whole, error } = useItem(table, itemKey);
+  const line = useMemo(() => lineIn(whole?.item, among.log), [whole, among.log]);
+  const said = line && among.log ? among.log.message : "";
+  const read = useMemo(() => (whole && said ? withoutSaid(whole, said) : whole), [whole, said]);
+  const group = String(whole?.item.fields.find(({ name }) => name === among.log?.group)?.value ?? "");
   const [asked, setAsked] = useState<Part | null>(null);
   useEscape(onClose);
   const part = useMemo<Part>(() => {
     const [first] = read?.payloads ?? [];
     const isThere = asked?.kind !== "payload" || read?.payloads.some(({ name }) => name === asked.name);
     if (asked && isThere) return asked;
-    return first ? { kind: "payload", name: first.name } : { kind: "whole" };
+    return first ? { kind: "payload", name: first.name } : { kind: "attributes" };
   }, [read, asked]);
+  const showPayload = (name: string) => setAsked({ kind: "payload", name });
   return (
     <section class="aa-ddb-item tw:flex tw:flex-col tw:gap-3 tw:min-w-0" aria-label="Item">
-      <Head table={table} item={read?.item ?? null} {...{ back, isWide, onStep, onWide }} />
+      <Head table={table} item={read?.item ?? null} {...{ line, group, back, isWide, onStep, onWide }} />
       {error ? <SmallTrouble class={STATUS}>{error}</SmallTrouble> : null}
       {!read && !error ? <p class={QUIET}>Reading the item…</p> : null}
       {read ? (
         <>
-          <Facts
-            table={table}
-            fields={read.payloads.length ? read.facts : linked(read)}
-            paths={read.item.paths}
-            ttlAttribute={ttlAttribute}
-          />
+          {line ? <Said line={line} /> : null}
           <PartTabs read={read} part={part} onPart={setAsked} />
           {part.kind === "code" ? <CodeTabs snippets={read.item.snippets} call={read.item.call} /> : null}
+          {part.kind === "payload" ? (
+            <Facts {...{ table, read, ttlAttribute, among }} onAll={() => setAsked({ kind: "attributes" })} />
+          ) : null}
+          {part.kind === "attributes" ? (
+            <ItemAttributes
+              key={itemKey}
+              {...{ table, read, ttlAttribute, among }}
+              said={read.payloads.some(({ name }) => name === said) ? [] : [said]}
+              onPayload={showPayload}
+            />
+          ) : null}
           {part.kind === "payload" ? (
             <OnePayload key={`${itemKey} ${part.name}`} {...props} read={read} name={part.name} />
           ) : null}
