@@ -7,6 +7,7 @@
 
 import { useState } from "preact/hooks";
 import type { ItemsPage, TablePage } from "../../api/dynamodb";
+import { fieldChoices } from "../../lib/queryAdvisor";
 import type { Route } from "../../lib/route";
 import { homeOf, type ItemsQuery, itemsAddress, itemsQueryOf, itemsRoute, tableKeysOf } from "../../lib/tablePage";
 import { B_NOTE, QUIET } from "../look";
@@ -56,6 +57,8 @@ export function ItemsTab({ page, route }: { page: TablePage; route: Route }) {
   const last = pages.at(-1);
   const shown = pages.reduce((total, each) => total + each.rows.length, 0);
 
+  const fields = fieldChoices(page.paths, first.data ? { ...first.data, columns: columnsOf(pages) } : null);
+
   const ask = (next: ItemsQuery) => {
     const target = itemsRoute(name, next);
     if (itemsAddress(name, next) === asked) first.readAgain();
@@ -83,9 +86,7 @@ export function ItemsTab({ page, route }: { page: TablePage; route: Route }) {
 
   return (
     <>
-      {open ? null : (
-        <ItemsQueryBar key={asked} paths={page.paths} query={query} columns={columnsOf(pages)} onAsk={ask} />
-      )}
+      {open ? null : <ItemsQueryBar key={asked} paths={page.paths} query={query} fields={fields} onAsk={ask} />}
       {first.error ? <Trouble>{first.error}</Trouble> : null}
       {!first.data && first.reading ? <Waiting service="dynamodb">{`Reading ${name}'s items…`}</Waiting> : null}
       {first.data ? (

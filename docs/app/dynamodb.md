@@ -93,7 +93,7 @@ Asked in plain words, tried on the table, then shown.
 The five newest failed orders, asked for by picking fields.
 { .muted }
 
-**Pick fields** reads as a sentence: *Get 5 items where status is failed, sort by created*. Click a field to add it, and give a real value as an example. Or click one of the examples under the box.
+**Pick fields** reads as a sentence: *Get 5 items where status is failed, sort by created*. Click a field to add it, or start typing its name: the list shows the fields that are part of a key first, each with a value it has. Give a real value as an example. The menu of comparisons says which ones can go by a key, and which make DynamoDB read the items first. Or click one of the examples under the box.
 
 - **A key icon marks the fields the table's keys are made of.** DynamoDB can go straight to items by a key. To check any other field it has to read every item first, and you pay for them all.
 - **It tries each key that fits** on your example and shows the one that reads the least. *Why not another way* says why the other keys don't fit.
